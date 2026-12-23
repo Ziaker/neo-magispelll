@@ -2,4 +2,57 @@
 
 # Neo Magispelll
 
-Created in [T3 Code](https://t3.codes).
+Refação do Magispelll em Godot 4.7 (GDScript), para celular. As regras estão em [docs/GDD.md](docs/GDD.md).
+
+## Estrutura
+
+| Pasta | O que tem |
+|---|---|
+| `scripts/core/` | Motor de regras, sem nada visual. `MatchEngine` é a única autoridade: valida (`check`), executa (`apply`) e avisa por eventos (`event_emitted`) |
+| `scripts/characters/` | Um arquivo por personagem: Mago, Besta e Anjo |
+| `scripts/ai/` | IA, portada do original. Só usa o que um humano veria |
+| `scripts/debug/` + `tools/ai_lab.gd` | Laboratório de testes da IA |
+| `tests/` | Testes das regras |
+| `prototypes/` | Protótipos visuais, em projetos Godot separados |
+
+A interface chama `check`, `apply` e `legal_actions`, e anima a partir dos eventos. Os eventos nunca mostram a face de uma carta oculta.
+
+## Testes
+
+Na primeira vez, e sempre que criar um arquivo com `class_name`, rode antes `godot --headless --path . --import`.
+
+```bash
+godot --headless --path . --script res://tests/run_tests.gd
+```
+
+## Laboratório da IA
+
+Lê [debug/ai_lab.json](debug/ai_lab.json). Qualquer opção pode ser trocada na linha de comando, depois de `--`:
+
+```bash
+# todos os confrontos, 100 partidas cada (configuração padrão)
+godot --headless --path . --script res://tools/ai_lab.gd
+
+# uma partida, mostrando cada decisão da IA
+godot --headless --path . --script res://tools/ai_lab.gd -- --all_matchups=false --p1=mago --p2=anjo --games=1 --log=trace
+
+# o que cada IA faria em uma situação montada
+godot --headless --path . --script res://tools/ai_lab.gd -- --config=res://debug/scenarios/besta_combat.json
+
+# rever uma partida salva
+godot --headless --path . --script res://tools/ai_lab.gd -- --mode=replay --replay=res://debug/out/mago-besta-1.json
+```
+
+| Opção | Para que serve |
+|---|---|
+| `mode` | `matches` (partidas), `decision` (uma decisão) ou `replay` |
+| `p1`, `p2`, `all_matchups` | Personagens, ou todos os confrontos |
+| `games`, `seed` | Quantidade e semente. A mesma semente repete a mesma partida |
+| `log` | `summary` (só números), `actions` (cada evento) ou `trace` (cada decisão e o que a IA descartou antes dela) |
+| `match` | Opções da partida: `deck`, `monster_cards`, `discard_limit`, `draw_limit`, `auto_shuffle` |
+| `profiles` | Ajustes da IA de cada jogador, ex.: `[{"counter_chance": 1.0}, {}]`. As opções estão em `AiPlayer.DEFAULT_PROFILE` |
+| `scenario` | Situação inicial: fase, turno, mãos, campos, vidas. Formato em `scripts/debug/scenario.gd` |
+| `max_actions` | Limite de ações antes de considerar a partida travada |
+| `save_replays` | Salva todas as partidas em `debug/out/`. As que dão problema são salvas sempre |
+
+O laboratório acusa partida travada, ação ilegal proposta pela IA e carta perdida ou duplicada, e termina com erro se achar alguma.

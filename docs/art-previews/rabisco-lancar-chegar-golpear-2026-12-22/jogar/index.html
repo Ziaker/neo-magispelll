@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Magispelll: protótipo jogável</title>
+<style>
+html,body{margin:0;height:100%;background:#08090B;overflow:hidden}
+body{display:grid;place-items:center}
+/* Em tela larga o jogo fica numa moldura de celular; no celular ocupa a tela toda. */
+iframe{border:0;display:block;height:100dvh;width:min(100vw,calc(100dvh * 9 / 16))}
+@media(max-aspect-ratio:9/16){iframe{width:100vw}}
+</style></head>
+<body><iframe src="jogo.html" title="Protótipo do Magispelll" allow="autoplay; fullscreen"></iframe>
+<script>document.querySelector('iframe').onload=e=>e.target.contentWindow.focus()</script></body></html>

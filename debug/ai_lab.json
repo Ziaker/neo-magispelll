@@ -1,0 +1,20 @@
+{
+	"mode": "matches",
+	"p1": "mago",
+	"p2": "besta",
+	"all_matchups": true,
+	"games": 100,
+	"seed": 1,
+	"log": "summary",
+	"max_actions": 5000,
+	"save_replays": false,
+	"match": {
+		"deck": "common",
+		"monster_cards": true,
+		"discard_limit": 4,
+		"draw_limit": 0,
+		"auto_shuffle": true
+	},
+	"profiles": [{}, {}],
+	"scenario": {}
+}

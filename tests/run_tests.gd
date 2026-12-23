@@ -1,0 +1,549 @@
+extends SceneTree
+## Headless rule tests, one function per GDD section: every func starting with "test_" runs.
+
+const Phase := MatchState.Phase
+const PAIRS := [["mago", "besta"], ["besta", "mago"], ["mago", "anjo"], ["anjo", "mago"], ["besta", "anjo"],
+	["anjo", "besta"]]
+const AI_GAMES := 40
+const RANDOM_GAMES := 25
+
+var passed := 0
+var failed := 0
+var current := ""
+
+
+## A script error aborts only the running test, so without this a broken test would look green.
+class ErrorCounter extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String,
+			_editor_notify: bool, _error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1
+
+
+func _init() -> void:
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
+	for method in get_method_list():
+		if method.name.begins_with("test_"):
+			current = method.name
+			call(method.name)
+	print("\n%d passed, %d failed, %d script error(s)" % [passed, failed, errors.count])
+	quit(1 if failed > 0 or errors.count > 0 or passed == 0 else 0)
+
+
+func ok(condition: bool, what: String, info: Variant = "") -> void:
+	if condition:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL %s: %s %s" % [current, what, info])
+
+
+func setup(a: String, b: String, scenario := {}, options := {}) -> MatchEngine:
+	var data := {"characters": [a, b], "seed": 7}
+	data.merge(options)
+	var e := MatchEngine.new(MatchConfig.from_dict(data))
+	if not scenario.is_empty():
+		var error := Scenario.apply(e, scenario)
+		ok(error == "", "scenario is valid", error)
+	return e
+
+
+func act(e: MatchEngine, p: int, type: String, fields := {}) -> String:
+	return e.apply(fields.merged({"type": type, "player": p}))
+
+
+## Id of the n-th card of a hand.
+func hand(e: MatchEngine, p: int, n := 0) -> int:
+	return e.state.players[p].hand[n].id
+
+
+func labels(cards: Array) -> Array:
+	return cards.map(func(c: CardData) -> String: return CardData.LETTERS.get(c.rank, str(c.rank)))
+
+
+func fight(e: MatchEngine, a: int, b: int) -> void:
+	var picks := [a, b]
+	var first := e.state.first_player
+	ok(act(e, first, "select", {"slot": picks[first]}) == "", "first pick")
+	ok(act(e, 1 - first, "select", {"slot": picks[1 - first]}) == "", "second pick")
+
+
+func last_event(e: MatchEngine, type: String) -> Dictionary:
+	for i in range(e.events.size() - 1, -1, -1):
+		if e.events[i].type == type:
+			return e.events[i]
+	return {}
+
+
+# ---------------------------------------------------------------- §2 and §3
+
+func test_decks_and_setup() -> void:
+	for data in [["common", true, 54, 2], ["common", false, 52, 0], ["thematic", true, 62, 4], ["thematic", false, 62, 0]]:
+		var e := setup("mago", "besta", {}, {"deck": data[0], "monster_cards": data[1]})
+		var cards := e.state.all_cards()
+		ok(cards.size() == data[2], "deck size", data)
+		ok(cards.filter(func(c: CardData) -> bool: return c.is_joker()).size() == data[3], "jokers", data)
+	var e := setup("mago", "besta")
+	ok(e.state.players[0].hand.size() == 8 and e.state.players[1].hand.size() == 8, "8 cards each")
+	ok(e.state.players[0].lives == 3 and e.state.phase == Phase.DRAW and e.state.first_player == 0, "initial state")
+
+
+func test_config_validation() -> void:
+	ok(MatchConfig.from_dict({"characters": ["mago", "mago"]}).validate() != "", "same character is refused")
+	ok(MatchConfig.from_dict({"characters": ["mago", "druida"]}).validate() != "", "unknown character is refused")
+	ok(MatchConfig.from_dict({"discard_limit": 3}).validate() != "", "discard limit under 4 is refused")
+	ok(MatchConfig.new().validate() == "", "defaults are valid")
+
+
+func test_ace() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["A", "A", "5", "K", "JOKER"]}, {}]})
+	var ps := e.state.players[0]
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0}) == "raw_ace", "raw ace never enters the field")
+	ok(act(e, 0, "ace", {"card": hand(e, 0), "target": hand(e, 0, 1)}) != "", "cannot copy a raw ace")
+	ok(act(e, 0, "ace", {"card": hand(e, 0), "target": hand(e, 0, 3)}) != "", "cannot copy a spell")
+	ok(act(e, 0, "ace", {"card": hand(e, 0), "target": hand(e, 0, 4)}) != "", "cannot copy a joker")
+	ok(act(e, 0, "ace", {"card": hand(e, 0), "target": hand(e, 0, 2)}) == "", "copies a numeral")
+	ok(ps.hand[0].value() == 5 and ps.hand[0].revealed and ps.hand[2].revealed, "both are revealed")
+	ok(act(e, 0, "ace", {"card": hand(e, 0), "target": hand(e, 0, 2)}) != "", "transforms only once")
+	ok(act(e, 0, "ace", {"card": hand(e, 0, 1), "target": hand(e, 0)}) == "", "copies a transformed ace")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0}) == "" and ps.field[0].is_revealed(), "enters face up")
+
+
+func test_auto_shuffle() -> void:
+	var pile := []
+	for rank in ["2", "3", "4", "5", "6"]:
+		for i in 4:
+			pile.append(rank)
+	var scenario := {"discard": pile.slice(0, 19), "players": [{"hand": ["7", "8"]}, {"hand": []}]}
+	var e := setup("mago", "besta", scenario)
+	act(e, 0, "discard", {"cards": [hand(e, 0)]})
+	ok(e.state.discard.size() == 10, "20 cards: half goes back", e.state.discard.size())
+	e = setup("mago", "besta", scenario, {"auto_shuffle": false})
+	act(e, 0, "discard", {"cards": [hand(e, 0)]})
+	ok(e.state.discard.size() == 20, "option off: nothing goes back")
+
+
+func test_empty_deck_recycles_discard() -> void:
+	var e := setup("mago", "besta", {"players": [{"hand": []}, {}]}, {"auto_shuffle": false})
+	e.state.discard.append_array(e.state.deck)
+	e.state.deck.clear()
+	ok(act(e, 0, "draw", {"count": 3}) == "" and e.state.players[0].hand.size() == 3, "draws from the recycled pile")
+	ok(e.state.discard.is_empty(), "the whole pile goes back")
+
+
+# ---------------------------------------------------------------- §4
+
+func test_draw_phase() -> void:
+	var e := setup("mago", "besta", {"players": [{"hand": ["2", "3", "4", "5", "6", "7!"]}, {}]})
+	var ids := e.state.players[0].hand.map(func(c: CardData) -> int: return c.id)
+	ok(act(e, 0, "discard", {"cards": ids.slice(0, 5)}) == "discard_limit", "5 discards are refused")
+	ok(act(e, 0, "discard", {"cards": [ids[5]]}) == "revealed_card", "revealed cards stay")
+	ok(act(e, 0, "discard", {"cards": [ids[0], ids[0]]}) == "bad_card", "repeated card is refused")
+	ok(act(e, 0, "discard", {"cards": ids.slice(0, 4)}) == "", "4 discards")
+	ok(act(e, 0, "discard", {"cards": [ids[4]]}) == "discard_limit", "limit is per turn")
+	ok(act(e, 0, "draw", {"count": 99}) == "" and e.state.players[0].hand.size() == 8, "draws until the hand is full")
+	ok(act(e, 0, "draw") == "hand_full", "full hand cannot draw")
+	ok(act(e, 0, "play", {"card": ids[4], "slot": 0}) == "wrong_phase", "no placement in the draw phase")
+
+
+func test_draw_limit() -> void:
+	var e := setup("anjo", "besta", {"players": [{"hand": [], "permanent_bonus": 2}, {"hand": []}]}, {"draw_limit": 4})
+	act(e, 0, "draw", {"count": 99})
+	act(e, 1, "draw", {"count": 99})
+	ok(e.state.players[1].hand.size() == 4, "draw limit")
+	ok(e.state.players[0].hand.size() == 6, "Benção Eterna raises the draw limit per activation")
+	ok(act(e, 1, "draw") == "draw_limit", "limit is per turn")
+
+
+func test_placement() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["5", "6", "2", "3", "J", "JOKER"]}, {}]})
+	var ps := e.state.players[0]
+	ok(act(e, 0, "play", {"card": hand(e, 0, 4), "slot": 0}) == "not_numeral", "spells stay out of the field")
+	ok(act(e, 0, "play", {"card": hand(e, 0, 5), "slot": 0}) == "not_numeral", "jokers stay out of the field")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "no_main_card", "horizontal needs a main")
+	act(e, 0, "play", {"card": hand(e, 0), "slot": 0})
+	act(e, 0, "play", {"card": hand(e, 0), "slot": 1})
+	ok(not ps.field[0].is_revealed(), "placed face down")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0}) == "slot_taken", "one main per slot")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "", "one horizontal")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 1, "horizontal": true}) == "horizontal_limit", "limit is for the field")
+	ok(act(e, 0, "undo_horizontal", {"slot": 0, "card": ps.field[0].horizontals[0].id}) == "", "undo horizontal")
+	ok(act(e, 0, "undo", {"slot": 0}) == "" and ps.field[0].is_empty(), "undo main")
+	ps.field[1].main.revealed = true
+	ok(act(e, 0, "undo", {"slot": 1}) == "card_touched", "revealed card cannot be undone")
+	var three := ps.hand[0].id
+	ok(act(e, 0, "swap", {"card": three, "slot": 1}) == "" and ps.field[1].main.id == three, "swap works on revealed slot")
+	ok(labels(ps.hand).has("6"), "swapped card returns to the hand")
+
+
+func test_combat_flow() -> void:
+	var e := setup("mago", "besta", {"phase": "combat", "players": [
+		{"hand": ["5"], "field": [{"main": "9"}, {"main": "10"}, {"main": "2"}]},
+		{"hand": ["6"], "field": [{"main": "3"}, {"main": "4"}, {"main": "8"}]}]})
+	ok(act(e, 1, "select", {"slot": 0}) == "not_your_pick", "second player waits")
+	fight(e, 0, 0)
+	ok(e.state.players[0].wins == 1 and e.state.players[0].field[0].is_empty(), "winner scores, slots are cleared")
+	fight(e, 1, 1)
+	ok(e.state.players[1].lives == 2, "2 points cost a life")
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW and e.state.first_player == 1, "next turn, other player first")
+	ok(e.state.players[1].field[2].is_empty() and e.state.players[0].hand.size() == 1, "field cleared, hand kept")
+	ok(e.state.players[0].wins == 0, "points reset")
+
+
+func test_three_combats_end_the_phase() -> void:
+	var e := setup("mago", "besta", {"phase": "combat", "players": [
+		{"field": [{"main": "9"}, {"main": "5"}, {"main": "2"}]},
+		{"field": [{"main": "3"}, {"main": "5"}, {"main": "8"}]}]})
+	for i in 3:
+		fight(e, i, i)
+	ok(e.state.turn == 2 and e.state.players[0].lives == 3 and e.state.players[1].lives == 3, "1-1 with a tie: no life lost")
+
+
+func test_empty_slots() -> void:
+	var e := setup("mago", "besta", {"phase": "combat", "players": [{"field": [{"main": "2"}]}, {"field": []}]})
+	ok(e.automatic_slot(0) == 0, "single card is picked automatically")
+	fight(e, 0, 2)
+	ok(last_event(e, "combat_resolved").values == [2, 1], "empty slot is worth 1")
+	ok(e.state.turn == 2, "no cards left ends the phase")
+	e = setup("mago", "besta", {"phase": "strategy"})
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "combat with two empty fields is skipped")
+
+
+func test_ready() -> void:
+	var e := setup("mago", "besta")
+	act(e, 0, "ready")
+	ok(e.state.phase == Phase.DRAW, "one ready is not enough")
+	act(e, 0, "ready", {"value": false})
+	act(e, 1, "ready")
+	ok(e.state.phase == Phase.DRAW, "ready can be taken back")
+	act(e, 0, "ready")
+	ok(e.state.phase == Phase.STRATEGY and not e.state.players[0].ready, "both ready advance and reset")
+
+
+func test_match_end() -> void:
+	var e := setup("mago", "besta", {"phase": "combat", "players": [
+		{"field": [{"main": "9"}, {"main": "10"}]}, {"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}]})
+	fight(e, 0, 0)
+	fight(e, 1, 1)
+	ok(e.state.winner == 0 and e.state.players[1].lives == 0, "0 lives ends the match")
+	ok(act(e, 0, "ready") == "match_over", "nothing happens after the end")
+
+
+# ---------------------------------------------------------------- §6 and §7
+
+func test_numeral_common_rules() -> void:
+	var e := setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["3", "3", "3", "5"]},
+		{"hand": [], "monster": 1, "field": [{"main": "7", "horizontals": ["2"]}]}]})
+	act(e, 0, "play", {"card": hand(e, 0, 3), "slot": 0})
+	ok(act(e, 0, "numeral") == "field_not_empty", "own field must be empty")
+	act(e, 0, "undo", {"slot": 0})
+	ok(act(e, 0, "numeral") == "", "casts")
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "combat is skipped")
+	ok(e.state.players[1].hand.size() == 3 and e.state.players[1].monster == null, "opponent's field and monster return")
+	ok(e.state.players[0].hand_limit() == 9, "Benção Eterna: +1 hand limit")
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["3", "3", "A=3"]}, {"hand": [], "monster": 3}]})
+	ok(act(e, 0, "numeral") == "" and e.state.players[1].hand.is_empty(), "ace counts; spent monster is discarded")
+
+
+func test_monster_uses() -> void:
+	var e := setup("besta", "mago", {"phase": "strategy", "players": [
+		{"hand": ["JOKER"], "monster": 2, "field": [{"main": "6", "horizontals": ["5"]}]}, {"field": [{"main": "10"}]}]})
+	var ps := e.state.players[0]
+	ok(act(e, 0, "place_monster", {"card": hand(e, 0)}) == "zone_taken", "one monster at a time")
+	ok(act(e, 0, "monster", {"slot": 0, "target": ps.field[0].main.id}) == "", "third use")
+	ok(act(e, 0, "monster", {"slot": 0, "target": ps.field[0].main.id}) == "monster_used", "once per turn")
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	fight(e, 0, 0)
+	ok(last_event(e, "combat_resolved").values == [17, 10], "GDD example: 6×2 + 5 = 17")
+	ok(e.state.turn == 2 and ps.monster == null, "leaves the zone after the third use")
+	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["JOKER"]}, {}]})
+	e.state.players[0].hand[0].monster_uses = 3
+	ok(act(e, 0, "place_monster", {"card": hand(e, 0)}) == "monster_spent", "a spent joker is dead for good")
+
+
+# ---------------------------------------------------------------- §8.1
+
+func test_mago_magic() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J", "J"]}, {"hand": ["5", "6"]}]})
+	var target := hand(e, 1)
+	act(e, 0, "magic", {"card": hand(e, 0), "target": target})
+	ok(e.state.players[1].hand[0].revealed, "J reveals a hidden card")
+	act(e, 0, "magic", {"card": hand(e, 0), "target": target})
+	ok(labels(e.state.players[1].hand) == ["6"], "J discards a revealed card")
+
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["Q", "Q", "8"], "field": [{"main": "2"}]},
+		{"hand": ["4!", "3"], "field": [{"main": "10!", "horizontals": ["2"]}, {"main": "9"}]}]})
+	var eight := hand(e, 0, 2)
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 1, "numeral": eight}) == "hidden_target", "Q needs a revealed target")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "numeral": hand(e, 1, 1)}) == "bad_card", "Q cannot use a hidden card")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": hand(e, 1)}) == "", "Q uses the opponent's revealed card")
+	var foe := e.state.players[1]
+	ok(foe.field[0].main.rank == 4 and foe.field[0].horizontals.size() == 1 and labels(foe.hand) == ["3", "10"], "old card returns to its owner")
+	act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "numeral": eight})
+	ok(e.state.players[0].field[0].main.id == eight and e.state.players[0].field[0].is_revealed(), "Q upgrades own slot, revealed")
+
+	e = setup("mago", "besta", {"phase": "combat", "players": [{"hand": ["K", "K"]},
+		{"field": [{"main": "5", "horizontals": ["2", "3"]}, {"main": "4"}]}]})
+	foe = e.state.players[1]
+	foe.field[0].main.modifiers.append({"source": "besta", "mode": "mul", "amount": 2})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1}) == "bad_target", "K needs a reinforced slot")
+	act(e, 0, "magic", {"card": hand(e, 0), "slot": 0})
+	ok(foe.field[0].combat_value() == 5 and foe.field[0].horizontals.is_empty(), "K destroys horizontals and markers")
+
+
+func test_mago_monster_and_numeral() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [
+		{"hand": ["9", "9", "9"], "monster": 0, "field": [{"main": "2"}, {"main": "A=4"}]}, {"field": [{"main": "10!"}, {"main": "8"}]}]})
+	var source := {"source_player": 1, "source_slot": 0}
+	ok(act(e, 0, "monster", source.merged({"slot": 1})) == "bad_target", "cannot change an ace")
+	ok(act(e, 0, "monster", {"slot": 0, "source_player": 1, "source_slot": 1}) == "bad_source", "source must be revealed")
+	act(e, 0, "monster", source.merged({"slot": 0}))
+	ok(e.state.players[0].field[0].combat_value() == 10, "copies the value")
+	ok(act(e, 0, "undo", {"slot": 0}) == "card_touched", "a changed card cannot be undone")
+
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["9", "9", "9"]}, {"hand": ["4", "5"]}]})
+	act(e, 0, "numeral")
+	act(e, 1, "draw", {"count": 2})
+	ok(e.state.players[1].hand.all(func(c: CardData) -> bool: return c.revealed), "hand and next turn's draws are revealed")
+	act(e, 0, "draw")
+	ok(not e.state.players[0].hand.back().revealed, "own draws stay hidden")
+	e.state.players[0].hand.clear()
+	Scenario.apply(e, {"phase": "strategy", "turn": 2, "players": [{"hand": ["A=9", "A=9", "A=9"]}]})
+	ok(act(e, 0, "numeral") == "numeral_active", "cannot recast while active")
+	e.state.turn = 3
+	ok(act(e, 0, "numeral") == "", "available again when it ends")
+
+
+# ---------------------------------------------------------------- §8.2
+
+func test_besta_magic() -> void:
+	var e := setup("besta", "mago", {"discard": ["9", "A", "K"], "players": [{"hand": ["J", "3", "3", "4", "4", "5", "5", "2"]}, {}]})
+	var find := func(rank: int) -> int:
+		return e.state.discard.filter(func(c: CardData) -> bool: return c.rank == rank)[0].id
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "cards": [find.call(CardData.ACE)]}) == "bad_target", "J refuses aces")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "cards": [find.call(9)]}) == "", "J works with a single numeral (creator, 2026-12-22)")
+	ok(e.state.players[0].hand.back().rank == 9 and e.state.players[0].hand.back().revealed, "arrives revealed")
+	e = setup("besta", "mago", {"discard": ["9", "8"], "players": [{"hand": ["J", "3", "3", "4", "4", "5", "5", "2"]}, {}]})
+	act(e, 0, "magic", {"card": hand(e, 0), "cards": e.state.discard.map(func(c: CardData) -> int: return c.id)})
+	ok(e.state.players[0].hand.size() == 9, "J may go over the hand limit")
+
+	e = setup("besta", "mago", {"phase": "strategy", "discard": ["2"], "players": [{"hand": ["Q"]}, {"field": [{"main": "10!"}]}]})
+	act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id})
+	var slot := e.state.players[1].field[0]
+	ok(slot.main.rank == 2 and not slot.is_revealed(), "Q: the new card enters hidden")
+	ok(labels(e.state.discard).has("10"), "Q: the old card is discarded")
+
+	e = setup("besta", "mago", {"phase": "combat", "players": [{"hand": ["K", "K"], "field": [{"main": "2"}, {"main": "3!"}]},
+		{"field": [{"main": "10"}]}]})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1, "target_slot": 0}) == "bad_target", "K needs hidden cards")
+	act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "target_slot": 0})
+	ok(e.state.players[0].field[0].main.rank == 10 and not e.state.players[0].field[0].is_revealed(), "K trades, still hidden")
+
+
+func test_besta_numeral() -> void:
+	var e := setup("besta", "mago", {"phase": "strategy", "deck_top": ["2", "3", "7", "8", "10", "A", "K", "9", "10", "4"],
+		"players": [{"hand": ["6", "6", "6"]}, {"hand": ["4", "5"]}]})
+	act(e, 0, "numeral")
+	ok(labels(e.state.players[1].hand) == ["2", "3", "A", "K"], "draws 8 and burns everything above 6", labels(e.state.players[1].hand))
+	act(e, 1, "draw", {"count": 2})
+	ok(labels(e.state.players[1].hand) == ["2", "3", "A", "K", "4"], "keeps burning during the next turn")
+	for i in 2:
+		for p in 2:
+			act(e, p, "ready")
+	act(e, 1, "draw", {"count": 99})
+	ok(e.state.turn == 3 and e.state.players[1].hand.size() == 8, "ends with that turn")
+
+
+# ---------------------------------------------------------------- §8.3
+
+func test_anjo_magic() -> void:
+	var e := setup("anjo", "mago", {"players": [{"hand": ["J"]}, {}]})
+	act(e, 0, "magic", {"card": hand(e, 0)})
+	ok(labels(e.state.players[0].hand) == ["A"], "J fetches an ace")
+	e = setup("anjo", "mago", {"discard": ["A", "A", "A", "A"], "players": [{"hand": ["J"]}, {"hand": ["2"]}]})
+	act(e, 0, "magic", {"card": hand(e, 0)})
+	ok(labels(e.state.players[0].hand) == ["A"] and labels(e.state.discard) == ["J"], "J recycles the discard pile for it")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["Q", "Q", "Q", "Q"]},
+		{"hand": ["J", "JOKER", "5"], "field": [{"main": "7"}]}]})
+	for n in 3:
+		act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1, n)})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "" and e.state.players[1].field[0].is_revealed(), "Q reveals the field too")
+	ok(act(e, 1, "magic", {"card": hand(e, 1), "target": -1}) == "locked", "locked spell")
+	ok(act(e, 1, "place_monster", {"card": hand(e, 1, 1)}) == "locked", "locked joker")
+	ok(not e.state.players[1].hand[2].locked, "numerals are not locked")
+	for i in 2:
+		for p in 2:
+			act(e, p, "ready")
+	ok(e.state.turn == 2 and not e.state.players[1].hand[0].locked, "unlocked on the next draw phase")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["K", "K", "2", "3", "4", "5"], "field": [{"main": "9"}]}, {}]})
+	for i in 2:
+		act(e, 0, "magic", {"card": hand(e, 0)})
+	for i in 3:
+		ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "", "2 kings allow 3 horizontals")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "horizontal_limit", "but not 4")
+
+
+func test_divine_protection() -> void:
+	var e := setup("anjo", "besta", {"phase": "strategy", "players": [{"monster": 0}, {}]})
+	for slot in 3:
+		ok(act(e, 0, "monster", {"slot": slot}) == "", "repeats in the same turn")
+	ok(act(e, 0, "monster", {"slot": 0}) == "monster_spent", "3 uses in total")
+	var field := [{"main": "10!", "horizontals": ["2"]}, {"main": "9"}]
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"protected": [0, 1], "field": field}, {"hand": ["Q", "3", "K"]}]})
+	ok(act(e, 1, "magic", {"card": hand(e, 1), "target_player": 0, "slot": 0, "numeral": hand(e, 1, 1)}) == "protected", "blocks Substituição Arcana")
+	e.state.phase = Phase.COMBAT
+	ok(act(e, 1, "magic", {"card": hand(e, 1, 2), "slot": 0}) == "protected", "blocks Destruição de Reforço")
+	e = setup("anjo", "besta", {"phase": "strategy", "discard": ["2"], "players": [{"protected": [0, 1], "field": field},
+		{"hand": ["Q", "K"], "field": [{"main": "3"}]}]})
+	ok(act(e, 1, "magic", {"card": hand(e, 1), "target_player": 0, "slot": 0, "numeral": e.state.discard[0].id}) == "protected", "blocks Troca Predatória")
+	e.state.phase = Phase.COMBAT
+	ok(act(e, 1, "magic", {"card": hand(e, 1, 1), "slot": 0, "target_slot": 1}) == "protected", "blocks Roubo Brutal")
+	ok(e.state.players[1].hand.size() == 2, "a blocked spell is not spent")
+
+
+# ---------------------------------------------------------------- engine guarantees
+
+func test_events_hide_information() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["5", "6!"]}, {}]})
+	act(e, 0, "play", {"card": hand(e, 0), "slot": 0})
+	ok(last_event(e, "card_played").cards[0].label == "", "a hidden card has no label")
+	act(e, 0, "play", {"card": hand(e, 0), "slot": 1})
+	ok(last_event(e, "card_played").cards[0].label.begins_with("6"), "a revealed card has one")
+
+
+func test_bad_actions_change_nothing() -> void:
+	var e := setup("mago", "besta")
+	var before := e.state.players[0].hand.duplicate()
+	for action in [{}, {"type": "draw"}, {"type": "nope", "player": 0}, {"type": "play", "player": 0},
+			{"type": "magic", "player": 0, "card": 999}, {"type": "ready", "player": 5}, {"type": "select", "player": 0, "slot": 9}]:
+		ok(e.apply(action) != "", "refused", action)
+	ok(e.state.players[0].hand == before and e.actions.is_empty(), "state is untouched")
+
+
+## Any sequence of legal actions keeps every card and never blocks both players.
+func test_random_play() -> void:
+	var seen := {}
+	for i in RANDOM_GAMES:
+		var pair: Array = PAIRS[i % PAIRS.size()]
+		var e := setup(pair[0], pair[1], {}, {"seed": 100 + i, "deck": ["common", "thematic"][i % 2]})
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		var ids := func() -> Array:
+			var out := e.state.all_cards().map(func(c: CardData) -> int: return c.id)
+			out.sort()
+			return out
+		var expected: Array = ids.call()
+		for n in 400:
+			if e.state.winner != -1:
+				break
+			var options := e.legal_actions(0) + e.legal_actions(1)
+			# "ready" is one option among dozens: it gets an extra push so the phases advance.
+			var ready := options.filter(func(a: Dictionary) -> bool: return a.type == "ready" and a.value)
+			var pool: Array = ready if not ready.is_empty() and rng.randf() < 0.2 else options
+			if pool.is_empty():
+				ok(false, "someone always has a legal action")
+				break
+			var action: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+			seen[action.type] = true
+			if e.apply(action) != "" or ids.call() != expected:
+				ok(false, "legal action applies and keeps all cards", action)
+				break
+	# Random hands almost never gather a Magia Numeral; test_ai_matches covers it.
+	seen.numeral = true
+	ok(seen.size() == 13, "random play reaches every action type", seen.keys())
+
+
+func test_ai_matches() -> void:
+	for pair in PAIRS:
+		for i in AI_GAMES:
+			var config := MatchConfig.from_dict({"characters": pair, "seed": 1 + i, "draw_limit": [0, 4][i % 2],
+				"deck": ["common", "thematic"][i % 2], "monster_cards": i % 5 != 0})
+			var runner := MatchRunner.new(config)
+			runner.run()
+			ok(runner.problem == "", "%s x %s seed %d" % [pair[0], pair[1], 1 + i], runner.problem)
+
+
+## Swapping the cards the AI cannot see must not change what it does.
+func test_ai_does_not_cheat() -> void:
+	var checked := [0]
+	for pair in PAIRS:
+		for i in 6:
+			var runner := MatchRunner.new(MatchConfig.from_dict({"characters": pair, "seed": 500 + i}))
+			runner.before_action = func(ai: AiPlayer, action: Dictionary) -> void:
+				var after := ai.rng.state
+				var swaps := _scramble_hidden(ai)
+				ai.rng.state = ai.get_meta("rng_before")
+				var again := ai.decide()
+				_undo_scramble(swaps)
+				ai.rng.state = after
+				checked[0] += 1
+				if again != action:
+					ok(false, "decision changed with hidden cards", [action, again])
+			for ai in runner.ais:
+				ai.set_meta("rng_before", ai.rng.state)
+			while runner.problem == "" and runner.engine.state.winner == -1:
+				for ai in runner.ais:
+					ai.set_meta("rng_before", ai.rng.state)
+				if not _step_one(runner):
+					break
+			ok(runner.problem == "", "match is healthy", runner.problem)
+	ok(checked[0] > 1000, "enough decisions were checked", checked[0])
+
+
+## One decision per call, so the saved rng state always belongs to the decision being checked.
+func _step_one(runner: MatchRunner) -> bool:
+	for ai in runner.ais:
+		ai.set_meta("rng_before", ai.rng.state)
+		var action := ai.decide()
+		if action.is_empty():
+			continue
+		runner.before_action.call(ai, action)
+		runner.problem = runner.engine.apply(action)
+		return true
+	return false
+
+
+## Trades rank and suit between the opponent's hidden cards and numerals/spells of the deck.
+func _scramble_hidden(ai: AiPlayer) -> Array:
+	var state := ai.engine.state
+	var foe := state.players[1 - ai.player]
+	var deck := state.deck.filter(func(c: CardData) -> bool: return c.is_plain_numeral())
+	var hidden: Array = foe.hand.filter(func(c: CardData) -> bool: return not c.revealed and not c.is_raw_ace())
+	for slot in foe.field:
+		hidden.append_array(slot.cards().filter(func(c: CardData) -> bool: return not c.revealed))
+	var swaps := []
+	for i in mini(deck.size(), hidden.size()):
+		swaps.append([hidden[i], deck[i]])
+		_trade(hidden[i], deck[i])
+	return swaps
+
+
+func _undo_scramble(swaps: Array) -> void:
+	for pair in swaps:
+		_trade(pair[0], pair[1])
+
+
+func _trade(a: CardData, b: CardData) -> void:
+	for key in ["rank", "suit"]:
+		var kept: int = a.get(key)
+		a.set(key, b.get(key))
+		b.set(key, kept)
+
+
+func test_replay_is_identical() -> void:
+	var runner := MatchRunner.new(MatchConfig.from_dict({"characters": ["besta", "anjo"], "seed": 42}))
+	runner.run()
+	var saved: Dictionary = JSON.parse_string(JSON.stringify({"config": runner.engine.config.to_dict(), "actions": runner.engine.actions}))
+	var e := MatchEngine.new(MatchConfig.from_dict(saved.config))
+	for action in saved.actions:
+		if e.apply(action) != "":
+			ok(false, "replay accepts every action", action)
+			return
+	ok(e.events == runner.engine.events and e.state.winner == runner.engine.state.winner, "same events after a JSON round trip")

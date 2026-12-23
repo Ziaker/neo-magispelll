@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Opções de campo</title>
+<meta name="claude:search" content="Comparador de quatro desenhos de campo para um jogo de cartas em pé no celular. Mostra as telas lado a lado, em giz azul e vermelho sobre preto, com controles de fonte, tamanho do número, espaço entre as cartas e distância dos jogadores. Também chamado de mockup do tabuleiro ou opções de mesa.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Barlow+Semi+Condensed:wght@600&family=Fredoka:wght@500&family=Patrick+Hand&family=Playfair+Display:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--me:#6bb6ff;--foe:#ff6b6b;--line:#2b3038}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+header,main,form,footer{padding-inline:max(3vw,16px);max-width:1640px;margin:auto}
+header{padding-top:28px}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+header p,footer p{margin:0;max-width:66ch;color:var(--soft)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;padding-block:22px}
+fieldset{border:0;padding:0;margin:0}
+legend,label.r{font-weight:700;padding:0;margin-bottom:6px;display:flex;justify-content:space-between;width:100%}
+label.r output{color:var(--me)}
+.wide{grid-column:1/-1}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick label{position:relative;cursor:pointer}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:6px;font-size:17px}
+.pick input:checked+span{border-color:var(--me);background:#12304c}
+.pick input:focus-visible+span,button:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--me)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:34px 26px}
+article{max-width:430px;width:100%;margin-inline:auto}
+article h2{font-size:22px;line-height:1.2;margin:14px 0 4px}
+article p{margin:0 0 12px;color:var(--soft)}
+.phone{position:relative;width:100%;aspect-ratio:9/16;overflow:hidden;border:2px solid var(--line);border-radius:18px;background:var(--bg)}
+article.on .phone{border-color:var(--me)}
+button{font:700 17px/1 Nunito,system-ui,sans-serif;min-height:46px;padding:0 20px;border:2px solid var(--me);border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+article.on button,#copy{background:var(--me);color:#08121c}
+footer{padding-block:36px 48px;display:grid;gap:14px;justify-items:start}
+#sum{font-size:20px;color:var(--ink)}
+.st{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0}
+.st svg{position:absolute;left:0;top:0;overflow:visible}
+.plane{position:absolute;inset:0}
+text{font-family:var(--f);font-weight:var(--w)}
+</style>
+</head>
+<body>
+<header>
+<h1>Opções de campo</h1>
+<p>Quatro jeitos de abrir espaço no campo. Os controles mudam as quatro telas ao mesmo tempo. Escolha uma e copie o resumo no fim.</p>
+</header>
+<form id="form">
+<fieldset class="wide"><legend>Fonte</legend><div class="pick" id="fonts"></div></fieldset>
+<fieldset><legend>O que está na mesa</legend><div class="pick" id="scenes"></div></fieldset>
+<div><label class="r" for="num">Tamanho do número <output id="o-num"></output></label><input type="range" id="num" min="24" max="60" step="2"></div>
+<div><label class="r" for="gap">Espaço entre as cartas <output id="o-gap"></output></label><input type="range" id="gap" min="20" max="110" step="5"></div>
+<div><label class="r" for="far">Distância dos jogadores <output id="o-far"></output></label><input type="range" id="far" min="0" max="30" step="2"></div>
+<div><label class="r" for="tilt">Inclinação da câmera <output id="o-tilt"></output></label><input type="range" id="tilt" min="0" max="55" step="1"></div>
+</form>
+<main id="list"></main>
+<footer>
+<p id="sum" aria-live="polite"></p>
+<button id="copy" type="button">Copiar minha escolha</button>
+<p>As cartas e os valores são um exemplo. É um desenho parado: nada aqui mudou no jogo.</p>
+</footer>
+<script>
+{
+const ME='#6bb6ff',FOE='#ff6b6b',INK='#efe7d6',VOID='#08090b',GOOD='#6cc47a',BAD='#d45d4a';
+const FONTS=[['Nunito','Nunito',800],['Barlow','"Barlow Semi Condensed"',600],['Fredoka','Fredoka',500],['Patrick Hand','"Patrick Hand"',400],['Playfair','"Playfair Display"',700]];
+const SCENES=['Cheia','Em jogo','Vazia'];
+const OPTS=[
+ {n:'A',t:'Roleta no meio',d:'Moldura e hachura leve, como antes. A roleta do Spotlight fica solta entre as duas fileiras.',frame:1,reel:'mid'},
+ {n:'B',t:'Roleta à esquerda',d:'A roleta sai do campo e faz par com o baralho e o Cemitério. O meio fica livre para o golpe.',frame:1,reel:'left'},
+ {n:'C',t:'Sem moldura',d:'Só as casas e uma linha no meio. Sem borda e sem hachura, é a que tem mais vazio.',frame:0,reel:'mid'},
+ {n:'D',t:'Dois lados',d:'Cada jogador tem o próprio campo, com um vão entre eles. A roleta fica no vão.',frame:2,reel:'mid'}];
+const S={font:0,scene:0,num:44,gap:60,far:0,tilt:25,pick:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem('campo-opcoes')||'{}'))}catch(e){}
+const $=i=>document.getElementById(i);
+
+// Traço de giz: cada lado passa duas vezes, com um tremor pequeno e sempre igual.
+let seed=1;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647-.5;
+const line=(x1,y1,x2,y2,j=3)=>{const n=Math.max(1,Math.round(Math.hypot(x2-x1,y2-y1)/60));let d='';for(let p=0;p<2;p++)for(let i=0;i<=n;i++)d+=(i?'L':'M')+(x1+(x2-x1)*i/n+rnd()*j).toFixed(1)+' '+(y1+(y2-y1)*i/n+rnd()*j).toFixed(1);return d};
+const box=(x,y,w,h,j)=>line(x,y,x+w,y,j)+line(x+w,y,x+w,y+h,j)+line(x+w,y+h,x,y+h,j)+line(x,y+h,x,y,j);
+const path=(d,c,w=3,o='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${o}/>`;
+const SUIT=['M0 10C-15-1-9-10-4-9-1-9 0-6 0-5 0-6 1-9 4-9 9-10 15-1 0 10Z','M0-11 8 0 0 11-8 0Z',
+ 'M-3 10 3 10 1 3C4 7 10 5 10 1 10-3 6-4 4-3 6-6 4-10 0-10-4-10-6-6-4-3-6-4-10-3-10 1-10 5-4 7-1 3Z',
+ 'M0-11C15 0 9 7 4 6 2 6 1 4 1 4L3 10-3 10-1 4S-2 6-4 6C-9 7-15 0 0-11Z'];
+const HAT='M-22 26V15H22V26ZM-21 13C-20-12-36-16-42 6-32-3-24 2-9 13ZM21 13C20-12 36-16 42 6 32-3 24 2 9 13ZM-11 13C-14-8-6-24 5-31 6-14 14 0 11 13ZM-42 8a4 4 0 1 0 .1 0ZM42 8a4 4 0 1 0 .1 0ZM6-40a4 4 0 1 0 .1 0Z';
+
+// Uma carta: v valor, s naipe, side 1 = Besta, back de costas, bare sem número, col cor do número.
+function card(cx,cy,w,o){
+ const h=w*1.43,c=o.side?FOE:ME,x=cx-w/2,y=cy-h/2;
+ let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${VOID}"/>`+path(box(x,y,w,h,w*.02),c,w*.026);
+ if(o.back){
+  const r=w*.24;
+  g+=`<path d="M${cx} ${cy-r*1.3}L${cx+r*.28} ${cy-r*.28} ${cx+r} ${cy} ${cx+r*.28} ${cy+r*.28} ${cx} ${cy+r*1.3} ${cx-r*.28} ${cy+r*.28} ${cx-r} ${cy} ${cx-r*.28} ${cy-r*.28}Z" fill="${c}" opacity=".75"/>`;
+ }else if(o.joker)g+=`<path d="${HAT}" transform="translate(${cx} ${cy+w*.05}) scale(${w/118})" fill="none" stroke="${c}" stroke-width="3.4" stroke-linejoin="round"/>`;
+ else if(!o.bare){
+  const n=w*S.num/100*1.35;
+  g+=`<text x="${cx}" y="${cy+n*.22}" font-size="${n}" text-anchor="middle" fill="${o.col||INK}">${o.v}</text><path d="${SUIT[o.s]}" transform="translate(${cx} ${y+h*.84}) scale(${w/125})" fill="${c}"/>`;
+ }
+ return g;
+}
+const slot=(cx,cy,w,c)=>path(box(cx-w*.56,cy-w*.785,w*1.12,w*1.57,1),c,w*.02,`stroke-dasharray="${w*.1} ${w*.09}" opacity=".6"`);
+const hatch=(x,y,w,h,u)=>{let d='';for(let k=u*.5;k<w+h;k+=u*.42){const a=Math.min(k,w),b=Math.max(0,k-w),e=Math.min(k,h),f=Math.max(0,k-h);d+=`M${x+a} ${y+b}L${x+f} ${y+e}`}return d};
+
+function board(o,k){
+ seed=77+k;
+ const g=S.gap/100,p=1+g,full=S.scene===0,play=S.scene<2,mid=o.reel==='mid';
+ const band=(mid?.52:.35)+.35+g*1.35+(o.frame===2?.3:0),edge=o.frame===2?band/2-.42:0;
+ const rz=.715+band/2,mx=2*p,mz=Math.max(edge+.78,rz-.42),pz=.72+g*.6;
+ const fx=mx+.5+Math.max(.2,g*.35),fz=rz+.715+1.05,px=fx+Math.max(.25,g*.5)+.42;
+ const L=o.reel==='left'?-px-.5:-fx,R=px+.42,off=-(L+R)/2;
+ // A câmera recua até tudo caber, com folga dos dois lados da tela.
+ const D=5200,a=S.tilt*Math.PI/180,near=(z,u)=>D/(D-z*u*Math.sin(a));
+ let u=150;
+ for(let i=0;i<8;i++)u=510/Math.max((R+off)*near(pz+.6,u),-(L+off)*near(o.reel==='left'?1.4:fz,u),Math.max(fx+off,fx-off)*near(fz,u));
+ const top=390,bot=1500;
+ u=Math.min(u*(1-S.far/100),(bot-top-160)/(2*fz*Math.cos(a)));
+ const cy=(top+bot)/2,X=x=>540+(x+off)*u,Z=z=>cy+z*u;
+ let s='';
+ if(o.frame===1){
+  s+=path(hatch(X(-fx),Z(-fz),2*fx*u,fz*u,u),FOE,1.6,'opacity=".2"')+path(hatch(X(-fx),Z(0),2*fx*u,fz*u,u),ME,1.6,'opacity=".2"');
+  for(const[c,q]of[[FOE,-1],[ME,1]])s+=path(line(X(-fx),Z(q*.03),X(-fx),Z(q*fz))+line(X(-fx),Z(q*fz),X(fx),Z(q*fz))+line(X(fx),Z(q*fz),X(fx),Z(q*.03))+line(X(-fx),Z(q*.03),X(fx),Z(q*.03)),c,3.5);
+ }else if(o.frame===2){
+  const m=edge;
+  for(const[c,q]of[[FOE,-1],[ME,1]]){const y0=q<0?-fz:m;s+=path(hatch(X(-fx),Z(y0),2*fx*u,(fz-m)*u,u),c,1.6,'opacity=".18"')+path(box(X(-fx),Z(y0),2*fx*u,(fz-m)*u),c,3.5)}
+ }else s+=path(line(X(-fx),Z(0),X(fx),Z(0)),INK,2.5,'opacity=".35"');
+ for(const q of[-1,1]){
+  const c=q<0?FOE:ME;
+  for(let i=-1;i<2;i++)if(!play||!full&&i===(q<0?0:1))s+=slot(X(i*p),Z(q*rz),u,c);
+  if(!full)s+=slot(X(q*mx),Z(q*mz),u*.88,c);
+  if(!play&&q>0)s+=slot(X(px),Z(pz),u*.84,INK);
+ }
+ const put=(x,z,w,v)=>s+=card(X(x),Z(z),w*u,v),spot=full?{7:GOOD,3:BAD}:{};
+ const tower=(i,q,v,n,sum)=>{
+  for(let j=0;j<n;j++)put(i*p,q*rz+(q>0?j:j-n+1)*.16,1,{v,s:(j+1)%4,side:q<0?1:0,bare:j<n-1,col:spot[v]});
+  s+=`<text x="${X(i*p)}" y="${Z(q*(rz+.715+.16*(n-1)+.3))+u*.1}" font-size="${u*.3}" text-anchor="middle" fill="${INK}">total ${sum}</text>`;
+ };
+ const across=(i,q)=>{const x=X(i*p),y=Z(q*(rz+.7));s+=`<g transform="rotate(90 ${x} ${y})">${card(x,y,u*.62,{side:q<0?1:0,back:1})}</g>`};
+ for(let i=0;i<3;i++)s+=card(X(px)+i*2,Z(-pz)-i*4,.8*u,{back:1});
+ if(play){
+  s+=card(X(px)+4,Z(pz)+4,.8*u,{side:1,bare:1})+card(X(px),Z(pz),.8*u,{v:5,s:0});
+  if(full){
+   tower(-1,1,7,3,63);put(0,rz,1,{v:10,s:3,col:GOOD});across(0,1);tower(1,1,3,4,4);put(mx,mz,.85,{joker:1});
+   put(-p,-rz,1,{side:1,back:1});across(-1,-1);tower(0,-1,4,2,8);put(p,-rz,1,{v:9,s:1,side:1});put(-mx,-mz,.85,{joker:1,side:1});
+  }else{put(-p,rz,1,{back:1});put(0,rz,1,{v:8,s:0});across(0,1);put(-p,-rz,1,{side:1,back:1});put(p,-rz,1,{side:1,v:6,s:3})}
+ }
+ if(full)[[7,1],[3,0],[10,1]].forEach(([n,ok],i)=>{
+  const c=ok?GOOD:BAD,w=.98*u,h=.5*u,x=X(mid?(i-1)*p:-px)-w/2,y=Z(mid?0:(i-1)*(.6+g*.5))-h/2;
+  s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${VOID}"/>`+path(box(x,y,w,h,2),c,4)+`<text x="${x+w/2}" y="${y+h*.72}" font-size="${h*.64}" text-anchor="middle" fill="${c}">${n}${ok?' ×3':' =1'}</text>`;
+ });
+ return`<div class="plane" style="transform-origin:540px ${cy}px;transform:perspective(${D}px) rotateX(${S.tilt}deg)"><svg width="1080" height="1920">${s}</svg></div>`;
+}
+
+const bar=(x,y,w,h,c,t,a='start',f=34)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${VOID}"/>`+path(box(x,y,w,h),c,4)+`<text x="${a==='start'?x+28:x+w/2}" y="${y+h/2+f*.35}" font-size="${f}" text-anchor="${a}" fill="${INK}">${t}</text>`;
+const hearts=(x,y,c)=>[0,1,2].map(i=>`<path d="${SUIT[0]}" transform="translate(${x+i*46} ${y}) scale(1.7)" fill="${c}"/>`).join('');
+function hud(){
+ seed=5;
+ let s=bar(20,20,600,76,FOE,'Besta')+hearts(200,58,FOE)+bar(650,20,410,76,ME,S.scene?'Turno 1 · Estratégia':'Turno 1 · Spotlight','middle')+bar(20,1500,600,76,ME,'Mago')+hearts(200,1538,ME)+bar(650,1500,410,76,ME,'Pronto','middle');
+ s+=`<g fill="${FOE}"><path d="M462 132C478 124 502 136 512 166 486 176 462 166 462 132Z"/><path d="M618 132C602 124 578 136 568 166 594 176 618 166 618 132Z"/><path d="M462 190C500 222 580 222 618 190 610 216 604 226 596 238L584 220C560 230 520 230 496 220L484 238C476 226 470 216 462 190Z"/></g>`;
+ for(let i=0;i<8;i++){const k=i-3.5,x=540+k*74,y=316+k*k*1.4;s+=`<g transform="rotate(${k*1.6} ${x} ${y})">${card(x,y,60,i===2?{v:8,s:2,side:1}:i===5?{v:4,s:1,side:1}:{side:1,back:1})}</g>`}
+ ['2','6','7','9','J','Q','A','10'].forEach((v,i)=>{
+  const k=i-3.5,w=190,h=272,x=540+k*122,y=1770+k*k*4;
+  s+=`<g transform="rotate(${k*2} ${x} ${y})"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" fill="${VOID}"/>${path(box(x-w/2,y-h/2,w,h),ME,4)}<text x="${x-w/2+50}" y="${y-h/2+70}" font-size="60" text-anchor="middle" fill="${INK}">${v}</text><path d="${SUIT[i%4]}" transform="translate(${x-w/2+50} ${y-h/2+108}) scale(1.5)" fill="${ME}"/></g>`;
+ });
+ return`<svg width="1080" height="1920">${s}</svg>`;
+}
+
+const pick=(id,name,list,cur)=>$(id).innerHTML=list.map((t,i)=>`<label><input type="radio" name="${name}" id="${name}-${i}" value="${i}" ${i==cur?'checked':''}><span${name==='font'?` style='font-family:${FONTS[i][1]};font-weight:${FONTS[i][2]}'`:''}>${t}</span></label>`).join('');
+pick('fonts','font',FONTS.map(f=>f[0]+' 6 8 9'),S.font);
+pick('scenes','scene',SCENES,S.scene);
+$('list').innerHTML=OPTS.map(o=>`<article id="opt-${o.n}"><div class="phone" role="img" aria-label="Tela da opção ${o.n}"><div class="st"></div></div><h2>${o.n}. ${o.t}</h2><p>${o.d}</p><button type="button" data-n="${o.n}">Escolher ${o.n}</button></article>`).join('');
+const phones=[...document.querySelectorAll('.phone')];
+const fit=()=>phones.forEach(p=>p.firstChild.style.transform=`scale(${p.clientWidth/1080})`);
+const text=()=>{const o=OPTS.find(o=>o.n===S.pick);return`${o?`Campo ${o.n} (${o.t.toLowerCase()})`:'Nenhum campo escolhido ainda'}, fonte ${FONTS[S.font][0]}, número ${S.num}%, espaço ${S.gap}%, distância ${S.far}%, inclinação ${S.tilt}°.`};
+function draw(){
+ const f=FONTS[S.font];
+ document.body.style.setProperty('--f',f[1]+',sans-serif');document.body.style.setProperty('--w',f[2]);
+ for(const k of['num','gap','far','tilt']){$(k).value=S[k];$('o-'+k).textContent=S[k]+(k==='tilt'?'°':'%')}
+ phones.forEach((p,i)=>p.firstChild.innerHTML=board(OPTS[i],i)+hud());
+ for(const o of OPTS){const on=S.pick===o.n;$('opt-'+o.n).classList.toggle('on',on);$('opt-'+o.n).querySelector('button').textContent=on?o.n+' escolhida':'Escolher '+o.n}
+ $('sum').textContent=text();fit();
+ try{localStorage.setItem('campo-opcoes',JSON.stringify(S))}catch(e){}
+}
+$('form').addEventListener('input',e=>{const t=e.target;S[t.type==='radio'?t.name:t.id]=+t.value;draw()});
+$('form').addEventListener('submit',e=>e.preventDefault());
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.pick=b.dataset.n;draw()}});
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText(text());b.textContent='Copiado'}catch(x){b.textContent='Copie o texto acima'}setTimeout(()=>b.textContent='Copiar minha escolha',1800)});
+const ro=new ResizeObserver(fit);ro.observe($('list'));
+draw();
+}
+</script>
+</body>
+</html>
