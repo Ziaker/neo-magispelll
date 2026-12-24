@@ -100,15 +100,25 @@ func test_decks_and_setup() -> void:
 
 func test_numerals_only() -> void:
 	var e := setup("mago", "besta", {}, {"numerals_only": true})
-	ok(e.state.all_cards().size() == 44, "only the 36 numerals, the 4 aces and the 4 jacks are in play")
-	ok(e.state.all_cards().all(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK]), "no queen, king or joker")
+	ok(e.state.all_cards().size() == 48, "only the 36 numerals, the 4 aces, the 4 jacks and the 4 queens are in play")
+	ok(e.state.all_cards().all(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK, CardData.QUEEN]), "no king or joker")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.ACE).size() == 4, "the 4 aces are in")
+	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.QUEEN).size() == 4, "the 4 queens are in")
 	ok(MatchConfig.from_dict(e.config.to_dict()).numerals_only, "the option survives a replay")
-	for i in 20:
-		var runner := MatchRunner.new(MatchConfig.from_dict({"numerals_only": true, "seed": 1 + i}))
-		runner.run()
-		ok(runner.problem == "", "AI match ends", runner.problem)
-		ok(runner.engine.events.all(func(v: Dictionary) -> bool: return not v.type in ["numeral_cast", "monster_placed"]), "no Magia Numeral or monster")
+	e = setup("besta", "mago", {"phase": "strategy", "discard": ["2"], "players": [{"hand": ["Q"]}, {"field": [{"main": "10!"}]}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id}) == "disabled", "Besta's spells wait for their visuals")
+	e = setup("besta", "mago", {"phase": "strategy", "discard": ["2"], "players": [{"hand": ["Q"]}, {"field": [{"main": "10!"}]}]})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id}) == "", "Besta's Q works with the option off")
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["Q", "3"], "field": [{"main": "2"}]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "numeral": hand(e, 0, 1)}) == "", "Mago's Queen works with the option on")
+	for reactions in [0, 1]:
+		for pair in PAIRS:
+			for i in 5:
+				var config := MatchConfig.from_dict({"characters": pair, "numerals_only": true, "reactions": reactions, "seed": 1 + i})
+				var runner := MatchRunner.new(config)
+				runner.run()
+				ok(runner.problem == "", "%s x %s reactions %d seed %d" % [pair[0], pair[1], reactions, 1 + i], runner.problem)
+				ok(runner.engine.events.all(func(v: Dictionary) -> bool: return not v.type in ["numeral_cast", "monster_placed"]), "no Magia Numeral or monster")
 
 
 func test_config_validation() -> void:
@@ -509,6 +519,14 @@ func test_reactions() -> void:
 	ok(e.state.pending.is_empty() and e.state.players[0].reactions == 1, "counter on the reacting player")
 	ok(labels(e.state.players[1].hand) == [] and labels(e.state.discard) == ["2", "J", "J"],
 		"spell cancelled, numeral stays in the discard", labels(e.state.discard))
+
+	# With numerals_only on, the Besta cannot cast its spells but can still react with a Queen.
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["Q", "3"], "field": [{"main": "2"}]},
+		{"hand": ["Q"]}]}, {"numerals_only": true, "reactions": 1})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "numeral": hand(e, 0, 1)}) == "", "Mago Q with the option on")
+	ok(not e.state.pending.is_empty() and last_event(e, "reaction_opened").player == 1, "window for the Besta's Queen")
+	ok(act(e, 1, "react", {"card": hand(e, 1)}) == "", "Besta reacts with a Queen")
+	ok(e.state.pending.is_empty() and e.state.players[1].reactions == 1, "spell countered")
 
 
 func test_reaction_limits() -> void:

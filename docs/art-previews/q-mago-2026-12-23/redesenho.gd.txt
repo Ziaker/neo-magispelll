@@ -1,0 +1,408 @@
+class_name QProto
+extends Node
+## Prototipo da Substituicao Arcana. a = orbita, b = moeda, c = redesenho. Vale para os dois lados.
+
+var game: Node3D
+var mode := "a"
+var side := 0          ## quem lanca
+var own := 1           ## de quem e o slot
+var q: Card
+var old: Card          ## sai do slot e volta para a mao do dono
+var fresh: Card        ## sai da mao de quem lancou e entra revelada
+var slot := 1
+var rows := {}
+var name_ := ""
+var t := 0.0
+var going := false
+var fired := {}
+var qf: Array
+var ff: Array
+var seat: Array
+var tips: Array[Ribbon] = []
+var ends := 2.0
+
+
+func once(key: String, at: float) -> bool:
+	if t < at or fired.has(key):
+		return false
+	fired[key] = true
+	return true
+
+
+func eye(xf: Transform3D) -> Array:
+	return game._seen(game.rig.goal.affine_inverse() * xf)
+
+
+func put(c: Card, xf: Transform3D, part: String) -> void:
+	c.global_transform = game.rig.goal * xf
+	note(c.global_transform, part, c.bend())
+
+
+func note(xf: Transform3D, part: String, bend := 0.0) -> void:
+	var b := xf.basis
+	var p := xf.origin
+	var px: Vector2 = game.rig.px_from(game.rig.goal, p)
+	var track: Array = rows.get_or_add(name_ + "_" + part, [])
+	track.append({"t": track.size() / 60.0, "px": [px.x, px.y], "pos": [p.x, p.y, p.z], "base": [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z], "corpo": [1.0, 1.0], "bend": bend})
+
+
+func mix_(a: Array, b: Array, u: float, ha := Vector2.ZERO, hb := Vector2.ZERO) -> Transform3D:
+	var q0: Quaternion = a[3]
+	var q1: Quaternion = b[3]
+	var px: Vector2 = (a[0] as Vector2).bezier_interpolate(a[0] + ha, b[0] + hb, b[0], u)
+	var depth := 1.0 / lerpf(1.0 / a[1], 1.0 / b[1], u)
+	return Transform3D(Basis(q0.slerp(q1, u)).scaled(Vector3.ONE * lerpf(a[2], b[2], u) * depth), game.rig.at(px, depth))
+
+
+func hand_of(s: int) -> Array:
+	return game.hand if s == 0 else game.foe_hand
+
+
+func home(s: int, i: int) -> Array:
+	if s == 0:
+		return game._seen(game._hand_xf(i).scaled_local(Vector3.ONE * game.HAND_SCALE))
+	return eye(game._foe_xf(i, game.foe_hand.size()))
+
+
+func way() -> float:
+	return 1.0 if side == 0 else -1.0
+
+
+## Um lugar no ar, de frente para voce, "up" metros acima do slot.
+## O slot dela fica longe: la tudo precisa ser maior para se ver igual.
+func size() -> float:
+	return 1.5 if own == 1 else 1.15
+
+
+func above(up: float, big := 1.0, ahead := 0.0) -> Array:
+	var p: Vector3 = Arena.slot_pos(own, slot) + Vector3.UP * up
+	var s := eye(Transform3D(game.rig.goal.basis.scaled(Vector3.ONE * big), p))
+	s[1] -= ahead
+	return s
+
+
+func begin(who: int, magic: Card, numeral: Card, target: Card) -> void:
+	side = who
+	own = target.side
+	q = magic
+	fresh = numeral
+	old = target
+	name_ = "ida" if who == 0 else "volta"
+	t = 0.0
+	fired.clear()
+	seat = eye(game.slot_xf(own, slot, false, true))
+	qf = eye(q.global_transform)
+	ff = eye(fresh.global_transform)
+	for c: Card in [q, fresh]:
+		if who == 1:
+			c.conceal(false)
+			var turned: Quaternion = c.quaternion
+			if c == q or mode == "a":
+				turned = eye(c.global_transform)[3] * Stamp.TURNED
+			else:
+				turned = eye(c.global_transform)[3] * Stamp.TURNED
+			if c == q:
+				qf[3] = turned
+			else:
+				ff[3] = turned
+		hand_of(who).erase(c)
+		c.reparent(game)
+		c.front = 99.0
+		game._held[c] = self
+		c.param("rim", 1.0)
+	old.pick_up()
+	old.front = Card.ON_TABLE
+	game.field[own][slot] = null
+	ends = {"a": 2.02, "b": 2.02, "c": 1.95}[mode]
+	going = true
+	step()
+
+
+func _process(delta: float) -> void:
+	if not going:
+		return
+	t += delta
+	step()
+
+
+func step() -> void:
+	call("play_" + mode)
+	if t >= ends:
+		going = false
+
+
+func dust(c: Card, count: int, speed := 1.6) -> void:
+	var k := c.global_basis.x.length()
+	game.fx.sparks(count, Kit.hot(side, 0.4), {"from": c.global_position, "radius": 0.45 * k, "aim": game.rig.goal.basis.y, "spread": 0.9,
+			"speed": speed * k * 2.0, "gravity": 2.0 * k, "life": 0.6, "size": Vector2(0.02 * k, 0.07), "front": 6.2, "floor_y": -9.0})
+
+
+func puff(at: Array) -> void:
+	var k: float = at[2] * at[1]
+	game.fx.sparks(70, Kit.hot(side, 0.5), {"from": game.rig.goal * game.rig.at(at[0], at[1]), "radius": 0.35 * k, "aim": game.rig.goal.basis.z, "spread": 1.0,
+			"speed": 4.0 * k, "gravity": 3.0 * k, "life": 0.45, "size": Vector2(0.025 * k, 0.07), "front": 99.0, "floor_y": -9.0})
+
+
+## O painel se abre no caminho dos tracos.
+func cuts() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for r in tips:
+		if not is_instance_valid(r):
+			continue
+		var n := r._pts.size()
+		for i in range(maxi(1, n - 5), n):
+			var a: Vector2 = game.rig.unproject_position(r._pts[i - 1])
+			var b: Vector2 = game.rig.unproject_position(r._pts[i])
+			var d := (b - a).normalized() * 16.0
+			var w := d.orthogonal()
+			for p in [a - d - w, b + d - w, b + d + w, a - d + w]:
+				out.append(p)
+	return out
+
+
+func tint(c: Card, from: int, to: int, time: float) -> void:
+	c.create_tween().tween_method(func(v: float): c.param("ink", Kit.ACCENT[from].lerp(Kit.ACCENT[to], v)), 0.0, 1.0, time)
+
+
+## A nova fica no slot; a cor dela passa a ser a do dono do slot.
+func land(c: Card) -> void:
+	game._held.erase(c)
+	c.side = own
+	c.revealed = true
+	c.spot = Arena.slot_pos(own, slot)
+	c.global_transform = game.slot_xf(own, slot, false, true)
+	c.lie_down(c.global_position.y)
+	c.param("glow", 0.0)
+	game.field[own][slot] = c
+
+
+func adopt() -> void:
+	var h := hand_of(own)
+	tint(old, own, own, 0.01)
+	game._held[old] = self
+	h.insert(mini(4, h.size()), old)
+	old.revealed = true
+
+
+func keep() -> void:
+	if own == 0:
+		old.reparent(game.holder)
+		old.front = game.HAND_FRONT
+	else:
+		old.front = 0.0
+	old.param("rim", 0.3)
+	game._held.erase(old)
+
+
+func bury() -> void:
+	game._held.erase(q)
+	q.visible = true
+	for p in ["burn", "glow"]:
+		q.param(p, 0.0)
+	q.spot = Arena.GRAVE
+	var height: float = game._stack(game.grave.size())
+	q.global_transform = Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * 0.76), Arena.GRAVE + Vector3.UP * height)
+	game.grave.append(q)
+	q.lie_down(height)
+	q.tween_param("reveal", 0.0, 1.0, 0.35)
+
+
+func smack() -> void:
+	game.throws._impact(fresh, game.slot_xf(own, slot, false, true))
+
+
+# ------------------------------------------------------------------ A. orbita
+## O Q vira um circulo de giz no slot. As duas cartas giram em volta dele e trocam de lugar.
+func orbit(a: float) -> Array:
+	var open := smoothstep(0.40, 0.80, t) * (1.0 - 0.55 * smoothstep(1.0, 1.42, t))
+	var p := Arena.slot_pos(own, slot) + Vector3(cos(a) * 1.7 * open, 1.15 + 0.15 * sin(a), sin(a) * 0.9 * open)
+	return eye(Transform3D(game.rig.goal.basis.scaled(Vector3.ONE * size() * 0.9), p))
+
+
+func play_a() -> void:
+	const TURN := 7.4
+	var spot := above(0.9, size(), 0.4)
+	if t < 0.62:
+		var u := smoothstep(0.0, 0.34, t)
+		put(q, mix_(qf, spot, u, Vector2(0, -60 * way())), "q_vai" if t < 0.34 else "q_no_ar")
+		q.param("glow", 0.9 * smoothstep(0.1, 0.35, t))
+	if once("solta", 0.40):
+		old.front = 99.0
+	if once("roda", 0.36):
+		q.tween_param("burn", 0.0, 1.0, 0.24)
+		dust(q, 90)
+		game.fx.sfx("card-shatter", 1.3, -8.0)
+		var at := Arena.slot_pos(own, slot) + Vector3.UP * 0.05
+		game.fx.ring(at, 1.9, Kit.hot(side, 0.5), 1.15, true, 0.05, 0.95, {"width": 0.10, "front": 1.5})
+		game.fx.ring(at, 1.35, Kit.hot(side, 0.3), 1.15, true, 0.05, 0.95, {"width": 0.06, "front": 1.5})
+	if once("sem_q", 0.62):
+		q.visible = false
+	var a := TURN * (t - 0.62)
+	if t < 1.44:
+		var u := smoothstep(0.06, 0.80, t)
+		var v := smoothstep(1.12, 1.44, t)
+		var on: Array = game._seen(mix_(ff, orbit(a + PI * 0.5), u, Vector2(0, -90 * way())))
+		put(fresh, mix_(on, seat, v * v), "nova")
+	if t < 1.98:
+		var u := smoothstep(0.40, 0.82, t)
+		var from: Array = game._seen(mix_(seat, orbit(a - PI * 0.5), u))
+		if once("adota", 1.02):
+			adopt()
+		var v := smoothstep(1.02, 1.96, t)
+		if v > 0.0:
+			from = game._seen(mix_(from, home(own, hand_of(own).find(old)), v))
+		put(old, mix_(from, from, 0.0), "antiga")
+	for c: Card in [old, fresh]:
+		c.param("glow", 0.7 * smoothstep(0.4, 0.7, t) * (1.0 - smoothstep(1.1, 1.5, t)))
+	if once("cor", 0.90):
+		tint(fresh, side, own, 0.4)
+	if once("pousa", 1.44):
+		land(fresh)
+		smack()
+	if once("volta", 1.98):
+		keep()
+	if once("enterra", 1.60):
+		bury()
+
+
+# ------------------------------------------------------------------- B. moeda
+## O Q bate no slot e joga a carta para o alto. A nova encosta nas costas dela, as duas giram como uma
+## moeda, e a moeda cai com a nova para cima.
+func play_b() -> void:
+	const FALL := 1.40
+	if t < 0.60:
+		var u := minf(t / 0.36, 1.0)
+		var hit := seat.duplicate()
+		hit[1] -= 0.15
+		put(q, mix_(qf, hit, u * u, Vector2(0, -260 if side == 0 else 60), Vector2(0, 40 if side == 0 else -60)), "q_bate" if t < 0.36 else "q_no_slot")
+		q.param("glow", 0.9 * smoothstep(0.1, 0.35, t))
+	if once("solta", 0.40):
+		old.front = 99.0
+	if once("bate", 0.36):
+		q.tween_param("burn", 0.0, 1.0, 0.22)
+		dust(q, 90, 2.4)
+		game.rig.shake(0.10, 0.2)
+		game.fx.sfx("card-play", 0.75, -3.0)
+		game.fx.ring(Arena.slot_pos(own, slot) + Vector3.UP * 0.05, 1.5, Kit.hot(side, 0.4), 0.30, true, 0.3, 0.95, {"width": 0.08, "front": 1.7})
+	if once("sem_q", 0.60):
+		q.visible = false
+	# Sobe e cai como moeda lancada. Os giros so somam: nenhuma das duas para ou desgira no ar.
+	var x := clampf((t - 0.36) / (FALL - 0.36), 0.0, 1.0)
+	var spin := 5.0 * PI * smoothstep(0.30, 1.32, t)
+	var up := above(0.10 + 1.75 * 4.0 * x * (1.0 - x), size(), 0.0)
+	var y := func(a: float) -> Quaternion: return Quaternion(Vector3.UP, a)
+	var lie: Quaternion = seat[3]
+	if t < FALL:
+		var u := smoothstep(0.06, 0.70, t)
+		var v := smoothstep(1.10, FALL, t)
+		var on: Array = game._seen(mix_(ff, up, u, Vector2(0, -90 * way())))
+		var xf := mix_(on, seat, v * v)
+		var a: float = spin + PI * (u if side == 0 else 1.0)
+		var lean: Quaternion = (ff[3] as Quaternion if side == 0 else (ff[3] as Quaternion) * Stamp.TURNED.inverse()).slerp(Quaternion.IDENTITY, u).slerp(lie, v * v)
+		xf.basis = Basis(lean * y.call(a)).scaled(Vector3.ONE * xf.basis.x.length())
+		xf.origin -= Vector3.BACK * cos(spin) * 0.06 * u * (1.0 - v)
+		put(fresh, xf, "nova")
+	if t < 1.98:
+		if once("adota", 1.02):
+			adopt()
+		var u := smoothstep(0.36, 0.62, t)
+		var v := smoothstep(1.02, 1.96, t)
+		var on: Array = game._seen(mix_(seat, up, u))
+		var lean := lie.slerp(Quaternion.IDENTITY, u)
+		if once("atras", 1.12):
+			old.front = 5.0  # dai em diante a nova esta de frente e cai na frente dela
+		if v > 0.0:
+			var back := home(own, hand_of(own).find(old))
+			on = game._seen(mix_(on, back, v))
+			lean = lean.slerp(back[3], v)
+		var xf := mix_(on, on, 0.0)
+		xf.basis = Basis(lean * y.call(spin + PI * smoothstep(1.12, 1.92, t))).scaled(Vector3.ONE * xf.basis.x.length())
+		xf.origin += Vector3.BACK * (cos(spin) * 0.06 * u) * (1.0 - v)
+		put(old, xf, "antiga")
+	if once("cor", 0.80):
+		tint(fresh, side, own, 0.4)
+	if once("pousa", FALL):
+		land(fresh)
+		smack()
+	if once("volta", 1.98):
+		keep()
+	if once("enterra", 1.60):
+		bury()
+
+
+# --------------------------------------------------------------- C. redesenho
+## Nenhuma carta voa: o Q se desfaz em dois tracos de giz, que apagam os dois desenhos e os refazem trocados.
+func trail(i: int, from: Array, to: Array, u: float, bow: Vector2, part: String) -> void:
+	var px: Vector2 = (from[0] as Vector2).bezier_interpolate(from[0] + bow, to[0] + bow, to[0], u)
+	var depth := 1.0 / lerpf(1.0 / from[1], 1.0 / to[1], u) - 0.3
+	var p: Vector3 = game.rig.goal * game.rig.at(px, depth)
+	tips[i].add(p)
+	tips[i].material_override.set_shader_parameter("front", 99.0)
+	note(Transform3D(game.rig.goal.basis, p), part)
+
+
+func play_c() -> void:
+	const GO := 0.72
+	const COME := 1.14
+	var big := [Vector2(540, 1195), game.HAND_DEPTH - 0.30 * Rig.FAR, game.HAND_SCALE / game.HAND_DEPTH * 1.22, Quaternion.IDENTITY]
+	if side == 1:
+		var fan := home(1, 0)
+		big = [Vector2(540, 915), fan[1] - 0.4, fan[2] * 3.0, Quaternion.IDENTITY]
+	if t < 0.62:
+		var u := smoothstep(0.0, 0.30, t)
+		put(q, mix_(qf, big, u), "q_sobe" if t < 0.30 else "q_no_ar")
+		q.param("glow", 0.9 * smoothstep(0.1, 0.35, t))
+	if once("desfaz", 0.34):
+		q.tween_param("burn", 0.0, 1.0, 0.26)
+		dust(q, 100)
+		game.fx.sfx("card-shatter", 1.3, -8.0)
+		for i in 2:
+			tips.append(game.fx.ribbon(Kit.hot(side, 0.55), 0.19, 0.42))
+	if once("sem_q", 0.62):
+		q.visible = false
+	if t < COME:
+		var lifted := ff.duplicate()
+		lifted[0] = ff[0] + Vector2(0, -50 * way())
+		var u := smoothstep(0.0, 0.26, t)
+		if t < 0.60:
+			put(fresh, mix_(ff, lifted, u), "nova_sobe" if t < 0.26 else "nova_parada")
+	# Os dois tracos saem do Q para as duas cartas, trocam de lado e acabam nos lugares trocados.
+	if t >= 0.36 and t < GO:
+		var u := smoothstep(0.30, GO, t)
+		trail(0, big, ff, u, Vector2(-220, 0), "traco0_apaga")
+		trail(1, big, seat, u, Vector2(220, 0), "traco1_apaga")
+	if once("apaga", 0.62):
+		fresh.tween_param("reveal", 1.0, 0.0, 0.26)
+		old.tween_param("reveal", 1.0, 0.0, 0.26)
+		game.fx.sfx("card-flip", 0.8, -6.0)
+	if once("adota", GO - 0.02):
+		adopt()
+	if t >= GO and t < COME:
+		var u := smoothstep(GO, COME, t)
+		trail(0, ff, seat, u, Vector2(-240, 0), "traco0_troca")
+		trail(1, seat, home(own, hand_of(own).find(old)), u, Vector2(260, 0), "traco1_troca")
+	if once("chega0", GO):
+		puff(ff)
+		puff(seat)
+	if once("desenha", COME):
+		puff(seat)
+		puff(home(own, hand_of(own).find(old)))
+		for r in tips:
+			r.finish()
+		tips.clear()
+		tint(fresh, own, own, 0.01)
+		land(fresh)
+		fresh.tween_param("reveal", 0.0, 1.0, 0.34)
+		fresh.tween_param("glow", 0.9, 0.0, 0.5)
+		old.front = 99.0
+		old.tween_param("reveal", 0.0, 1.0, 0.34)
+		old.tween_param("glow", 0.9, 0.0, 0.5)
+		game.fx.sfx("card-play", 0.8, -4.0)
+	if t >= COME and t < 1.90:
+		put(old, mix_(home(own, hand_of(own).find(old)), home(own, hand_of(own).find(old)), 0.0), "antiga_surge")
+	if once("bate", 1.44):
+		smack()
+	if once("volta", 1.90):
+		keep()
+	if once("enterra", 1.50):
+		bury()

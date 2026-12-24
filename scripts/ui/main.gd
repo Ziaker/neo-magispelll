@@ -25,6 +25,7 @@ const FLICK_WINDOW := 0.15       ## so o fim do gesto conta
 const PANEL := 492.0             ## do topo do seu painel ate o pe da tela
 const PANEL_FIGHT := 250.0       ## no golpe ele e a mao descem para dar palco
 const TOAST_TABLE := 0.44        ## no meio da mesa (fracao da altura), sem tapar o rosto da Besta
+const TOAST_LOW := 0.655         ## abaixo dos seus slots, quando e para tocar num deles
 ## Distancia de cada um ate o campo, em relacao a da visao escolhida.
 const AWAY_ME := Vector2(0.90, 1.60)
 const AWAY_FOE := Vector2(0.60, 1.80)
@@ -53,7 +54,8 @@ const FOE_CARD := 78.0           ## largura da carta na mao da Besta, em pixels
 const FOE_Y := 700.0             ## e a altura dela na tela
 const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o giro de uma carta para a outra
 const SAVED := ["view", "launch", "landing", "loss", "away", "reactions", "pause"]
-const SPELL_TEXT := {"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."]}
+const SPELL_TEXT := {"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
+	"Substituição Arcana": ["Troque a carta de um slot por uma numeral.", "A nova entra revelada.", "A antiga volta para a mão do dono do slot."]}
 const FOE_OPEN := 4.0            ## segundos que ela fica aberta depois do toque
 var foe_hand: Array[Card] = []
 var foe_open := 0.0
@@ -64,6 +66,9 @@ var engine: MatchEngine
 var ai: AiPlayer
 var dragging: Card
 var selected: Card
+var fresh: Card                  ## a numeral ja escolhida para o Q levantado
+var _lit := {}                   ## o que pode ser tocado agora -> como as regras o chamam
+var _lit_for: Array              ## e para que escolha
 var drag_pos := Vector2.ZERO
 var press_pos := Vector2.ZERO
 var pointer_down := false
@@ -341,7 +346,7 @@ func _open_panel() -> void:
 	for c: Card in over:
 		for p: Vector3 in Card.CORNERS:
 			corners.append(rig.unproject_position(c.body.global_transform * p))
-	if _spell is Voice:
+	if _spell is Voice or _spell is Redraw:
 		corners.append_array(_spell.cuts().slice(0, 48 - corners.size()))
 	elif _spell != null and _spell.is_inside_tree():
 		for mark: MeshInstance3D in _spell.flying().slice(0, 12 - over.size()):
@@ -451,11 +456,11 @@ func _sync() -> void:
 	panels[1].hand = foe_hand.filter(func(c: Card): return not _deals.has(c)).size()
 
 
-func _say(t: String, side := -1, time := 1.1) -> void:
+func _say(t: String, side := -1, time := 1.1, y := TOAST_TABLE) -> void:
 	_toasts += 1
 	var mine := _toasts
 	toast.text = t
-	toast.position.y = vs.y * TOAST_TABLE
+	toast.position.y = vs.y * y
 	toast.color = Kit.ACCENT[side] if side >= 0 else Kit.CREAM
 	toast.visible = true
 	toast.pop(0.6)
@@ -675,7 +680,7 @@ func _process(delta: float) -> void:
 				_carry(c, delta)
 		else:
 			var xf := _hand_xf(i)
-			if c == _model or _raised.has(c):
+			if c == _model or c == fresh or _raised.has(c):
 				xf.origin.y += 0.05
 			c.position = c.position.lerp(xf.origin, w)
 			c.quaternion = c.quaternion.slerp(xf.basis.get_rotation_quaternion(), w)
@@ -685,7 +690,8 @@ func _process(delta: float) -> void:
 				c.param("bend", move_toward(c.bend(), 0.0, delta * 2.0))
 			c.forget()
 	foe_open = maxf(0.0, foe_open - delta)
-	if _casts(selected) or (_spell is Voice and _spell.side == 0):
+	_light()
+	if _casts(selected) or (_redraws(selected) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
 	foe_tag.visible = _foe_ready and foe_open == 0.0  # o leque aberto usa o mesmo lugar
 	for i in foe_hand.size():
@@ -769,6 +775,126 @@ func _casts(c: Card) -> bool:
 	return c != null and c.side == 0 and c.rank == 10 and engine.state.players[0].character == "mago"
 
 
+## O Q pede duas escolhas, e as duas sao por toque.
+func _redraws(c: Card) -> bool:
+	return c != null and c.side == 0 and c.rank == 11 and engine.state.players[0].character == "mago"
+
+
+## Com o Q levantado, acende so o que se pode tocar: primeiro as numerais, depois as cartas dos slots.
+func _light() -> void:
+	var on := _redraws(selected) and _spell == null and phase == Phase.STRATEGY
+	if fresh != null and not (on and (fresh in hand or fresh in foe_hand)):
+		fresh = null
+	var key := [selected if on else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying]
+	if key == _lit_for:
+		return
+	_lit_for = key
+	var next := {}
+	if on:
+		for option in engine.rules_of(0).magic_options(engine, 0, engine.state.players[0].find_in_hand(selected.id)):
+			if engine.check(option.merged({"type": "magic", "player": 0, "card": selected.id})) != "":
+				continue
+			if fresh == null:
+				for c: Card in hand + foe_hand:
+					if c.id == int(option.numeral) and not _held.has(c) and not _raised.has(c):
+						next[c] = c.id
+			elif fresh.id == int(option.numeral):
+				var c: Card = field[option.target_player][option.slot]
+				if c != null and c.is_in_group("field"):
+					next[c] = option
+	for c in _lit:
+		if is_instance_valid(c) and not next.has(c):
+			c.tween_param("glow", 0.5, 0.0, 0.12)
+	for c: Card in next:
+		if not _lit.has(c):
+			c.tween_param("glow", 0.0, 0.5, 0.2)
+	_lit = next
+
+
+## Um toque com o Q levantado: a numeral, depois o slot. Falso quando o toque nao era para ele.
+func _touch_redraw(p: Vector2, c: Card) -> bool:
+	if fresh != null:
+		for side in 2:
+			var s := Arena.nearest_slot(_table_at(p), side)
+			if c == null and s >= 0 and _lit.has(field[side][s]):
+				_redraw_by_hand(selected, fresh, side, s)
+				return true
+		if c == fresh:
+			fresh = null
+			return true
+	var pick := c if c != null else _prey_at(_seek_px(p) + Vector2(0, 90))
+	if fresh == null and _lit.has(pick):
+		fresh = pick
+		_say("Escolha o slot", -1, 1.3, TOAST_LOW)
+		return true
+	if fresh != null and pick != null and (pick in hand or pick.revealed) and pick.playable():
+		fresh = pick
+		return true
+	return false
+
+
+func _redraw_by_hand(magic: Card, numeral: Card, own: int, slot: int) -> void:
+	selected = null
+	fresh = null
+	_light()
+	toast.visible = false
+	await _redraw({"type": "magic", "player": 0, "card": magic.id, "target_player": own, "slot": slot, "numeral": numeral.id}, magic, numeral)
+
+
+## O Q do oponente.
+func foe_redraws(action: Dictionary) -> void:
+	await enemy.calm()
+	while not field[action.target_player][action.slot].is_in_group("field"):
+		await get_tree().process_frame  # a carta do slot ainda esta chegando nele
+	var id := int(action.numeral)
+	var mine := hand.filter(func(c: Card): return c.id == id)
+	var magic := _foe_card(int(action.card))
+	await _redraw(action, magic, mine[0] if not mine.is_empty() else _foe_card(id, magic))
+
+
+## O Q nos dois sentidos: anuncio com a carta do slot como alvo e, se ninguem o anular, o Redesenho.
+func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
+	var own := int(action.get("target_player", action.player))
+	var slot := int(action.slot)
+	var old: Card = field[own][slot]
+	var since := engine.events.size()
+	var error := engine.apply(action) if _spell == null else "busy"
+	if error != "":
+		if magic.side == 1:
+			push_error("jogada recusada (%s): %s" % [error, action])
+		return
+	if magic.side == 1:
+		magic.become(engine.events[since].cards[0].label)
+		if menu.visible:
+			open_menu(false)  # voce pode precisar reagir
+		_let_go()
+		selected = null
+		_close_choice()
+		arena.clear_marks()
+	_raised[numeral] = true  # ninguem a pega ate o fim
+	numeral.param("prey", Color(Kit.hot(magic.side, 0.15), 1.0))
+	var goes := await _announce(magic, old, engine.events[since].name)
+	numeral.param("prey", Color(0, 0, 0, 0))
+	_raised.erase(numeral)
+	if not goes:
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "card_swapped")[0]
+	numeral.id = int(event.cards[0].id)
+	numeral.become(event.cards[0].label)
+	if own == 1:
+		old.id = int(event.returned[0].id) if old.revealed else -1
+		if old.revealed:
+			old.become(event.returned[0].label)
+	_flying += 1
+	_update_ready()
+	_spell = Redraw.new()
+	await _spell.play(self, magic, numeral, old, own, slot)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
 ## O As e o J nao vao a mesa: procuram outra carta.
 func _seeks(c: Card) -> bool:
 	return c.raw_ace() or _casts(c)
@@ -843,7 +969,8 @@ func _announce(magic: Card, prey: Card, title: String) -> bool:
 	_update_ready()
 	add_child(voice)
 	await voice.announce(magic.side, magic, title, SPELL_TEXT[title])
-	if magic.side == 0:
+	voice.aside = prey.is_in_group("field")
+	if magic.side == 0 or voice.aside:
 		await voice.open_target()
 	await voice.pick(prey)
 	if pause > 0:
@@ -1071,12 +1198,21 @@ func press(p: Vector2) -> void:
 	if phase != Phase.STRATEGY:
 		return
 	var c := _hand_at(p)
+	if _redraws(selected) and _touch_redraw(p, c):
+		return
 	if c != null:
 		_hide_choice()
 		if _held.has(c) or _raised.has(c):
 			pass  # o Carimbo ainda esta com ela
 		elif selected != null and selected.raw_ace() and c != selected and c.playable():
 			_copy(selected, c)
+		elif _redraws(c):  # so por toque: ele nao sai da mao
+			_close_choice()
+			arena.clear_marks()
+			selected = null if selected == c else c
+			_light()
+			if selected != null:
+				_say("Escolha a carta que entra" if not _lit.is_empty() else "Nada para trocar agora", -1, 1.3, TOAST_LOW)
 		elif _seeks(c):
 			_close_choice()
 			dragging = c
@@ -1086,6 +1222,8 @@ func press(p: Vector2) -> void:
 			c.pull = rig.px_from(Transform3D.IDENTITY, c.position) - rig.px_from(Transform3D.IDENTITY, _hand_xf(hand.find(c)).origin)
 		else:
 			_say("Magias ainda não entram", -1, 1.3)
+	elif _redraws(selected):
+		selected = null
 	elif _casts(selected):
 		var prey := _prey_at(_seek_px(p) + Vector2(0, 90))
 		if prey != null:
@@ -1354,7 +1492,7 @@ func _opponent() -> void:
 		await fx.wait(randf_range(0.5, 1.1))
 		while _spell != null or not _held.is_empty() or enemy.startled():  # o J pode levar embora justo a carta que ela ia jogar
 			await get_tree().process_frame
-		var action := ai.decide()
+		var action: Dictionary = script_ranks["decide"].call() if script_ranks.has("decide") else ai.decide()
 		if action.get("type") == "play":
 			await foe_throws(action)
 			await fx.wait(0.4)
@@ -1365,6 +1503,10 @@ func _opponent() -> void:
 			continue
 		if action.get("type") == "magic" and engine.state.players[1].character == "mago" and _foe_rank(int(action.card)) == CardData.JACK:
 			await foe_casts(action)
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "mago" and _foe_rank(int(action.card)) == CardData.QUEEN:
+			await foe_redraws(action)
 			await fx.wait(0.4)
 			continue
 		if action.get("type") != "ready":

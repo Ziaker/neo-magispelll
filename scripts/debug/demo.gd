@@ -25,6 +25,7 @@ var game: Node3D                 ## main.gd
 var args := {}
 var finger := Control.new()
 var _sheet: Image
+var _swaps := {}                 ## cada Redesenho que tocou: de quem e o Q, de que mao vem a carta, de quem e o slot
 var _countered := [0, 0]         ## na maratona: magias anuladas por voce e pelo oponente
 var _shots := -1                 ## quantas fotos ja foram; -1 = ainda nao comecou
 var _since := 0
@@ -35,9 +36,11 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 	args = options
 	layer = 5
 	seed(7)
+	if args.has("semente"):
+		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "regras":
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
@@ -651,6 +654,138 @@ func _orbiting(rows: Dictionary) -> void:
 		await get_tree().process_frame
 
 
+## Uma carta do baralho ja no slot, para as regras e para a tela.
+func _seat(rank: int, side: int, s: int, shown: bool) -> Card:
+	var state: MatchState = game.engine.state
+	var card: CardData = state.deck.filter(func(c: CardData) -> bool: return Card.face_of(c.rank, c.suit)[0] == rank)[0]
+	state.deck.erase(card)
+	card.revealed = shown
+	state.players[side].field[s].main = card
+	_lay(rank, side, s, false)
+	var c: Card = game.field[side][s]
+	c.id = card.id
+	c.become(card.label())
+	c.revealed = shown
+	c.conceal(not shown)
+	c.global_transform = game.slot_xf(side, s, false, shown)
+	return c
+
+
+## Mostra uma carta da mao dela, como se um J ja a tivesse revelado.
+func _expose(i: int) -> Card:
+	var card: CardData = game.engine.state.players[1].hand[i]
+	card.revealed = true
+	var c: Card = game.foe_hand[i]
+	c.id = card.id
+	c.become(card.label())
+	c.revealed = true
+	c.conceal(false)
+	return c
+
+
+func _redrawn(own: int, s: int, came: Card, left: Card) -> void:
+	if game._spell == null:
+		push_error("o Q nao saiu")
+	while game._spell != null:
+		await get_tree().process_frame
+	if game.field[own][s] != came or not (game.hand if own == 0 else game.foe_hand).has(left) or not came.revealed:
+		push_error("o Q trocou errado")
+	check()
+	await wait(0.8)
+
+
+## O Q por toque: a sua numeral no slot dela e, depois, uma revelada da mao dela no seu slot oculto.
+func rainha() -> void:
+	await _until_strategy()
+	refill(game, [2, 11, 6, 7, 1, 11, 4, 3])
+	rig(game.engine, 1, [5, 11, 2, 9, 3, 1, 4, 6])
+	var theirs := _seat(9, 1, 1, true)
+	var mine := _seat(8, 0, 2, false)
+	var shown := _expose(5)
+	await wait(0.6)
+	var rows := {}
+	_orbiting(rows)
+	mark("escolha")
+	await _tap(_hand_point(11))
+	await wait(0.4)
+	print("ACESAS ", game._lit.size())
+	var pick: Card = game.hand.filter(func(c): return c.rank == 1)[0]
+	await _tap(_hand_point(1))
+	await wait(0.4)
+	print("SLOTS ", game._lit.size())
+	mark("slot")
+	await _tap(game.rig.unproject_position(theirs.global_position))
+	if args.has("reage"):
+		game.script_ranks["react"] = true
+		while game.grave.size() < 2:
+			await get_tree().process_frame
+		await wait(0.8)
+		if game.field[1][1] != theirs or not game.hand.has(pick):
+			push_error("o Q anulado trocou")
+		check()
+		get_tree().quit()
+		return
+	while not game._spell is Redraw:
+		await get_tree().process_frame
+	mark("troca")
+	await _redrawn(1, 1, pick, theirs)
+	mark("segunda")
+	await _tap(_hand_point(11))
+	await wait(0.4)
+	await _tap(_over(shown))
+	await wait(0.4)
+	await _tap(game.rig.unproject_position(mine.global_position))
+	while not game._spell is Redraw:
+		await get_tree().process_frame
+	mark("troca2")
+	await _redrawn(0, 2, shown, mine)
+	_store(rows)
+
+
+## O Q do oponente: uma oculta da mao dele no seu slot revelado e, depois, outra no proprio slot oculto.
+func rainha_dela() -> void:
+	await _until_strategy()
+	refill(game, [2, 11, 6, 7, 4, 1, 0, 3])
+	rig(game.engine, 1, [5, 11, 2, 9, 3, 11, 4, 6])
+	var mine := _seat(8, 0, 1, true)
+	var theirs := _seat(1, 1, 2, false)
+	await wait(0.6)
+	var rows := {}
+	_orbiting(rows)
+	for go in [[0, 1, mine, "dela"], [1, 2, theirs, "dela2"]]:
+		mark(go[3])
+		var cards: Array = game.engine.state.players[1].hand
+		var magic: CardData = cards.filter(func(c): return c.rank == CardData.QUEEN)[0]
+		var numeral: CardData = cards.filter(func(c): return c.is_numeral())[0]
+		game.foe_redraws({"type": "magic", "player": 1, "card": magic.id, "target_player": go[0], "slot": go[1], "numeral": numeral.id})
+		if args.has("reage"):
+			while not (game._spell is Voice and not game._spell.options.is_empty()):
+				await get_tree().process_frame
+			mark("reacao")
+			await wait(0.7)
+			await _tap(_hand_point(11))
+			await wait(2.5)
+			if game.field[0][1] != mine or game.grave.size() != 2:
+				push_error("o Q anulado trocou")
+			check()
+			get_tree().quit()
+			return
+		while not game._spell is Redraw:
+			await get_tree().process_frame
+		mark("troca" if go[0] == 0 else "troca2")
+		await _redrawn(go[0], go[1], game._spell._fresh, go[2])
+	_store(rows)
+
+
+func _store(rows: Dictionary) -> void:
+	mark("fim")
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(rows))
+		f.close()
+	get_tree().quit()
+
+
 func virada() -> void:
 	await _until_strategy()
 	refill(game, [2, 6, 9, 5, 4, 1, 7, 3])
@@ -817,10 +952,15 @@ func _fall(rank: int, side: int, slot: int, sideways: bool) -> void:
 func maratona() -> void:
 	finger.visible = false
 	_answering()
+	_stuck()
+	game.script_ranks["decide"] = func() -> Dictionary:
+		var queen := _any_queen(1)
+		return game.ai.decide() if queen.is_empty() else queen
 	var me: AiPlayer
 	var matches := 0
 	var turns := 0
 	var spells := 0
+	var queens := 0
 	while turns < int(args.get("turns", 12)):
 		await get_tree().process_frame
 		if game.phase == game.Phase.PICK:
@@ -838,15 +978,34 @@ func maratona() -> void:
 		game.pick_versions(randi() % 3, randi() % 3)
 		game.loss = randi() % 3
 		var state: MatchState = game.engine.state
+		await _no_spell()
 		check()
 		for step in 8:
+			await _no_spell()
+			if game.phase != game.Phase.STRATEGY or game.engine.state.phase != MatchState.Phase.STRATEGY:
+				break
 			var action := me.decide()
+			var queen := _any_queen()
+			if not queen.is_empty():
+				action = queen
 			if action.type == "ace" and game.phase == game.Phase.STRATEGY:
 				var find := func(id: int) -> Card: return (game.hand + game.field[0]).filter(func(c): return c != null and c.id == id)[0]
 				game._copy(find.call(int(action.card)), find.call(int(action.target)))
 				while not game._raised.is_empty() or game._flying > 0:
 					await get_tree().process_frame
 				check(1)  # a Besta pode estar no meio de um lancamento
+				continue
+			if action.type == "magic" and game._redraws(game.hand.filter(func(c): return c.id == int(action.card))[0]) and game.phase == game.Phase.STRATEGY:
+				var numeral: Card = (game.hand + game.foe_hand).filter(func(c): return c.id == int(action.numeral))[0]
+				var goal: Card = game.field[int(action.target_player)][int(action.slot)]
+				if game._spell != null or goal == null or not goal.is_in_group("field"):
+					await get_tree().process_frame
+					continue
+				game._redraw_by_hand(game.hand.filter(func(c): return c.id == int(action.card))[0], numeral, int(action.target_player), int(action.slot))
+				queens += 1
+				while game._spell != null or not game._held.is_empty():
+					await get_tree().process_frame
+				check(1)
 				continue
 			if action.type == "magic" and game._casts(game.hand.filter(func(c): return c.id == int(action.card))[0]) and game.phase == game.Phase.STRATEGY:
 				var had: int = game.engine.events.size()
@@ -862,12 +1021,15 @@ func maratona() -> void:
 					game._try_place(c, int(action.slot), Vector2.from_angle(randf_range(-PI, 0.0)) * randf())
 					break
 			await wait(randf_range(0.0, 0.9))
+			await _no_spell()
 			var s := randi() % 3
 			if randf() < 0.3 and game.phase == game.Phase.STRATEGY and game.field[0][s] != null and game.field[0][s].is_in_group("field"):
 				game.press(game.rig.unproject_position(game.slot_xf(0, s, false) * Vector3(0, 0.5, 0)))
 				game.release(game.press_pos)
 				var stuck: bool = game.engine.check(game._undo(s, false)) != ""  # revelada, ela nao sai mais dali
-				if stuck != (game.chosen != s):
+				if game.chosen_extra:
+					game.b_back.press()  # o toque pegou o reforco dela, que tem botoes proprios
+				elif game.extra[0][s] == null and stuck != (game.chosen != s):  # com reforco, o toque pode cair nele
 					push_error("os botoes da carta %d nao abriram" % s)
 				elif stuck:
 					pass
@@ -883,8 +1045,45 @@ func maratona() -> void:
 			if game.phase == game.Phase.STRATEGY:
 				game.b_ready.press()
 		turns += 1
-		print("TURNO %d (partida %d, turno %d) vidas=%s magias=%d anuladas=%s nos=%d" % [turns, matches, state.turn, game.lives, spells, _countered, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		print("TURNO %d (partida %d, turno %d) vidas=%s magias=%d damas=%d trocas=%s anuladas=%s nos=%d" % [turns, matches, state.turn, game.lives, spells, queens, _swaps, _countered, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	get_tree().quit()
+
+
+## Um minuto de jogo sem nada mudar nas regras e um travamento: conta onde parou.
+func _stuck() -> void:
+	var had := -1
+	get_tree().process_frame.connect(func():
+		var q: Node = game._spell
+		if q is Redraw and not q.has_meta("contada"):
+			q.set_meta("contada", true)
+			var kind := "%d%d%d" % [q._side, q._giver, q._own]
+			_swaps[kind] = _swaps.get(kind, 0) + 1)
+	while true:
+		await wait(60.0)
+		var now: int = game.engine.events.size()
+		if now == had:
+			push_error("TRAVOU: %s" % [[game.phase, game.engine.state.phase, game._spell, game._held, game._raised, game._flying, game.engine.state.pending, game.engine.state.players.map(func(p): return p.ready), game.b_ready.enabled, game.enemy.startled()]])
+			get_tree().quit()
+		had = now
+
+
+## Durante uma magia dela as regras ja andaram e a tela ainda nao: o jogador nao pode agir, nem as mesas batem.
+func _no_spell() -> void:
+	while game._spell != null:
+		await get_tree().process_frame
+
+
+## Na maratona, todo Q seu sai numa troca legal qualquer, para passar por todos os casos: a IA so usa um deles.
+func _any_queen(p := 0) -> Dictionary:
+	var out: Array[Dictionary] = []
+	if game.engine.state.players[p].character != "mago":
+		return {}
+	for card: CardData in game.engine.state.players[p].hand.filter(func(c): return c.rank == CardData.QUEEN):
+		for option: Dictionary in game.engine.rules_of(p).magic_options(game.engine, p, card):
+			var action := option.merged({"type": "magic", "player": p, "card": card.id})
+			if game.engine.check(action) == "":
+				out.append(action)
+	return {} if out.is_empty() else out.pick_random()
 
 
 ## Na maratona, quem joga reage em metade das vezes; no resto deixa o tempo acabar.

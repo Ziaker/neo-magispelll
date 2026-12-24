@@ -443,6 +443,8 @@ func _do_monster(p: int, action: Dictionary) -> void:
 
 
 func _check_magic(p: int, action: Dictionary) -> String:
+	if config.numerals_only and state.players[p].character != "mago":
+		return "disabled"
 	var card := state.players[p].find_in_hand(int(action.get("card", -1)))
 	if card == null or not card.is_magic():
 		return "bad_card"

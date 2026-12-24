@@ -482,6 +482,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 
 - Posicionar por **arrastar ou tocar**, com opção de usar só um deles.
 - Arrastar uma magia até o alvo a ativa, nas magias que só pedem um alvo. Ao soltar, o alvo já está escolhido e a [sequência de ativação](#51-sequência-de-ativação) começa pelo anúncio.
+- A **Substituição Arcana** pede duas escolhas, e é toda por toque: a magia, depois a numeral que entra, depois o slot. As opções válidas acendem a cada passo. Feitas as escolhas, a sequência de ativação começa pelo anúncio.
 - Arrastar um Ás sobre uma carta transforma; arrastar uma numeral sobre outra funde.
 - Dois toques no Coringa da mão o posicionam; dois toques em um slot desfazem o posicionamento.
 - Nenhuma ação é aceita enquanto o anúncio de troca de fase está na tela.
@@ -556,6 +557,8 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |
 | 23/12/2026 | **A carta alvo fica destacada** quando uma magia que a mira pode ser anulada. |
 | 24/12/2026 | **Contra-ataque = Corte:** a carta de quem reage sai da mão girando e corta a magia ao meio. |
+| 24/12/2026 | **Q do Mago = Redesenho (versão original):** a Rainha se desfaz em dois traços de giz, que apagam os dois desenhos e os refazem trocados. A versão com círculos mágicos foi descartada. |
+| 24/12/2026 | **Escolhas da Substituição Arcana = tudo por toque:** magia, numeral e slot, nessa ordem. |
 | 23/12/2026 | O círculo rotatório de runas não foi usado no anúncio e ficou guardado para uso futuro: [prompt do círculo arcano](prompts/circulo-arcano.md). |
 
 ---

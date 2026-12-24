@@ -4,6 +4,7 @@ extends CanvasLayer
 ## O nome e dito em letras de giz que formam um arco sobre a carta. Vale para os dois lados. Um por magia.
 ## Quem reage lanca a carta girando da mao e corta a magia ao meio.
 
+const ASIDE := Vector2(952, 1090)  ## ao lado da mesa: com o alvo num slot, a magia nao pode ficar por cima dele
 const MIDDLE := [Vector2(540, 1075), 220.0]
 const DEEP := 3.0
 const WINDOW := 3.0                ## segundos para reagir
@@ -14,6 +15,7 @@ var game: Node3D
 var page := Control.new()
 var veil := MeshInstance3D.new()
 var side := 0
+var aside := false               ## o alvo esta na mesa
 var spell: Card
 var answer: Card                   ## a carta de quem reage
 var prey: Card                     ## a carta alvo, destacada ate o efeito ou a anulacao
@@ -89,6 +91,8 @@ func at(px: Vector2, wide: float, depth := DEEP) -> Array:
 
 ## Onde a carta espera o alvo: perto de quem lancou, sem tapar a mao do outro.
 func rest() -> Array:
+	if aside:
+		return at(ASIDE, 190)
 	return at(Vector2(540, 1050 if side == 0 else 930), 190)
 
 
@@ -137,6 +141,7 @@ func announce(who: int, magic: Card, name_: String, text: Array) -> void:
 	game._sync()
 	spell = magic
 	part = "entra"
+	_process(0.0)  # ja virada: a face nao pode aparecer no leque nem por um quadro
 	game.fx.sfx("phase-change", 1.1 if who == 0 else 0.8, -8.0)
 	go("dark", 0.25, 0.25)
 	go("enter", 1.0, 0.36).finished.connect(func(): part = "")
@@ -181,7 +186,7 @@ func pick(c: Card) -> void:
 ## 3. Aviso com timer, so com a opcao ligada.
 func pause(seconds: float) -> void:
 	hinted = 0.0
-	if dock > 0.0:
+	if dock > 0.0 and not aside:
 		part = "volta"
 		go("dock", 0.0, 0.30)
 	go("dark", 0.62, 0.25)
@@ -221,6 +226,11 @@ func ask(mine: Array) -> Card:
 
 
 func react(c: Card) -> void:
+	if aside:  # volta ao meio: na beira da tela, o Corte sairia dela
+		go("aim", 0.0, 0.16)
+		part = "volta"
+		await go("dock", 0.0, 0.24).finished
+		aside = false
 	answer = c
 	c.param("glow", 0.0)
 	back = eye(c.global_transform)
@@ -556,7 +566,7 @@ func tell(col: Color, y: float) -> void:
 ## As letras saem de quem lancou, voam e formam o nome em arco. No timer, elas se apagam uma a uma.
 func _say_name(col: Color) -> void:
 	var source := Vector2(540, 480) if side == 1 else Vector2(540, 1560)
-	var mid := Vector2(540, lerpf(820.0, spell_px().y - 185, dock))
+	var mid := Vector2(540, lerpf(820.0, 795.0 if aside else spell_px().y - 185, dock))
 	var words := title.split(" ")
 	var total := title.length() - words.size() + 1
 	var n := 0
@@ -591,7 +601,7 @@ func _say_name(col: Color) -> void:
 	page.draw_set_transform_matrix(Transform2D())
 	tell(col, 1300)
 	if hinted > 0.0:
-		plate(hint, Vector2(540, spell_px().y + (200 if dock > 0.5 else 225)), 48, hinted)
-		write(hint, Vector2(540, spell_px().y + (200 if dock > 0.5 else 225)), 48, Kit.hot(clock_side, 0.2) if clock >= 0.0 else Kit.CREAM, hinted)
+		plate(hint, Vector2(540, 1250.0 if aside else spell_px().y + (200 if dock > 0.5 else 225)), 48, hinted)
+		write(hint, Vector2(540, 1250.0 if aside else spell_px().y + (200 if dock > 0.5 else 225)), 48, Kit.hot(clock_side, 0.2) if clock >= 0.0 else Kit.CREAM, hinted)
 	if clock >= 0.0 and hint != "":
-		write(str(ceili(clock * 3.0)), spell_px() + Vector2(-260, 0), 120, Kit.hot(clock_side, 0.2), 1.0)
+		write(str(ceili(clock * 3.0)), spell_px() + (Vector2(0, -215) if aside else Vector2(-260, 0)), 120, Kit.hot(clock_side, 0.2), 1.0)
