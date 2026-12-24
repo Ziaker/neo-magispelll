@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ícone do Mago: seis opções</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--me:#6bb6ff;--line:#2b3038}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header,main,section,footer{padding-inline:max(3vw,16px);max-width:1500px;margin:auto}
+header{padding-block:28px 24px}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:0 0 4px}
+p{margin:0 0 12px;max-width:66ch;color:var(--soft)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:40px 26px}
+article{display:flex;flex-direction:column;max-width:470px;width:100%;margin-inline:auto}
+canvas{display:block;width:100%;height:auto}
+.big{border:2px solid var(--line);border-radius:14px;margin-bottom:14px}
+article.on .big{border-color:var(--me)}
+article>.pick{margin-top:auto;align-self:start}
+.pick,#copy{font:18px/1 Barlow,system-ui,sans-serif;min-height:46px;padding:0 20px;border:2px solid var(--me);border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+article.on .pick,#copy{background:var(--me);color:#08121c}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+section{padding-top:52px}
+video,.stills img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+.stills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+footer{padding-block:34px 0;display:grid;gap:14px;justify-items:start}
+#sum{font-size:21px;color:var(--ink);margin:0}
+.end{padding-block:36px 48px}
+</style>
+</head>
+<body>
+<header>
+<h1>Ícone do Mago, seis opções</h1>
+<p>Terceira rodada, com seis ideias bem diferentes entre si: dois rostos, dois objetos, uma mão e um símbolo. Embaixo de cada uma: ao lado da Besta e em tamanho pequeno.</p>
+</header>
+<main id="list"></main>
+<footer>
+<p id="sum" aria-live="polite"></p>
+<button id="copy" type="button">Copiar minha escolha</button>
+</footer>
+<section>
+<h2>Vídeo</h2>
+<p>Os seis com o giz sendo refeito, como no jogo. A animação própria vem depois que você escolher.</p>
+<video src="icones.mp4" controls autoplay muted loop playsinline preload="metadata"></video>
+</section>
+<section>
+<h2>Fotos</h2>
+<div class="stills">
+<figure><img src="icone-1.png" alt="Opção 1, chapéu de ponta caída com estrela"><figcaption>1. Chapéu</figcaption></figure>
+<figure><img src="icone-2.png" alt="Opção 2, olhos, bigode enrolado e cavanhaque"><figcaption>2. Bigode</figcaption></figure>
+<figure><img src="icone-3.png" alt="Opção 3, mão aberta com estrela na palma"><figcaption>3. Mão</figcaption></figure>
+<figure><img src="icone-4.png" alt="Opção 4, rosto de coruja com estrelas nos olhos"><figcaption>4. Coruja</figcaption></figure>
+<figure><img src="icone-5.png" alt="Opção 5, runa em forma de M"><figcaption>5. Runa</figcaption></figure>
+<figure><img src="icone-6.png" alt="Opção 6, livro aberto com estrela em cima"><figcaption>6. Grimório</figcaption></figure>
+</div>
+</section>
+<section class="end"><p>São desenhos para escolher. Nada foi colocado no jogo.</p></section>
+<script>
+{
+const ME='#6bb6ff',FOE='#ff6b6b',VOID='#08090b',$=i=>document.getElementById(i),TAU=Math.PI*2;
+const mix=(a,b,k)=>a+(b-a)*k;
+const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const noise=(x,s)=>{const i=Math.floor(x),f=x-i;return mix(hash(i+s*57),hash(i+1+s*57),f*f*(3-2*f))};
+
+// ---------------------------------------------------------------- formas, em unidades: x e y de -1 a 1, y para baixo
+function poly(d){ // M, L, Q e C absolutos viram pontos; os cantos ficam exatos
+ const t=d.match(/[MLQC]|-?[\d.]+/g),out=[];let i=0,c='',x=0,y=0;
+ while(i<t.length){
+  if(/[MLQC]/.test(t[i]))c=t[i++];
+  const n={M:1,L:1,Q:2,C:3}[c],p=[[x,y]];
+  for(let k=0;k<n;k++)p.push([+t[i++],+t[i++]]);
+  const seg=n===1?1:14;
+  for(let k=1;k<=seg;k++){let q=p.map(v=>v.slice());const u=k/seg;if(c==='M')q=[p[1]];else while(q.length>1)q=q.slice(1).map((v,j)=>[mix(q[j][0],v[0],u),mix(q[j][1],v[1],u)]);out.push(q[0])}
+  [x,y]=p[n];
+ }
+ return out;
+}
+const flip=p=>p.map(([x,y])=>[-x,y]).reverse();
+const star=(cx,cy,r,k=.27,w=1)=>Array.from({length:8},(_,i)=>{const a=i*TAU/8-TAU/4,q=i%2?r*k:r;return[cx+Math.cos(a)*q*w,cy+Math.sin(a)*q]});
+const leaf=(l,w,rot,cx,cy,s)=>{const o=[];for(let i=0;i<=14;i++){const t=i/14;o.push([(t-.5)*l,-Math.sin(Math.PI*t)*w*.42])}for(let i=1;i<14;i++){const t=1-i/14;o.push([(t-.5)*l,Math.sin(Math.PI*t)*w*.58])}return o.map(([x,y])=>[(x*Math.cos(rot)-y*Math.sin(rot))*s+cx,x*Math.sin(rot)+y*Math.cos(rot)+cy])};
+
+// O rosto da Besta, com as mesmas medidas do jogo.
+const grin=[];for(let i=0;i<13;i++){const t=-1+i/6;grin.push([t*.82,.12+.3*(1-t*t)])}
+grin.push([.55,.86],[.45,.5],[0,.62],[-.45,.5],[-.55,.86]);
+const BEAST=[{p:leaf(.62,.42,.62,-.62,-.42,1)},{p:leaf(.62,.42,.62,.62,-.42,-1)},{p:grin}];
+
+// Cada peça: p = contorno, Ficam separadas para a animação que vem depois da escolha.
+const both=d=>{const p=poly(d);return[{p:flip(p)},{p}]}; // a peça e o espelho dela
+const round=(cx,cy,r)=>Array.from({length:21},(_,i)=>[cx+Math.cos(i*TAU/20)*r,cy+Math.sin(i*TAU/20)*r]);
+const ICONS=[
+ {n:'1',t:'Chapéu',d:'Só o chapéu, irmão do chapéu do Palhaço: ponta caída com uma estrela pendurada e a aba solta embaixo.',parts:[
+  {p:poly('M-.56 .40 C-.50 -.10 -.36 -.62 -.04 -.94 C.26 -1.22 .78 -1.10 .96 -.60 C.74 -.80 .46 -.76 .38 -.52 C.36 -.20 .48 .12 .56 .40 C.20 .50 -.20 .50 -.56 .40')},
+  {p:poly('M-1.16 .46 C-.70 .72 .70 .72 1.16 .46 C.92 1.02 -.92 1.02 -1.16 .46')},
+  {p:star(1.0,-.24,.24,.3)}]},
+ {n:'2',t:'Bigode',d:'Um rosto de verdade contra o da Besta: olhar esperto, bigode enrolado e cavanhaque.',parts:[
+  ...both('M.16 -.36 C.28 -.64 .56 -.78 .90 -.72 C.80 -.42 .48 -.24 .16 -.36'),
+  ...both('M.05 .12 C.28 -.02 .52 .06 .66 .24 C.80 .40 1.0 .34 1.02 .08 C1.26 .44 1.02 .74 .72 .64 C.44 .54 .30 .34 .05 .36 L.05 .12'),
+  {p:poly('M-.20 .62 C-.08 .56 .08 .56 .20 .62 C.18 .86 .08 1.02 0 1.22 C-.08 1.02 -.18 .86 -.20 .62')}]},
+ {n:'3',t:'Mão',d:'A mão aberta que lança a magia, com a estrela acesa na palma. Os dedos são peças soltas.',parts:[
+  {p:poly('M-.13 .02 C-.18 -.40 -.12 -.88 0 -1.14 C.12 -.88 .18 -.40 .13 .02 C.05 .06 -.05 .06 -.13 .02')},
+  ...both('M.25 .04 C.26 -.34 .34 -.70 .54 -.92 C.60 -.62 .57 -.26 .50 .04 C.42 .09 .33 .09 .25 .04'),
+  ...both('M.62 .46 C.70 .20 .84 -.10 1.10 -.26 C1.12 .10 .98 .52 .64 .82 C.64 .70 .63 .58 .62 .46'),
+  {p:poly('M-.52 .20 C-.16 .28 .16 .28 .52 .20 C.56 .60 .46 .92 .24 1.16 C.10 1.22 -.10 1.22 -.24 1.16 C-.46 .92 -.56 .60 -.52 .20')},
+  {p:star(0,.64,.30,.26)}]},
+ {n:'4',t:'Coruja',d:'O bicho da sabedoria contra a fera. Dois olhos enormes com estrela na pupila, testa em V e bico.',parts:[
+  {p:poly('M-1.10 -1.02 C-.72 -.76 -.30 -.72 0 -.36 C.30 -.72 .72 -.76 1.10 -1.02 C1.06 -.62 .62 -.48 .32 -.36 C.16 -.28 .06 -.14 0 .04 C-.06 -.14 -.16 -.28 -.32 -.36 C-.62 -.48 -1.06 -.62 -1.10 -1.02')},
+  ...[-.55,.55].flatMap(x=>[{p:round(x,.14,.40)},{p:star(x,.14,.26,.28,.75)}]),
+  {p:poly('M-.15 .46 C-.06 .38 .06 .38 .15 .46 C.13 .66 .06 .82 0 1.0 C-.06 .82 -.13 .66 -.15 .46')}]},
+ {n:'5',t:'Runa',d:'A runa ᛗ, o M que já está no canto do verso das cartas, partida em lascas.',parts:[
+  ...both('M.60 -.92 L.88 -1.12 L.84 .96 L.66 1.14 L.60 -.92'),
+  {p:poly('M-.50 -.94 L.50 -.06 L.50 .28 L-.50 -.60 L-.50 -.94')},
+  {p:poly('M.50 -.94 L.50 -.60 L.24 -.37 L.05 -.54 L.50 -.94')},
+  {p:poly('M-.24 -.29 L-.05 -.12 L-.50 .28 L-.50 -.06 L-.24 -.29')}]},
+ {n:'6',t:'Grimório',d:'O livro aberto como duas asas e a estrela saindo dele.',parts:[
+  ...both('M.06 .52 C.32 .26 .70 .22 1.10 .36 L1.10 -.40 C.70 -.54 .32 -.48 .06 -.22 L.06 .52'),
+  {p:poly('M-1.10 .56 C-.68 .44 -.28 .50 0 .76 C.28 .50 .68 .44 1.10 .56 C.68 .64 .28 .72 0 1.0 C-.28 .72 -.68 .64 -1.10 .56')},
+  {p:star(0,-.84,.42,.25,.72)}]}];
+
+// ---------------------------------------------------------------- giz
+// Contorno passado duas vezes, com a pressão variando; hachura cruzada presa à peça. Redesenhado 7 vezes por segundo.
+function part(g,q,k,ink,boil,seed){
+ const put=([u,v])=>[u*k,v*k];
+ const P=q.p.map(put),trace=()=>{g.beginPath();P.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};
+ g.lineCap=g.lineJoin='round';g.strokeStyle=ink;
+ trace();g.fillStyle=VOID;g.fill();
+ if(k>16){
+  g.save();trace();g.clip();
+  const z=2**Math.max(0,Math.ceil(Math.log2(5/(.075*k)))),lw=Math.max(.8,k*.013);
+  for(const[ang,gap,s]of[[.8,.078,2],[-.7,.088,5]]){
+   const h=gap*z,ca=Math.cos(ang),sa=Math.sin(ang);
+   for(let i=-Math.ceil(1.9/h);i<=1.9/h;i++){
+    let on=false;g.beginPath();
+    for(let u=-1.9;u<=1.9;u+=.07){
+     const v=i*h+(noise(u*1.3+9,i+s*31)-.5)*.09+(noise(u*4+boil*3.1,i+s*17)-.5)*.018,w=noise(u*1.5+40,i*3+s*13)>.27;
+     const p=put([u*ca-v*sa,u*sa+v*ca]);
+     w&&on?g.lineTo(...p):g.moveTo(...p);on=w;
+    }
+    g.lineWidth=lw*(.7+.7*hash(i+s*9));g.stroke();
+   }
+  }
+  g.restore();
+ }
+ const L=[];P.forEach((p,i)=>{const n=P[(i+1)%P.length],d=Math.hypot(n[0]-p[0],n[1]-p[1]),s=Math.max(1,Math.round(d/(k*.07)));for(let j=0;j<s;j++)L.push([mix(p[0],n[0],j/s),mix(p[1],n[1],j/s)])});
+ for(let pass=0;pass<(k>26?2:1);pass++){
+  const s=seed*7+pass*3+boil%3*13,j=k*(pass?.034:.02),N=L.length,off=pass*5;
+  const pt=i=>{const p=L[(i+off)%N];return[p[0]+(noise(i*.34,s)-.5)*j*2,p[1]+(noise(i*.34,s+50)-.5)*j*2]};
+  for(let i=0;i<N+(pass?-3:1);i++){g.beginPath();g.moveTo(...pt(i));g.lineTo(...pt(i+1));g.lineWidth=Math.max(1.3,k*(pass?.026:.05)*(.7+.6*noise(i*.21,s+90)));g.stroke()}
+ }
+}
+function icon(g,parts,cx,cy,k,ink,boil){g.save();g.translate(cx,cy);parts.forEach((q,i)=>part(g,q,k,ink,boil,i+1));g.restore()}
+
+// ---------------------------------------------------------------- página
+let pick='';try{pick=localStorage.getItem('icone-mago-3')||''}catch(e){}
+$('list').innerHTML=ICONS.map(o=>`<article id="o${o.n}"><canvas class="big" width="900" height="900" role="img" aria-label="Opção ${o.n}: ${o.t}"></canvas><h2>${o.n}. ${o.t}</h2><p>${o.d}</p><canvas class="pair" width="900" height="380" role="img" aria-label="Opção ${o.n} ao lado da Besta e em três tamanhos pequenos"></canvas><button class="pick" type="button" data-n="${o.n}"></button></article>`).join('');
+const arts=[...document.querySelectorAll('article')];
+// São três desenhos que se alternam: cada um é riscado uma vez e guardado.
+const kept=[];
+function sheet(i,boil){
+ const o=ICONS[i],[big,pair]=[[900,900],[900,380]].map(([w,h])=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=VOID;g.fillRect(0,0,w,h);return g});
+ icon(big,o.parts,450,450,310,ME,boil);
+ icon(pair,BEAST,150,175,112,FOE,boil);icon(pair,o.parts,445,190,112,ME,boil);
+ icon(pair,o.parts,660,190,48,ME,boil);icon(pair,o.parts,765,190,30,ME,boil);icon(pair,o.parts,840,190,18,ME,boil);
+ return[big.canvas,pair.canvas];
+}
+function frame(k){
+ const v=kept[k%=3]??=ICONS.map((_,i)=>sheet(i,k));
+ arts.forEach((el,i)=>el.querySelectorAll('canvas').forEach((c,j)=>c.getContext('2d').drawImage(v[i][j],0,0)));
+}
+const line=()=>{const o=ICONS.find(o=>o.n===pick);return o?`Ícone do Mago: opção ${o.n} (${o.t.toLowerCase()}).`:'Nenhuma opção escolhida ainda.'};
+function mark(){arts.forEach((el,i)=>{const on=pick===ICONS[i].n;el.classList.toggle('on',on);el.querySelector('.pick').textContent=on?pick+' escolhida':'Escolher '+ICONS[i].n});$('sum').textContent=line();try{localStorage.setItem('icone-mago-3',pick)}catch(e){}}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick=b.dataset.n;mark()}});
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText(line());b.textContent='Copiado'}catch(x){b.textContent='Copie o texto acima'}setTimeout(()=>b.textContent='Copiar minha escolha',1800)});
+mark();
+// O giz é refeito 7 vezes por segundo, como no jogo.
+frame(0);
+let n=0;
+const clock=matchMedia('(prefers-reduced-motion: reduce)').matches?0:setInterval(()=>frame(++n),1000/7);
+window.gravar=k=>{clearInterval(clock);frame(k)}; // só para gravar o vídeo quadro a quadro
+}
+</script>
+</body>
+</html>

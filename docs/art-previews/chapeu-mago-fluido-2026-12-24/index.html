@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chapéu do Mago fluido</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#6bb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:28px max(3vw,16px) 56px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 14px}
+h3{font-size:22px;line-height:1.2;margin:12px 0 4px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:34px 24px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.reel{max-width:820px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Chapéu do Mago fluido</h1>
+<p>As oito animações refeitas com o corpo novo, a 60 quadros por segundo, mais duas: Atacar e Receber dano. Cada vídeo entra e sai do Parado como no jogo.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+<h2>As duas novas</h2>
+<div class="two">
+<article><video src="attack.mp4" poster="attack.jpg" controls autoplay muted loop playsinline></video><h3>Atacar</h3><p>Quando ganha uma batalha. Ele se encolhe, salta em cima de você de boca aberta, morde e sacode a presa. O pedaço sobe engolido pelo tentáculo, e a ponta lança a estrela para o alto.</p></article>
+<article><video src="damage.mp4" poster="damage.jpg" controls autoplay muted loop playsinline></video><h3>Receber dano</h3><p>A pancada amassa o chapéu e o joga para trás. O tentáculo agarra a estrela no ar, os dois se sacodem e ele volta à guarda, de cara fechada.</p></article>
+</div>
+<h2>As oito refeitas</h2>
+<div class="grid">
+<article><video src="idle.mp4" poster="idle.jpg" controls autoplay muted loop playsinline></video><h3>Parado</h3><p>A estrela cutuca o tentáculo, foge por trás e acena do outro lado. A boca tenta mordê-la, ela pula por cima, e o tentáculo a pesca de volta.</p></article>
+<article><video src="look.mp4" poster="look.jpg" controls autoplay muted loop playsinline></video><h3>Pensando</h3><p>De boca torta, ele tamborila na aba enquanto a estrela anda de um lado para o outro. Ela acha que teve a ideia, ele se anima, ela desiste.</p></article>
+<article><video src="throw_low.mp4" poster="throw_low.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 1: cuspe</h3><p>Enche as bochechas, segura e cospe a carta. O sopro carrega a estrela.</p></article>
+<article><video src="throw_spin.mp4" poster="throw_spin.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 2: chicote</h3><p>O tentáculo busca a carta, arma para um lado e estala para o outro. A estrela vai agarrada na aba.</p></article>
+<article><video src="throw_high.mp4" poster="throw_high.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 3: tapa</h3><p>A boca joga a carta para o alto com a estrela em cima. Ela pula fora, e o tentáculo desce um tapa na carta.</p></article>
+<article><video src="react.mp4" poster="react.jpg" controls autoplay muted loop playsinline></video><h3>Susto</h3><p>Ele pula, o tentáculo fica em pé tremendo, e a estrela se esconde e espia pelo outro lado.</p></article>
+<article><video src="laugh.mp4" poster="laugh.jpg" controls autoplay muted loop playsinline></video><h3>Venceu</h3><p>Segura o riso, estoura em cinco gargalhadas batendo na aba, e a estrela dá estrelinhas até pousar na ponta dele.</p></article>
+<article><video src="hurt.mp4" poster="hurt.jpg" controls autoplay muted loop playsinline></video><h3>Perdeu</h3><p>A estrela cai desmaiada. O tentáculo a cutuca duas vezes, ajuda a levantar, e os dois encaram, ofendidos.</p></article>
+</div>
+<h2>As dez em sequência</h2>
+<div class="reel"><video src="dez.mp4" controls muted loop playsinline preload="metadata"></video></div>
+<h2>Fotos</h2>
+<figure><img src="fotos.jpg" alt="Uma foto de cada uma das dez animações"><figcaption>Uma foto de cada animação.</figcaption></figure>
+<h2>Estado</h2>
+<p>Protótipo para o seu julgamento. Nada entrou no jogo. O voo da carta depois de solta é só uma indicação; no jogo vale o voo que já existe.</p>
+</main>
+<script>
+const speeds=[...document.querySelectorAll('.speed button')];
+speeds.forEach(b=>b.onclick=()=>{document.querySelectorAll('video').forEach(v=>{v.defaultPlaybackRate=v.playbackRate=+b.dataset.v});speeds.forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script>
+</body>
+</html>

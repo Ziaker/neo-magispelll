@@ -25,6 +25,7 @@ const DEFAULT_PROFILE := {
 	"counter_chance": 0.75,         # chance of answering a known slot with the cheapest winning one
 	"variety_chance": 0.2,          # chance of picking the second best slot
 	"variety_max_gap": 0.25,        # largest win-chance gap in which that variety is acceptable
+	"reaction_chance": 0.5,         # chance of reacting to an announced spell
 }
 
 var engine: MatchEngine
@@ -53,6 +54,8 @@ func _init(match_engine: MatchEngine, player_index: int, overrides := {}) -> voi
 ## Next action for this player, or {} when there is nothing to do until the opponent acts.
 func decide() -> Dictionary:
 	trace.clear()
+	if not engine.state.pending.is_empty():
+		return _decide_reaction()
 	var action := {}
 	match engine.state.phase:
 		Phase.DRAW: action = _decide_draw()
@@ -63,6 +66,18 @@ func decide() -> Dictionary:
 	if not action.is_empty():
 		action.player = player
 	return action
+
+
+## Answer to a spell waiting for this player: react with one of the matching cards or pass.
+func _decide_reaction() -> Dictionary:
+	var pending: Dictionary = engine.state.pending
+	if int(pending.player) == player:
+		return {}
+	var cards := engine.reaction_cards(player)
+	if cards.is_empty() or rng.randf() >= float(profile.reaction_chance):
+		return {"type": "pass", "player": player}
+	var card: CardData = cards[rng.randi_range(0, cards.size() - 1)]
+	return {"type": "react", "player": player, "card": card.id}
 
 
 # ---------------------------------------------------------------- draw phase

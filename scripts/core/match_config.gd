@@ -1,6 +1,6 @@
 class_name MatchConfig
 extends RefCounted
-## Options chosen before a match (docs/GDD.md §12.2). The Fusão, Towers, Spotlight and Reações variants are
+## Options chosen before a match (docs/GDD.md §12.2). The Fusão, Towers and Spotlight variants are
 ## out of the base code for now (creator, 2026-12-22).
 
 const DECKS := ["common", "thematic"]
@@ -14,6 +14,10 @@ var discard_limit := MIN_DISCARD_LIMIT
 ## Cards each player may draw per turn; 0 = no limit besides the hand.
 var draw_limit := 0
 var auto_shuffle := true
+## Temporary (creator, 2026-12-23): only cards 2-10, Aces, Jacks and no Magia Numeral, until the other cards have their visuals.
+var numerals_only := false
+## Reactions each player may make per phase; 0 = variant off.
+var reactions := 0
 ## 0 = random match.
 var rng_seed := 0
 
@@ -33,13 +37,15 @@ func validate() -> String:
 		return "discard_limit must be %d-%d" % [MIN_DISCARD_LIMIT, MAX_LIMIT]
 	if draw_limit < 0 or draw_limit > MAX_LIMIT:
 		return "draw_limit must be 0-%d" % MAX_LIMIT
+	if reactions < 0 or reactions > 3:
+		return "reactions must be 0-3"
 	return ""
 
 
 func to_dict() -> Dictionary:
 	return {"characters": characters.duplicate(), "deck": deck, "monster_cards": monster_cards,
 		"discard_limit": discard_limit, "draw_limit": draw_limit, "auto_shuffle": auto_shuffle,
-		"seed": rng_seed}
+		"numerals_only": numerals_only, "reactions": reactions, "seed": rng_seed}
 
 
 static func from_dict(d: Dictionary) -> MatchConfig:
@@ -51,5 +57,7 @@ static func from_dict(d: Dictionary) -> MatchConfig:
 	c.discard_limit = int(d.get("discard_limit", c.discard_limit))
 	c.draw_limit = int(d.get("draw_limit", c.draw_limit))
 	c.auto_shuffle = bool(d.get("auto_shuffle", c.auto_shuffle))
+	c.numerals_only = bool(d.get("numerals_only", c.numerals_only))
+	c.reactions = int(d.get("reactions", c.reactions))
 	c.rng_seed = int(d.get("seed", c.rng_seed))
 	return c

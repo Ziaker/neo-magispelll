@@ -5,7 +5,8 @@ extends RefCounted
 ## An action is a plain Dictionary (JSON-friendly, so config + actions is a full replay):
 ##   draw {count} · discard {cards} · play {card, slot, horizontal} · undo {slot} · undo_horizontal {slot, card}
 ##   swap {card, slot} · ace {card, target} · place_monster {card} · monster {…} · magic {card, …}
-##   numeral {} · select {slot} · ready {value}
+##   numeral {} · select {slot} · ready {value} · react {card} · pass {}
+## While a spell waits for a reaction, only the reacting opponent may act: react cancels it, pass resolves it.
 ## Every action also carries "type" and "player" (0 or 1). The fields of monster/magic are in scripts/characters/.
 ##
 ## Rules happen at once; presentation follows the emitted events at its own pace and never holds the rules back.
@@ -76,6 +77,30 @@ func numeral_cards(p: int) -> Array[CardData]:
 	return out
 
 
+## True when `p` may react to `spell`: variant on, a reaction left and an unlocked same-rank card in hand.
+func _can_react(p: int, spell: CardData) -> bool:
+	if config.reactions <= 0 or state.players[p].reactions >= config.reactions:
+		return false
+	for card in state.players[p].hand:
+		if card.rank == spell.rank and not card.locked:
+			return true
+	return false
+
+
+## Cards `p` could react with right now; empty when no spell is pending against `p`.
+func reaction_cards(p: int) -> Array[CardData]:
+	var out: Array[CardData] = []
+	if state.pending.is_empty() or int(state.pending.player) == p:
+		return out
+	var spell: CardData = state.pending.card
+	if not _can_react(p, spell):
+		return out
+	for card in state.players[p].hand:
+		if card.rank == spell.rank and not card.locked:
+			out.append(card)
+	return out
+
+
 func can_select(p: int) -> bool:
 	if state.phase != Phase.COMBAT or state.winner != -1 or state.selection[p] != -1:
 		return false
@@ -101,6 +126,15 @@ func check(action: Dictionary) -> String:
 	var p := int(action.get("player", -1))
 	if p != 0 and p != 1:
 		return "bad_player"
+	if not state.pending.is_empty():
+		if p != opponent(int(state.pending.player)):
+			return "reaction_pending"
+		var pending_type := str(action.get("type", ""))
+		if pending_type == "react":
+			return _check_react(p, action)
+		if pending_type == "pass":
+			return ""
+		return "reaction_pending"
 	match str(action.get("type", "")):
 		"draw": return _check_draw(p, action)
 		"discard": return _check_discard(p, action)
@@ -115,6 +149,7 @@ func check(action: Dictionary) -> String:
 		"numeral": return _check_numeral(p)
 		"select": return _check_select(p, action)
 		"ready": return "" if state.players[p].ready != bool(action.get("value", true)) else "no_change"
+		"react", "pass": return "no_reaction"
 	return "unknown_action"
 
 
@@ -139,12 +174,21 @@ func apply(action: Dictionary) -> String:
 		"numeral": _do_numeral(p)
 		"select": _do_select(p, action)
 		"ready": _do_ready(p, action)
+		"react": _do_react(p, action)
+		"pass": _do_pass(p, action)
 	_burn_raging_hands()
 	return ""
 
 
 ## Legal actions of `p` now, one per distinct choice. "discard" lists single cards only (more fit in one action).
 func legal_actions(p: int) -> Array[Dictionary]:
+	if not state.pending.is_empty():
+		var only: Array[Dictionary] = []
+		if p == opponent(int(state.pending.player)):
+			for card in reaction_cards(p):
+				only.append({"type": "react", "player": p, "card": card.id})
+			only.append({"type": "pass", "player": p})
+		return only
 	var ps := state.players[p]
 	var candidates: Array[Dictionary] = [{"type": "ready", "value": not ps.ready}, {"type": "numeral"},
 		{"type": "draw", "count": 1}]
@@ -413,12 +457,46 @@ func _do_magic(p: int, action: Dictionary) -> void:
 	var rules := rules_of(p)
 	var card := take_from_hand(p, int(action.card))
 	emit("magic_cast", {"player": p, "name": rules.magic_name[card.rank], "cards": public([card], true)})
+	if _can_react(opponent(p), card):
+		state.pending = {"player": p, "card": card, "action": action.duplicate(true)}
+		emit("reaction_opened", {"player": opponent(p)})
+		return
+	_resolve_magic(p, card, action)
+
+
+func _resolve_magic(p: int, card: CardData, action: Dictionary) -> void:
 	var spent: Array[CardData] = [card]
-	spent.append_array(rules.do_magic(self, p, card, action))
+	spent.append_array(rules_of(p).do_magic(self, p, card, action))
 	to_discard(spent)
 
 
+func _check_react(p: int, action: Dictionary) -> String:
+	var card := state.players[p].find_in_hand(int(action.get("card", -1)))
+	return "" if card != null and reaction_cards(p).has(card) else "bad_card"
+
+
+func _do_react(p: int, action: Dictionary) -> void:
+	var pending := state.pending
+	var card := take_from_hand(p, int(action.card))
+	var spell: CardData = pending.card
+	state.players[p].reactions += 1
+	emit("magic_countered", {"player": p, "cards": public([card], true)})
+	state.pending = {}
+	var spent: Array[CardData] = [spell, card]
+	to_discard(spent)
+
+
+func _do_pass(_p: int, _action: Dictionary) -> void:
+	var pending := state.pending
+	state.pending = {}
+	var spell: CardData = pending.card
+	var cast: Dictionary = pending.action
+	_resolve_magic(int(pending.player), spell, cast)
+
+
 func _check_numeral(p: int) -> String:
+	if config.numerals_only:
+		return "disabled"
 	if state.phase != Phase.STRATEGY:
 		return "wrong_phase"
 	if not state.players[p].filled_slots().is_empty():
@@ -531,6 +609,7 @@ func _enter_phase(phase: MatchState.Phase) -> void:
 		ps.ready = false
 		ps.wins = 0
 		ps.horizontal_bonus = 0
+		ps.reactions = 0
 	emit("phase_started", {"first_player": state.first_player})
 
 

@@ -18,6 +18,8 @@ var discard: Array[CardData] = []
 var selection: Array[int] = [-1, -1]
 var combats := 0
 var winner := -1
+## Spell waiting for the opponent's reaction: {player, card, action}; {} = none.
+var pending: Dictionary = {}
 
 
 ## Every card in play, in any zone.
@@ -25,6 +27,9 @@ func all_cards() -> Array[CardData]:
 	var out: Array[CardData] = []
 	out.append_array(deck)
 	out.append_array(discard)
+	if not pending.is_empty():
+		var spell: CardData = pending.card
+		out.append(spell)
 	for p in players:
 		out.append_array(p.hand)
 		for slot in p.field:
@@ -39,6 +44,8 @@ static func build_deck(config: MatchConfig) -> Array[CardData]:
 	for suit in 4:
 		for rank in range(2, CardData.ACE + 1):
 			out.append(CardData.new(out.size(), rank, suit))
+	if config.numerals_only:
+		return out.filter(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK])
 	var jokers := 2 if config.monster_cards else 0
 	if config.deck == "thematic":
 		for suit in 2:

@@ -33,6 +33,8 @@ func run(max_actions := 5000) -> void:
 ## Lets each AI act once, alternating who goes first. False when none of them did anything.
 func step() -> bool:
 	var first := engine.actions.size() % 2
+	if not engine.state.pending.is_empty():
+		first = engine.opponent(int(engine.state.pending.player))
 	var acted := false
 	for p in [first, 1 - first]:
 		if engine.state.winner != -1 or problem != "":

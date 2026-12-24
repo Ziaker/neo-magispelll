@@ -14,6 +14,8 @@ var wins := 0
 var ready := false
 var draws := 0
 var discards := 0
+## Reactions used in the current phase.
+var reactions := 0
 ## Benção Eterna: +1 hand limit and +1 draw limit per activation, for the whole match.
 var permanent_bonus := 0
 ## Reforço Angelical: extra horizontals allowed this turn.

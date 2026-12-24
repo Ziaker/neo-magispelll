@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chapéu do Mago vivo</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:28px max(3vw,16px) 48px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 14px}
+h3{font-size:22px;line-height:1.2;margin:12px 0 4px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:34px 24px}
+.reel{max-width:720px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>Chapéu do Mago vivo</h1>
+<p>A estrela é um bichinho, a base é uma boca e a cauda é um tentáculo. Os três reagem uns aos outros nas oito animações.</p>
+<h2>Uma por uma</h2>
+<div class="grid">
+<article><video src="idle.mp4" poster="idle.jpg" controls autoplay muted loop playsinline></video><h3>Parado</h3><p>A estrela cutuca o tentáculo e foge por trás. Ele procura, a boca tenta mordê-la, ela escapa por cima, e o tentáculo a pesca de volta.</p></article>
+<article><video src="look.mp4" poster="look.jpg" controls autoplay muted loop playsinline></video><h3>Pensando</h3><p>Ele se debruça sobre a mesa de boca torta e tamborila o tentáculo na aba, enquanto a estrela anda de um lado para o outro. No fim, ela tem a ideia.</p></article>
+<article><video src="throw_low.mp4" poster="throw_low.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 1: cuspe</h3><p>A boca enche, escancara e cospe a carta. A estrela foge do sopro e volta dando uma pirueta.</p></article>
+<article><video src="throw_spin.mp4" poster="throw_spin.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 2: chicote</h3><p>O tentáculo pega a carta atrás da copa, arma para um lado e chicoteia para o outro. A estrela se segura na aba.</p></article>
+<article><video src="throw_high.mp4" poster="throw_high.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 3: tapa</h3><p>A boca lança a carta para o alto com a estrela montada nela. A estrela pula fora, e o tentáculo bate na carta de cima para baixo.</p></article>
+<article><video src="react.mp4" poster="react.jpg" controls autoplay muted loop playsinline></video><h3>Susto</h3><p>A boca escancara e o tentáculo fica duro para cima. A estrela se esconde atrás do chapéu e espia pelo outro lado.</p></article>
+<article><video src="laugh.mp4" poster="laugh.jpg" controls autoplay muted loop playsinline></video><h3>Venceu</h3><p>Cinco gargalhadas de boca aberta, com o tentáculo batendo na aba. A estrela dá estrelinhas por cima e toca na ponta dele no fim.</p></article>
+<article><video src="hurt.mp4" poster="hurt.jpg" controls autoplay muted loop playsinline></video><h3>Perdeu</h3><p>O golpe derruba a estrela, que cai desmaiada na aba. O tentáculo a cutuca duas vezes, ela acorda, ele a levanta, e os dois encaram, ofendidos.</p></article>
+</div>
+<h2>As oito em sequência</h2>
+<div class="reel"><video src="oito.mp4" controls muted loop playsinline preload="metadata"></video></div>
+<h2>Fotos</h2>
+<div class="grid">
+<figure><img src="idle.jpg" alt="Parado"><figcaption>Parado</figcaption></figure>
+<figure><img src="look.jpg" alt="Pensando"><figcaption>Pensando</figcaption></figure>
+<figure><img src="throw_low.jpg" alt="Lançar 1: cuspe"><figcaption>Lançar 1: cuspe</figcaption></figure>
+<figure><img src="throw_spin.jpg" alt="Lançar 2: chicote"><figcaption>Lançar 2: chicote</figcaption></figure>
+<figure><img src="throw_high.jpg" alt="Lançar 3: tapa"><figcaption>Lançar 3: tapa</figcaption></figure>
+<figure><img src="react.jpg" alt="Susto"><figcaption>Susto</figcaption></figure>
+<figure><img src="laugh.jpg" alt="Venceu"><figcaption>Venceu</figcaption></figure>
+<figure><img src="hurt.jpg" alt="Perdeu"><figcaption>Perdeu</figcaption></figure>
+</div>
+<h2>Estado</h2>
+<p>Protótipo para o seu julgamento. Nada entrou no jogo. O voo da carta depois de solta é só uma indicação; no jogo vale o voo que já existe.</p>
+</main>
+</body>
+</html>

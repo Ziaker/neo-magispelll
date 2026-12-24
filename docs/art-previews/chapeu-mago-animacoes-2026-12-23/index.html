@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chapéu do Mago: oito animações</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:28px max(3vw,16px) 48px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 14px}
+h3{font-size:22px;line-height:1.2;margin:12px 0 4px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:34px 24px}
+.reel{max-width:720px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>Chapéu do Mago, oito animações</h1>
+<p>Os mesmos oito momentos da Besta, com o jeito dele: um ilusionista vaidoso, com uma estrela que tem vida própria.</p>
+<h2>Uma por uma</h2>
+<div class="grid">
+<article><video src="idle.mp4" controls autoplay muted loop playsinline></video><h3>Parado</h3><p>Paira, enrola a ponta como rabo de gato, joga a estrela para o alto, pega e pisca com a aba.</p></article>
+<article><video src="look.mp4" controls autoplay muted loop playsinline></video><h3>Pensando</h3><p>A estrela dá a volta nele em quatro tiques, como um relógio, e ele acompanha.</p></article>
+<article><video src="throw_low.mp4" controls autoplay muted loop playsinline></video><h3>Lançar 1: reverência</h3><p>Ergue a aba, a carta espia por baixo, e ele a solta fazendo uma mesura.</p></article>
+<article><video src="throw_spin.mp4" controls autoplay muted loop playsinline></video><h3>Lançar 2: pião</h3><p>Mostra a carta, roda duas vezes no próprio eixo e a deixa escapar do giro. Sai meio tonto.</p></article>
+<article><video src="throw_high.mp4" controls autoplay muted loop playsinline></video><h3>Lançar 3: cartola</h3><p>Vira de ponta-cabeça, a carta sobe de dentro do chapéu, e a volta dele a arremessa.</p></article>
+<article><video src="react.mp4" controls autoplay muted loop playsinline></video><h3>Susto</h3><p>A copa salta da aba e vira um ponto de exclamação. Depois ele se ajeita, como se nada fosse.</p></article>
+<article><video src="laugh.mp4" controls autoplay muted loop playsinline></video><h3>Venceu</h3><p>Joga-se para o alto como chapéu de formatura, cai em pé, ri batendo a copa na aba e apanha a estrela.</p></article>
+<article><video src="hurt.mp4" controls autoplay muted loop playsinline></video><h3>Perdeu</h3><p>O golpe arranca a estrela e a copa murcha. A ponta vai buscá-la, e ele estufa, ofendido.</p></article>
+</div>
+<h2>As oito em sequência</h2>
+<div class="reel"><video src="oito.mp4" controls muted loop playsinline preload="metadata"></video></div>
+<h2>Fotos</h2>
+<div class="grid">
+<figure><img src="idle.jpg" alt="Chapéu esticado olhando a estrela no alto"><figcaption>Parado</figcaption></figure>
+<figure><img src="look.jpg" alt="A estrela atrás do topo do chapéu"><figcaption>Pensando</figcaption></figure>
+<figure><img src="throw_low.jpg" alt="Carta saindo por baixo da aba erguida"><figcaption>Lançar 1: reverência</figcaption></figure>
+<figure><img src="throw_spin.jpg" alt="Chapéu no meio do giro com a carta voando"><figcaption>Lançar 2: pião</figcaption></figure>
+<figure><img src="throw_high.jpg" alt="Chapéu de ponta-cabeça com a carta acima dele"><figcaption>Lançar 3: cartola</figcaption></figure>
+<figure><img src="react.jpg" alt="Copa reta, solta no ar acima da aba"><figcaption>Susto</figcaption></figure>
+<figure><img src="laugh.jpg" alt="Chapéu girando no ar com a estrela"><figcaption>Venceu</figcaption></figure>
+<figure><img src="hurt.jpg" alt="Copa murcha alcançando a estrela caída na aba"><figcaption>Perdeu</figcaption></figure>
+</div>
+<h2>Estado</h2>
+<p>Protótipo para o seu julgamento. Nada entrou no jogo. O voo da carta depois de solta é só uma indicação; no jogo vale o voo que já existe.</p>
+</main>
+</body>
+</html>

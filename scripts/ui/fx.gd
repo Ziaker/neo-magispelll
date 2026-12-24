@@ -1,0 +1,206 @@
+class_name Fx
+extends Node3D
+## Lascas, aneis, claroes, sons e tempo: o que os lancamentos e o golpe tem em comum.
+
+const SOUNDS := {
+	"besta-k": preload("res://assets/sfx/besta-k.ogg"),
+	"card-flip": preload("res://assets/sfx/card-flip.ogg"),
+	"card-play": preload("res://assets/sfx/card-play.ogg"),
+	"card-shatter": preload("res://assets/sfx/card-shatter.ogg"),
+	"combat-tie": preload("res://assets/sfx/combat-tie.ogg"),
+	"combat-win": preload("res://assets/sfx/combat-win.ogg"),
+	"phase-change": preload("res://assets/sfx/phase-change.ogg"),
+	"victory": preload("res://assets/sfx/victory.ogg"),
+}
+const SCRATCH := preload("res://assets/cards/scratch.png")
+
+var rig: Rig
+var rng := RandomNumberGenerator.new()
+var muted := OS.has_feature("web")  ## o navegador so libera o som no primeiro toque: ate la, nada de acumular
+var _focus := ColorRect.new()
+var _invert := ColorRect.new()
+var _slow: Tween
+
+
+func setup(camera: Rig) -> Fx:
+	rig = camera
+	rng.seed = 21
+	# Um golpe forte soma varios sons: o limitador segura o volume.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	if muted:
+		AudioServer.set_bus_volume_db(0, -5.0)  # no navegador o limitador nao age
+	var screen := CanvasLayer.new()
+	screen.layer = 0
+	add_child(screen)
+	for r in [[_focus, "focus"], [_invert, "invert"]]:
+		r[0].material = Kit.material(r[1])
+		r[0].set_anchors_preset(Control.PRESET_FULL_RECT)
+		r[0].mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r[0].visible = false
+		screen.add_child(r[0])
+	return self
+
+
+## No navegador cada shader so e compilado na primeira vez em que aparece, e o primeiro lancamento
+## travaria no meio do voo. Aqui todos aparecem uma vez, minusculos e da cor do vazio, antes do jogo.
+func warm_up() -> void:
+	var at := rig.goal * Vector3(0, 0, -4)
+	for n in [24, 48, 96, 160]:
+		sparks(n, Kit.VOID, {"from": at, "speed": 0.0, "size": Vector2(0.001, 0.0), "life": 0.15})
+	ring(at, 0.001, Kit.VOID, 0.15, false)
+	burst(at, 0.001, Kit.VOID, 0.15, false)
+	var line := ribbon(Kit.VOID, 0.001, 0.15)
+	line.add(at)
+	line.add(at + Vector3.RIGHT * 0.06)
+	line.finish()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.001
+	var mark := _mesh(quad, Kit.material("scratch", {"mask": SCRATCH, "ink": Kit.VOID, "progress": 1.0}), Transform3D(rig.goal.basis, at))
+	var rune := _mesh(quad, Kit.material("rune", {"atlas": Kit.ATLAS, "ink": Kit.VOID}), Transform3D(rig.goal.basis, at))
+	for r: ColorRect in [_focus, _invert]:
+		r.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		r.size = Vector2.ONE
+		r.visible = true
+	for i in 3:
+		await get_tree().process_frame
+	mark.queue_free()
+	rune.queue_free()
+	for r: ColorRect in [_focus, _invert]:
+		r.visible = false
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## O navegador libera o som quando o dedo solta a tela pela primeira vez.
+func _input(e: InputEvent) -> void:
+	if muted and e is InputEventMouseButton and not e.pressed:
+		muted = false
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
+	if muted:
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = SOUNDS[name]
+	p.pitch_scale = pitch
+	p.volume_db = db
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+
+# ------------------------------------------------------------------- formas
+
+func _mesh(shape: Mesh, mat: Material, xf := Transform3D()) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = shape
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.top_level = true
+	add_child(m)
+	m.global_transform = xf
+	return m
+
+
+## Lascas de giz. "params" vai direto para o shader spark: from, to, sweep, aim, speed...
+func sparks(count: int, ink: Color, params: Dictionary) -> void:
+	params["ink"] = ink
+	if not params.has("to"):
+		params["to"] = params["from"]
+	var mat := Kit.material("spark", params)
+	var m := _mesh(Shapes.sparks(count), mat)
+	var total: float = params.get("life", 0.6) + params.get("sweep", 0.0)
+	var tw := create_tween()
+	tw.tween_method(func(t: float): mat.set_shader_parameter("time", t), 0.0, total, total)
+	tw.tween_callback(m.queue_free)
+
+
+## Anel que se abre (ou se fecha, se "from" for maior que "to"). flat_on = deitado na mesa.
+## Em params: "width" e a espessura no mundo (anel grande continua sendo um traco), "front" o poe por
+## cima do que esta na frente dele, "border" acaba com ele na borda da mesa e "across" o deita atravessado.
+func ring(at: Vector3, size: float, ink: Color, time: float, flat_on: bool, from := 0.10, to := 0.92, params := {}) -> void:
+	_shape(at, size, ink, time, flat_on, from, to, params)
+
+
+## Clarao em estrela, a forma dos quadros de impacto desenhados a mao.
+func burst(at: Vector3, size: float, ink: Color, time: float, flat_on: bool, points := 13.0, front := 0.0) -> void:
+	_shape(at, size, ink, time, flat_on, 0.45, 0.98, {"star": points, "front": front})
+
+
+func _shape(at: Vector3, size: float, ink: Color, time: float, flat_on: bool, from: float, to: float, params: Dictionary) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 2.0
+	params["ink"] = ink
+	params["radius"] = from
+	params["width"] = params.get("width", 0.09) / size
+	params["seed"] = rng.randf() * 10.0
+	var mat := Kit.material("ring", params)
+	var b := Basis(Vector3.UP, PI * 0.5 if params.get("across", false) else 0.0) * Basis(Vector3.RIGHT, -PI * 0.5) if flat_on else rig.goal.basis
+	var m := _mesh(quad, mat, Transform3D(b.scaled_local(Vector3.ONE * size), at))
+	var tw := create_tween().set_parallel()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("radius", v), from, to, time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("life", v), 1.0, 0.0, time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.chain().tween_callback(m.queue_free)
+
+
+func ribbon(ink: Color, width: float, seconds: float) -> Ribbon:
+	var r := Ribbon.new(ink, width, seconds)
+	add_child(r)
+	return r
+
+
+## Rasura sobre a carta perdedora.
+func scratch(card: Card, ink: Color) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(Card.W, Card.H) * 1.06
+	var mat := Kit.material("scratch", {"mask": SCRATCH, "ink": ink})
+	mat.render_priority = 5
+	for z in [0.03, -0.03]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = mat
+		mi.position.z = z
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		card.add_scratch(mi)
+	create_tween().tween_method(func(v: float): mat.set_shader_parameter("progress", v), 0.0, 1.0, 0.16)
+
+
+# --------------------------------------------------------------------- tela
+
+## Linhas de foco ate a intensidade pedida. 0 apaga.
+func focus(amount: float, ink: Color, time: float) -> void:
+	var mat: ShaderMaterial = _focus.material
+	var now: float = mat.get_shader_parameter("amount") if _focus.visible else 0.0
+	mat.set_shader_parameter("ink", ink)
+	mat.set_shader_parameter("aspect", _focus.size.y / maxf(_focus.size.x, 1.0))
+	_focus.visible = true
+	var tw := create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("amount", v), now, amount, time)
+	if amount <= 0.0:
+		tw.tween_callback(_focus.hide)
+
+
+func aim_focus(at: Vector3) -> void:
+	_focus.material.set_shader_parameter("center", rig.unproject_position(at) / _focus.size)
+
+
+## Quadro de impacto: o vazio vira cor e o desenho vira preto por um instante.
+func invert(ink: Color, seconds: float) -> void:
+	_invert.material.set_shader_parameter("ink", ink)
+	_invert.visible = true
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	_invert.visible = false
+
+
+## Camera lenta: segura em "speed" por "hold" segundos reais e volta ao normal.
+func slow(speed: float, hold: float, back := 0.16) -> void:
+	if _slow != null:
+		_slow.kill()
+	Engine.time_scale = speed
+	_slow = create_tween().set_ignore_time_scale()
+	_slow.tween_interval(hold)
+	_slow.tween_method(func(v: float): Engine.time_scale = v, speed, 1.0, back)

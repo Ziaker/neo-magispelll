@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chapéu do Mago: ossos para o Motion Lens</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:28px max(3vw,16px) 48px;display:grid;gap:36px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:0 0 10px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Chapéu do Mago com ossos</h1>
+<p>Montagem para o Motion Lens. O vídeo é só um teste: mexe uma peça de cada vez para mostrar o que pode se mover. Ainda não é a animação do Mago.</p>
+</header>
+<section>
+<h2>Teste das peças</h2>
+<video src="teste.mp4" controls autoplay muted loop playsinline preload="metadata"></video>
+</section>
+<section>
+<h2>Parado</h2>
+<img src="repouso.png" alt="Chapéu parado, em giz, ao lado da versão com os ossos à vista">
+</section>
+<section>
+<h2>Os dois lados de cada peça</h2>
+<img src="folha.jpg" alt="Dezoito quadros: as nove peças, cada uma girada para um lado e para o outro">
+</section>
+</main>
+</body>
+</html>

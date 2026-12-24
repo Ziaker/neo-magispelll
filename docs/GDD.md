@@ -17,7 +17,7 @@ Respostas suas de 22/12/2026, na conversa "Magispelll 3D mobile":
 |---|---|
 | Motor e plataforma | Godot, 3D, foco em celular |
 | Personagens | Por ora, só os 3 originais: **Mago, Besta e Anjo** |
-| Regras | Iguais às do original, com as 3 mudanças abaixo |
+| Regras | Iguais às do original, com as mudanças abaixo |
 | Primeiro modo de jogo | Contra a IA |
 | Orientação | "Em geral é de pé"; a definição depende de protótipos |
 | O que é 3D | Em aberto; protótipo com as 3 opções (mesa e cartas; mesa, cartas e personagens; personagens que lutam) |
@@ -26,13 +26,14 @@ Os outros 5 personagens estão documentados na [seção 9](#9-personagens-fora-d
 
 ### Mudanças em relação ao original
 
-Decididas por você em 22/12/2026. As regras deste documento já as incluem.
+Decididas por você em 22/12/2026, exceto o anúncio, de 23/12/2026. As regras deste documento já as incluem.
 
 | Regra | No original | No Neo |
 |---|---|---|
 | **Recuperação Selvagem** (Besta J) | Exige 2 numerais no descarte | Ativa com **1 ou mais** |
 | **Benção Eterna** (Anjo 3, 3, 3) | Só aumenta o limite de mão | Também dá **+1 no limite de compras por turno**, quando ele está ligado |
 | **Reações** | Carta Trancada pode reagir | Carta Trancada **não pode reagir** |
+| **Anúncio de magias** | Só há anúncio quando o oponente pode reagir | **Toda magia é anunciada** (ver [5.1](#51-sequência-de-ativação)) |
 
 ---
 
@@ -182,10 +183,22 @@ Para cada carta do slot, nesta ordem:
 ## 5. Magias (J, Q, K)
 
 - São ativadas da mão, na fase indicada em cada uma.
-- O efeito é imediato e a carta vai para o descarte.
+- Toda magia passa pela [sequência de ativação](#51-sequência-de-ativação). No fim dela, a carta vai para o descarte.
 - Só podem ser ativadas se houver um alvo válido.
 - Não há limite por turno: com 2 Valetes na mão, dá para usar os 2.
 - Marcadores e bloqueios duram até a próxima fase de Compra, salvo indicação contrária.
+
+### 5.1 Sequência de ativação
+
+**Anúncio → Alvejar → Aviso com timer → Reação → Efeito**
+
+1. **Anúncio.** Toda magia é anunciada e revelada aos dois jogadores, mesmo quando o oponente não pode reagir.
+2. **Alvejar.** Só nas magias que pedem um ou mais alvos: eles são escolhidos aqui, antes do efeito. Arrastar a magia direto até o alvo também vale: o alvo já fica escolhido ao soltar, e o anúncio toca em seguida.
+3. **Aviso com timer.** É a opção [Pausa após magias](#122-opções-da-partida). Só aparece se ela estiver ligada, em toda magia, antes da reação e do efeito.
+4. **Reação.** Só com a variante [Reações](#114-reações) ligada, e só se o oponente puder reagir. Vem logo depois da escolha do alvo.
+5. **Efeito.** Acontece se a magia não foi anulada.
+
+Magia Numeral e efeito de Monstro: **[P-15]**.
 
 ---
 
@@ -414,12 +427,13 @@ Na Compra, junte 2 numerais (2 a 10) da mão em uma carta nova. Ases transformad
 
 ### 11.4 Reações
 
-- Quando uma magia é ativada e o oponente tem na mão uma carta da **mesma letra**, a magia é anunciada e revelada. Ele tem **3 segundos** para reagir.
+- É a 4ª etapa da [sequência de ativação](#51-sequência-de-ativação), depois do anúncio e da escolha do alvo.
+- Se o oponente tem na mão uma carta da **mesma letra** da magia anunciada, ele tem **3 segundos** para reagir.
 - **Reagiu:** o efeito é anulado e as duas cartas são descartadas.
 - **Não reagiu:** o efeito acontece normalmente.
-- Sem carta para reagir, ou com o limite da fase esgotado, não há anúncio nem pausa.
+- Sem carta para reagir, ou com o limite da fase esgotado, a magia é anunciada, mas não há tempo de reação.
 - Não vale para Magia Numeral nem efeito de Monstro.
-- Carta **Trancada** pela Visão Celestial não pode reagir. Se for a única da mesma letra, a magia acontece sem anúncio.
+- Carta **Trancada** pela Visão Celestial não pode reagir. Se for a única da mesma letra, a magia é anunciada, mas não há tempo de reação.
 - Reagir com carta congelada: **[P-10]**.
 
 ---
@@ -438,7 +452,7 @@ Na Compra, junte 2 numerais (2 a 10) da mão em uma carta nova. Ases transformad
 | Descartes por turno | 4 | 4 a 8 |
 | Limite de compras por turno | Desligado | 1 a 8. Não afeta cartas ganhas por magia |
 | Shuffle automático | Ligado | |
-| Pausa após magias | Desligada | 1 a 5 s. Escurece a tela, destaca a carta ativada e explica o efeito |
+| Pausa após magias | Desligada | 1 a 5 s. É o aviso com timer da [sequência de ativação](#51-sequência-de-ativação), antes do efeito. Escurece a tela, destaca a carta ativada e explica o efeito |
 | Inspeção de carta | Ligada | Fecha sozinha: sem timer (padrão) ou 8 a 30 s, com espera de 5 a 20 s para reabrir |
 | Velocidade de pensamento da IA | 100% | 30% a 300% |
 
@@ -467,7 +481,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 ### 12.5 Controles aprovados
 
 - Posicionar por **arrastar ou tocar**, com opção de usar só um deles.
-- Arrastar uma magia até o alvo ativa na hora, nas magias que só pedem um alvo.
+- Arrastar uma magia até o alvo a ativa, nas magias que só pedem um alvo. Ao soltar, o alvo já está escolhido e a [sequência de ativação](#51-sequência-de-ativação) começa pelo anúncio.
 - Arrastar um Ás sobre uma carta transforma; arrastar uma numeral sobre outra funde.
 - Dois toques no Coringa da mão o posicionam; dois toques em um slot desfazem o posicionamento.
 - Nenhuma ação é aceita enquanto o anúncio de troca de fase está na tela.
@@ -533,6 +547,17 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 
 **Som:** cada magia, Monstro e Magia Numeral de cada personagem tem som próprio. O original não tem música.
 
+### 13.3 Decisões visuais do Neo
+
+| Data | Decisão |
+|---|---|
+| 23/12/2026 | **Todo efeito funciona nas duas direções:** quando você o usa contra o oponente e quando o oponente o usa contra você. Vale para todas as animações, as que já existem e as próximas. |
+| 23/12/2026 | **Efeitos contidos:** sem exagero de faíscas, brilho ou tremor. |
+| 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |
+| 23/12/2026 | **A carta alvo fica destacada** quando uma magia que a mira pode ser anulada. |
+| 24/12/2026 | **Contra-ataque = Corte:** a carta de quem reage sai da mão girando e corta a magia ao meio. |
+| 23/12/2026 | O círculo rotatório de runas não foi usado no anúncio e ficou guardado para uso futuro: [prompt do círculo arcano](prompts/circulo-arcano.md). |
+
 ---
 
 ## 14. Textos antigos corrigidos
@@ -563,9 +588,9 @@ O que ainda aparece em telas ou documentos do original e **não vale**:
 
 ## 15. Pendências para o criador
 
-Todos os comportamentos abaixo foram confirmados executando o motor original. Até você responder, o GDD só registra o que o jogo faz hoje.
+Os comportamentos de P-03 a P-12 foram confirmados executando o motor original. Até você responder, o GDD só registra o que o jogo faz hoje.
 
-P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre carta Trancada (ver [Mudanças em relação ao original](#mudanças-em-relação-ao-original)). Nenhuma pendência restante afeta Mago, Besta ou Anjo entre si.
+P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre carta Trancada (ver [Mudanças em relação ao original](#mudanças-em-relação-ao-original)). De P-03 a P-12, nenhuma afeta Mago, Besta ou Anjo entre si. A P-15 afeta: veio da sequência de ativação das magias, em 23/12/2026. A P-13 (arrastar a magia até o alvo continua valendo) e a P-14 (o aviso com timer é a Pausa após magias) foram respondidas no mesmo dia.
 
 - **P-03 · Proteção Divina.** Não bloqueia a Rajada Reveladora nem o −1 do Crioescudo. No Roubo Flamejante, o jogo sempre verifica o slot 1, não o slot da carta. Deve bloquear os três?
 - **P-04 · Broto no empate.** Você pediu que ele só saísse "se for derrotado", e a tela de Regras diz que o empate o mantém. Hoje o empate o destrói. Deve ficar?
@@ -577,3 +602,4 @@ P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre ca
 - **P-10 · Reagir com carta congelada.** Hoje pode, embora ela não possa ser ativada. Deve poder?
 - **P-11 · Criogênese.** O texto fala em congelar "a próxima magia" comprada; o jogo congela todas as do turno. Qual vale?
 - **P-12 · Bola de Fogo em slot vazio.** Hoje pode ser mirada e é gasta sem efeito. Deve ser impedida?
+- **P-15 · Anúncio de Magia Numeral e de Monstro.** Nenhum dos dois aceita reação. Eles também são anunciados como as magias J, Q e K?

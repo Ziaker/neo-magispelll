@@ -1,0 +1,300 @@
+Todos os arquivos .ogg desta pasta vêm dos pacotes de áudio da Kenney (https://kenney.nl):
+Casino Audio, Impact Sounds, Interface Sounds e Digital Audio.
+
+Licença: Creative Commons CC0 1.0 (domínio público) - uso livre, sem exigência de
+crédito, incluindo em projetos comerciais. Ver https://kenney.nl/assets (cada pacote
+lista "Creative Commons CC0" como licença).
+
+Arquivos originais renomeados para bater com os nomes usados em soundManager.ts:
+
+  card-play.ogg      <- Casino Audio / card-place-2.ogg
+  card-flip.ogg       <- Casino Audio / card-slide-1.ogg
+  combat-win.ogg      <- Impact Sounds / impactBell_heavy_002.ogg
+  combat-tie.ogg      <- Impact Sounds / impactSoft_medium_002.ogg
+  card-shatter.ogg    <- Impact Sounds / impactGlass_heavy_002.ogg
+  phase-change.ogg    <- Interface Sounds / switch_003.ogg
+  magic-activate.ogg  <- Digital Audio / zapTwoTone.ogg
+  ace-transform.ogg   <- Digital Audio / phaseJump3.ogg
+  victory.ogg         <- Digital Audio / powerUp12.ogg
+
+---
+
+FIX (pedido do usuário: "eu gostaria que o áudio fosse diferente para cada
+magia e para cada magia de personagem") - 8 sons novos (as 9 magias J/Q/K
+menos a Destruição de Reforço do Mago, que já usava card-shatter.ogg acima -
+ver soundManager.ts/GameBoard.tsx), de 2 fontes CC0 adicionais, ambas de
+https://opengameart.org (mesma licença CC0 1.0/domínio público, uso livre
+sem exigência de crédito):
+
+  "80 CC0 RPG SFX" por rubberduck (https://opengameart.org/content/80-cc0-rpg-sfx)
+  - tema Mago (relíquias/magia) e Besta (monstro/animal):
+
+    mago-j.ogg   <- spell_01.ogg
+    mago-q.ogg   <- metal_01.ogg
+    besta-j.ogg  <- creature_misc_01.ogg
+    besta-q.ogg  <- creature_monster_02.ogg
+    besta-k.ogg  <- creature_roar_01.ogg
+
+  "Bell dings/chimes" por PWL (https://opengameart.org/content/bell-dingschimes),
+  convertidos de .wav pra .ogg com ffmpeg - tema Anjo (mais próximo de "ópera"
+  disponível em bibliotecas CC0 de jogos é sino/carrilhão, não voz cantada):
+
+    anjo-j.ogg   <- bell_ding1.wav
+    anjo-q.ogg   <- bell_ding2.wav
+    anjo-k.ogg   <- bell_ding3.wav
+
+---
+
+FIX (pedido do usuário, Modo Reações: "som simples de alerta" para o
+contador de 3s de reação - ver soundManager.ts/reactions.ts) - 1 som novo,
+também de https://opengameart.org (mesma licença CC0 1.0/domínio público):
+
+  "Alert/Notification Sound" por frosty ham
+  (https://opengameart.org/content/alertnotification-sound), convertido de
+  .wav pra .ogg com ffmpeg:
+
+    reaction-alert.ogg  <- alert.wav
+
+---
+
+FIX (pedido do usuário: "checkout em todos sons do jogo... caso há sons
+faltando, adicione para tais personagens") - auditoria de todos os 17 sons
+existentes não achou nenhum arquivo corrompido/quebrado (todos decodificam
+normalmente via ffprobe), mas achou uma lacuna real: o efeito do Monstro
+(🃏) e a Magia Numeral de cada personagem tocavam todos o mesmo som
+genérico 'magic-activate' (zapTwoTone.ogg), sem distinção por personagem -
+diferente das 9 magias J/Q/K, que já tinham áudio próprio (ver acima). 6
+sons novos completam a mesma cobertura, de 3 fontes CC0 (2 já usadas acima):
+
+  "80 CC0 RPG SFX" por rubberduck (https://opengameart.org/content/80-cc0-rpg-sfx):
+
+    mago-monster.ogg   <- spell_02.ogg       (Ilusão Arcana)
+    mago-numeral.ogg   <- item_gem_02.ogg    (Visão Arcana)
+    besta-monster.ogg  <- creature_roar_02.ogg (Fúria Selvagem)
+    besta-numeral.ogg  <- creature_roar_03.ogg (Fúria Sanguinária)
+
+  "Bell dings/chimes" por PWL (https://opengameart.org/content/bell-dingschimes),
+  convertido de .wav pra .ogg com ffmpeg - o 4º e último sino da mesma
+  submissão que já forneceu anjo-j/q/k acima:
+
+    anjo-monster.ogg   <- bell_ding4.wav     (Proteção Divina)
+
+  "Digital Audio" da Kenney (https://kenney.nl/assets/digital-audio, mesma
+  licença CC0 já usada em magic-activate.ogg/ace-transform.ogg/victory.ogg
+  acima) - só restava 1 sino CC0 disponível para o Anjo (usado acima em
+  anjo-monster.ogg), então a Magia Numeral usa um tom ascendente deste
+  pacote em vez de outro sino:
+
+    anjo-numeral.ogg   <- Audio/highUp.ogg   (Benção Eterna)
+
+---
+
+Mosqueteiro (personagem novo, pedido do usuário: "sons de gatilho, de
+disparo e de manuseio") - 5 sons novos (Valete/Rainha/Rei + Monstro + Magia
+Numeral).
+
+FIX (pedido do usuário: "troque os sons do mosqueteiro, não são sons de
+armas de fogo, são sons de armas laser") - a 1ª versão usou variantes de
+"laser" da Kenney (tema sci-fi, não arma de fogo de verdade) para Valete/
+Rainha - substituídas por gravações reais de disparo, de 2 fontes CC0 do
+opengameart.org (aparadas com ffmpeg pra um único estampido limpo, já que os
+originais eram sequências de vários tiros gravados em uma faixa só):
+
+  "Gunshots" por Iwan Gabovitch (https://opengameart.org/content/gunshots,
+  CC0 1.0/domínio público):
+
+    mosqueteiro-j.ogg  <- Black Powder.wav (Tiro de Cobertura - estampido de
+                          pólvora negra, o mais próximo de um mosquete de
+                          verdade disponível em bibliotecas CC0)
+  "Gun reload sounds" por SpringySpringo
+  (https://opengameart.org/content/gun-reload-sounds, CC0):
+
+    numeral-mosqueteiro.ogg <- gunreload1.wav   (Munição Infinita)
+    monster-mosqueteiro.ogg <- shotguncock.wav  (Recarga Rápida - o som
+                                literal de recarregar/engatilhar uma arma)
+
+---
+
+FIX (pedido do usuário: "troque 2 sons do mosqueteiro por estes" - anexou 2
+arquivos próprios) - mosqueteiro-k.ogg e mosqueteiro-q.ogg (antes 22
+Pistol.wav/22 Magnum.wav do pack "Gunshots" acima) foram substituídos por 2
+arquivos fornecidos DIRETAMENTE pelo usuário (não vieram de nenhum dos packs
+CC0 listados neste arquivo - origem/licença de responsabilidade do usuário,
+que pediu explicitamente para usá-los neste projeto pessoal). Aparados com
+ffmpeg (o ricochete tinha ~1.3s de silêncio/ruído de sala no final; o tiro
+já vinha limpo, só ganhou um fade-out no final):
+
+    mosqueteiro-k.ogg  <- gunshotjbudden.mp3 (Tiro Certeiro - escolha do
+                          usuário entre as opções sugeridas)
+    mosqueteiro-q.ogg  <- ricochet-1.mp3     (Rajada Reveladora - escolha do
+                          usuário entre as opções sugeridas)
+
+---
+
+Coringa (personagem novo, foco em ilusão/blefe/palhaço) - 5 sons novos
+(Valete/Rainha/Rei + Monstro + Magia Numeral).
+
+Valete/Rainha/Rei vieram de 3 arquivos fornecidos DIRETAMENTE pelo usuário
+junto com o pedido de criação do personagem (mesmo caso de mosqueteiro-k/q
+acima - origem/licença de responsabilidade do usuário, uso em projeto
+pessoal). Aparados (silêncio nas pontas removido) e normalizados com ffmpeg;
+sonic-exe-laugh.mp3 também teve a capa/imagem embutida no mp3 removida (só
+o áudio foi mantido, sem faixa de vídeo):
+
+    coringa-j.ogg  <- jester-laughing.mp3   (Valete - Mão Leve, escolha do
+                       usuário entre as opções sugeridas)
+    coringa-q.ogg  <- 2-tlktbmuk-2.mp3      (Rainha - Disfarce, escolha do
+                       usuário entre as opções sugeridas)
+    coringa-k.ogg  <- sonic-exe-laugh.mp3   (Rei - Roubo de Papéis, escolha
+                       do usuário entre as opções sugeridas)
+
+Monstro e Magia Numeral não foram enviados pelo usuário ("faltam o som de
+magia numeral e monstro que você adiciona pesquisando") - pesquisados e
+baixados de 2 pacotes CC0 da Kenney (https://kenney.nl), escolhidos pelo
+tema de espetáculo/circo pedido para o personagem ("efeitos visuais: coisas
+relacionadas a palhaço, espetaculo e sorrisos"):
+
+  "Casino Audio" (https://kenney.nl/assets/casino-audio, mesmo pacote já
+  usado em card-play.ogg/card-flip.ogg acima) - um embaralhar de cartas
+  combina com a troca de identidade visual da habilidade:
+
+    coringa-monster.ogg  <- card-shuffle.ogg (Troca de Máscaras, aparado
+                             para ~1.8s com fade-out)
+
+  "Music Jingles" (https://kenney.nl/assets/music-jingles) - um jingle curto
+  de "acerto/vitória" combina com o momento dramático de virada de turno da
+  Grande Final:
+
+    coringa-numeral.ogg  <- Audio/Hit jingles/jingles_HIT10.ogg (Grande Final)
+
+---
+
+Piromante (personagem novo, "momento game design" - mecânica própria da
+Bola de Fogo) - 5 sons novos (Valete/Rainha/Rei + Monstro + Magia Numeral).
+Nenhum dos pacotes CC0 já usados no projeto (Kenney, os 2 do opengameart.org
+acima) tem sons de fogo/magia de fogo de verdade - pesquisados e baixados de
+https://mixkit.co/free-sound-effects/fire/ (Mixkit License - Sound Effects
+Free License: uso livre, incluindo comercial, sem exigência de crédito -
+ver https://mixkit.co/license/), convertidos de .mp3 pra .ogg com ffmpeg:
+
+    piromante-j.ogg        <- "Fast ignition fire" (Combustão)
+    piromante-q.ogg        <- "Fire spell with explosion" (Roubo Flamejante)
+    piromante-k.ogg         <- "Big fire flame burning" (Queima do Reforço)
+    piromante-monster.ogg  <- "Zippo fire close" (Brasa)
+    piromante-numeral.ogg  <- "Fireball spell" (Chama Repartida)
+
+---
+
+FIX (pedido do usuário: "mude todos sons de fogo do piromante pra sons de
+fogo de jogos ou sons de fogo curtos com menos de 1 segundo") - os 4 sons
+acima que ainda duravam vários segundos (piromante-j/q/k/numeral - os clipes
+originais do Mixkit vinham com bastante cauda/reverb depois do impacto
+principal) foram recortados com ffmpeg pro trecho de ~0.75-0.85s que contém
+o "golpe" de verdade do som (localizado via silencedetect/astats, não só o
+início do arquivo - o pico real de piromante-j.ogg, por exemplo, só começa
+por volta de 1.1s, não no começo), com um fade-out curto (~0.15-0.20s) no
+final pra não cortar seco. Fonte/licença continuam as mesmas acima (mesmo
+arquivo Mixkit, só reduzido) - nenhum download novo. piromante-monster.ogg
+("Zippo fire close") já durava só ~0.27s e não precisou de nenhum ajuste.
+
+    piromante-j.ogg        0.85s (era ~4.9s)
+    piromante-q.ogg        0.85s (era ~8.6s)
+    piromante-k.ogg        0.85s (era ~8.3s)
+    piromante-numeral.ogg  0.80s (era ~2.7s)
+
+---
+
+Druida (personagem novo, pedido do usuário: "árvores crescendo, troncos e
+plantas") - 5 sons novos (Valete/Rainha/Rei + Monstro + Magia Numeral).
+Mesmo motivo do Piromante acima: nenhum pacote CC0 já usado no projeto
+(Kenney, opengameart.org) tem tema natureza/madeira de verdade - pesquisados
+e baixados de https://mixkit.co (Mixkit License - Sound Effects Free
+License, mesma já usada nos sons do Piromante), das categorias Wood/Garden/
+Magic. Cada clipe foi recortado com ffmpeg (silencedetect, mesma técnica dos
+sons do Piromante) pro trecho de ~0.5-1.45s que contém o som de verdade, com
+um fade-out curto no final:
+
+    druida-j.ogg        <- "Handling grass" (Broto - plantio; recortado de
+                            0.15s a 1.0s de um clipe de ~26s, o trecho com
+                            manuseio de grama contínuo)
+    druida-q.ogg        <- "Magic bubbles spell" (Simbiose)
+    druida-k.ogg        <- "Tree branch brake"/"Twig breaking" - escolhido
+                            "Twig breaking" (Urtiga - estalo seco, combina
+                            com o efeito negativo/agressivo)
+    druida-monster.ogg  <- "Magical stone slide" (Broto Espelhado)
+    druida-numeral.ogg  <- "Fantasy game success notification" (Fotossíntese
+                            - tom de conquista/permanência, mesmo espírito
+                            do jingle usado em coringa-numeral.ogg acima)
+
+FIX (Druida, achado testando ao vivo no navegador): diferente dos outros 8
+personagens, o Valete (Broto) e o Monstro do Druida nunca disparam via
+EXECUTE_MAGIC/ACTIVATE_MONSTER_EFFECT_SIMPLE (são posicionados no campo via
+PLAY_CARD, não ativados - ver handlePlayCard/handlePlaceMonsterCard em
+gameEngine.ts) - magicSoundFor('druida', 'J')/monsterSoundFor('druida') só
+tocam de verdade a partir de um gatilho dedicado por texto de log em
+GameBoard.tsx (mesmo padrão já usado pelas armadilhas reveladas do Coringa),
+não do caminho genérico applyMagicEffectPresentation que cobre os outros
+personagens.
+
+---
+
+Glacial (personagem novo, tema congelamento/gelo) - 5 sons novos (Valete/
+Rainha/Rei + Monstro + Magia Numeral), mais 1 som extra (`ice-break.ogg`)
+compartilhado por todo efeito de DESCONGELAR (PAY_TO_UNFREEZE e a gimmick de
+reativação - ver GameBoard.tsx). Pedido explícito do usuário: "não deixasse
+os efeitos visuais/sonoros das magias de gelo genéricas" + "pegue um som de
+rugido para o golem ao invés de algo genérico relacionado a gelo" + "sons
+relacionados a gelo quando uma carta é descongelada/gelo quebrar". Nenhum
+pacote CC0 já usado no projeto (Kenney, os 2 do opengameart.org, Mixkit fogo/
+natureza) tem tema gelo/cristal de verdade - pesquisados e baixados de 3
+fontes, todas CC0 (domínio público, sem exigência de crédito):
+
+  "Ice Spells" por bart (https://opengameart.org/content/ice-spells,
+  CC0) - 2 sons de gelo genuínos, cada um recortado com ffmpeg
+  (silencedetect, mesma técnica já usada nos sons do Piromante/Druida) pro
+  trecho com o som de verdade, com fade-out curto:
+
+    glacial-k.ogg        <- coldsnap.wav, recortado de 0.40s a 1.10s
+                             (Crioescudo - o estalo seco/decisivo do "cold
+                             snap" combina com um reforço instantâneo em
+                             massa)
+    glacial-numeral.ogg  <- ice.wav, recortado de 0s a 0.65s (Criogênese -
+                             o momento de congelamento mais "cheio" pra
+                             magia mais impactante do personagem)
+
+  "Free Spell Sound Effects" da Mixkit (https://mixkit.co/free-sound-effects/spell/,
+  Mixkit License - Sound Effects Free License, mesma já usada nos sons do
+  Piromante/Druida) - 2 sons de icicles (pingentes de gelo), recortados com
+  a mesma técnica:
+
+    glacial-j.ogg  <- "Thin icicles spell", recortado de 0.25s a 1.10s
+                       (Criogenar - um toque fino/pontual de gelo combina
+                       com congelar 1 carta só)
+    glacial-q.ogg  <- "Icicles spell whoosh", recortado de 0.40s a 1.70s
+                       (Crioespinho - o "whoosh" de um pingente de gelo
+                       combina com um espinho de gelo sendo cravado)
+
+  "Ice Breaking/Shattering" por IgnasD
+  (https://opengameart.org/content/ice-breakingshattering, CC0) - 5
+  variações de estalo/estilhaço de gelo nesta submissão; escolhida a 5ª
+  (mais parecida em duração/impacto com os outros sons curtos do projeto),
+  recortada com fade-out curto no final:
+
+    ice-break.ogg  <- IceShatters/LedasLuzta5.ogg (Descongelar - toca
+                       tanto em PAY_TO_UNFREEZE quanto na gimmick de
+                       reativação de magia própria congelada, os 2 únicos
+                       lugares do jogo onde o status 'frozen' é removido)
+
+  "CC0 Deep Monster Roar" por trazzz123
+  (https://opengameart.org/content/cc0-deep-monster-roar, CC0) - pedido
+  EXPLÍCITO do usuário: um rugido de criatura de verdade pro Criogolem, não
+  mais um som genérico de gelo (o efeito de Monstro de todo outro
+  personagem já usa o tema do PRÓPRIO personagem, não do elemento - Fúria
+  Selvagem da Besta usa rugido de fera, não "força bruta" genérica; Brasa
+  do Piromante usa som de isqueiro, não "energia" genérica). Recortado da
+  frente do rugido original (~5.3s de conteúdo real) pro trecho de maior
+  impacto, mais longo que os monstros dos outros personagens (0.85-1.4s
+  hoje) de propósito - um rugido precisa de um pouco mais de fôlego que um
+  "zap"/estalo instantâneo pra soar como um rugido de verdade:
+
+    glacial-monster.ogg  <- monster_roar.wav, recortado de 0.05s a 1.40s

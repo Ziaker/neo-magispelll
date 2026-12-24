@@ -59,6 +59,14 @@ func hand(e: MatchEngine, p: int, n := 0) -> int:
 	return e.state.players[p].hand[n].id
 
 
+## Id of the first card of `rank` in a hand, or -1.
+func hand_rank(e: MatchEngine, p: int, rank: int) -> int:
+	for card in e.state.players[p].hand:
+		if card.rank == rank:
+			return card.id
+	return -1
+
+
 func labels(cards: Array) -> Array:
 	return cards.map(func(c: CardData) -> String: return CardData.LETTERS.get(c.rank, str(c.rank)))
 
@@ -90,10 +98,26 @@ func test_decks_and_setup() -> void:
 	ok(e.state.players[0].lives == 3 and e.state.phase == Phase.DRAW and e.state.first_player == 0, "initial state")
 
 
+func test_numerals_only() -> void:
+	var e := setup("mago", "besta", {}, {"numerals_only": true})
+	ok(e.state.all_cards().size() == 44, "only the 36 numerals, the 4 aces and the 4 jacks are in play")
+	ok(e.state.all_cards().all(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK]), "no queen, king or joker")
+	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.ACE).size() == 4, "the 4 aces are in")
+	ok(MatchConfig.from_dict(e.config.to_dict()).numerals_only, "the option survives a replay")
+	for i in 20:
+		var runner := MatchRunner.new(MatchConfig.from_dict({"numerals_only": true, "seed": 1 + i}))
+		runner.run()
+		ok(runner.problem == "", "AI match ends", runner.problem)
+		ok(runner.engine.events.all(func(v: Dictionary) -> bool: return not v.type in ["numeral_cast", "monster_placed"]), "no Magia Numeral or monster")
+
+
 func test_config_validation() -> void:
 	ok(MatchConfig.from_dict({"characters": ["mago", "mago"]}).validate() != "", "same character is refused")
 	ok(MatchConfig.from_dict({"characters": ["mago", "druida"]}).validate() != "", "unknown character is refused")
 	ok(MatchConfig.from_dict({"discard_limit": 3}).validate() != "", "discard limit under 4 is refused")
+	ok(MatchConfig.from_dict({"reactions": -1}).validate() != "", "negative reactions are refused")
+	ok(MatchConfig.from_dict({"reactions": 4}).validate() != "", "reactions above 3 are refused")
+	ok(MatchConfig.from_dict({"reactions": 3}).validate() == "", "3 reactions are valid")
 	ok(MatchConfig.new().validate() == "", "defaults are valid")
 
 
@@ -406,6 +430,167 @@ func test_divine_protection() -> void:
 	e.state.phase = Phase.COMBAT
 	ok(act(e, 1, "magic", {"card": hand(e, 1, 1), "slot": 0, "target_slot": 1}) == "protected", "blocks Roubo Brutal")
 	ok(e.state.players[1].hand.size() == 2, "a blocked spell is not spent")
+
+
+# ---------------------------------------------------------------- §11.4
+
+func test_reactions() -> void:
+	# Variant off: the spell resolves at once, as before.
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J"]}, {"hand": ["J", "5"]}]})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1, 1)}) == "", "spell without reactions")
+	ok(e.state.pending.is_empty() and e.state.players[1].hand[1].revealed, "resolves at once")
+	ok(last_event(e, "reaction_opened").is_empty(), "no reaction window")
+	ok(act(e, 1, "pass") == "no_reaction", "pass with nothing pending")
+	ok(act(e, 1, "react", {"card": hand(e, 1)}) == "no_reaction", "react with nothing pending")
+
+	# Reacting cancels the spell; both cards go to the discard pile and the target stays untouched.
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J"]}, {"hand": ["J", "5"]}]}, {"reactions": 2})
+	var spell := hand(e, 0)
+	var counter := hand(e, 1)
+	var target := hand(e, 1, 1)
+	var ids := e.state.all_cards().map(func(c: CardData) -> int: return c.id)
+	ids.sort()
+	ok(act(e, 0, "magic", {"card": spell, "target": target}) == "", "spell cast")
+	ok(e.state.pending.player == 0 and e.state.pending.card.id == spell, "spell waits")
+	ok(last_event(e, "reaction_opened").player == 1, "window for the opponent")
+	var waiting := e.state.all_cards().map(func(c: CardData) -> int: return c.id)
+	waiting.sort()
+	ok(waiting == ids, "card conservation while pending")
+	ok(act(e, 0, "draw") == "reaction_pending" and act(e, 1, "draw") == "reaction_pending", "other actions refused")
+	ok(act(e, 0, "pass") == "reaction_pending", "caster cannot pass")
+	ok(act(e, 1, "react", {"card": target}) == "bad_card", "wrong rank refused")
+	ok(e.legal_actions(0).is_empty(), "caster has no legal action")
+	var options := e.legal_actions(1)
+	ok(options.size() == 2 and options.all(func(a: Dictionary) -> bool: return a.type in ["react", "pass"]),
+		"reactor sees only react and pass")
+	ok(act(e, 1, "react", {"card": counter}) == "", "reacts")
+	ok(e.state.pending.is_empty() and e.state.players[1].reactions == 1, "pending cleared, counter up")
+	ok(last_event(e, "magic_countered").player == 1 and last_event(e, "magic_countered").cards[0].label.begins_with("J"),
+		"magic_countered event")
+	ok(e.state.discard.size() == 2 and e.state.discard[0].id == spell and e.state.discard[1].id == counter,
+		"both discarded, spell first")
+	ok(e.state.players[1].hand.size() == 1 and not e.state.players[1].hand[0].revealed, "target untouched")
+	var after := e.state.all_cards().map(func(c: CardData) -> int: return c.id)
+	after.sort()
+	ok(after == ids, "cards are kept after the reaction")
+
+	# Passing lets the spell resolve, without a second magic_cast.
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J"]}, {"hand": ["J", "5"]}]}, {"reactions": 1})
+	target = hand(e, 1, 1)
+	act(e, 0, "magic", {"card": hand(e, 0), "target": target})
+	var casts := e.events.filter(func(v: Dictionary) -> bool: return v.type == "magic_cast").size()
+	ok(act(e, 1, "pass") == "", "passes")
+	ok(e.state.pending.is_empty() and e.state.players[1].hand[1].revealed, "effect happens")
+	ok(e.events.filter(func(v: Dictionary) -> bool: return v.type == "magic_cast").size() == casts, "magic_cast emitted once")
+	ok(e.state.players[1].reactions == 0, "passing spends no reaction")
+
+	# A locked card cannot react; a wrong-rank card neither, and a locked-only hand opens no window.
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J"]}, {"hand": ["J", "J", "5"]}]}, {"reactions": 1})
+	e.state.players[1].hand[0].locked = true
+	var locked_id := e.state.players[1].hand[0].id
+	var free_id := e.state.players[1].hand[1].id
+	target = hand(e, 1, 2)
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": target}) == "" and not e.state.pending.is_empty(), "window opens")
+	ok(act(e, 1, "react", {"card": locked_id}) == "bad_card" and not e.state.pending.is_empty(), "locked card refused")
+	ok(act(e, 1, "react", {"card": free_id}) == "", "unlocked same-rank card reacts")
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["J"]}, {"hand": ["J", "5"]}]}, {"reactions": 1})
+	e.state.players[1].hand[0].locked = true
+	target = hand(e, 1, 1)
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": target}) == "", "spell with only a locked match resolves")
+	ok(e.state.pending.is_empty() and e.state.players[1].hand[1].revealed, "no window opened")
+	ok(last_event(e, "reaction_opened").is_empty(), "no reaction_opened event")
+
+	# Both directions: player 1 casts Besta's J in the draw phase and player 0 reacts.
+	e = setup("mago", "besta", {"phase": "draw", "discard": ["2"], "players": [{"hand": ["J"]}, {"hand": ["J"]}]}, {"reactions": 1})
+	var recovery := e.state.discard[0].id
+	ok(act(e, 1, "magic", {"card": hand(e, 1), "cards": [recovery]}) == "", "player 1 casts")
+	ok(e.state.pending.player == 1 and last_event(e, "reaction_opened").player == 0, "window for player 0")
+	ok(act(e, 0, "react", {"card": hand(e, 0)}) == "", "player 0 reacts")
+	ok(e.state.pending.is_empty() and e.state.players[0].reactions == 1, "counter on the reacting player")
+	ok(labels(e.state.players[1].hand) == [] and labels(e.state.discard) == ["2", "J", "J"],
+		"spell cancelled, numeral stays in the discard", labels(e.state.discard))
+
+
+func test_reaction_limits() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "discard": ["6"],
+		"players": [{"hand": ["Q", "Q", "Q", "K", "3"], "field": [{"main": "2"}]},
+			{"hand": ["Q", "Q", "Q", "K", "4"], "field": [{"main": "5", "horizontals": ["7"]}]}]},
+		{"reactions": 1, "deck": "thematic"})
+	var six := e.state.discard[0].id
+	# Player 0 casts twice; player 1 may react only once per phase.
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "slot": 0, "numeral": hand_rank(e, 0, 3)}) == "", "first Q")
+	ok(not e.state.pending.is_empty() and last_event(e, "reaction_opened").player == 1, "player 1 may react")
+	ok(act(e, 1, "react", {"card": hand_rank(e, 1, CardData.QUEEN)}) == "", "player 1 reacts")
+	ok(e.state.players[1].reactions == 1 and e.state.players[0].reactions == 0, "only the reacting player spends")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "slot": 0, "numeral": hand_rank(e, 0, 3)}) == "",
+		"second Q resolves at the limit")
+	ok(e.state.pending.is_empty() and e.state.players[0].field[0].main.rank == 3, "spell took effect")
+
+	# Player 0 still has its own reaction for player 1's spell.
+	ok(act(e, 1, "magic", {"card": hand_rank(e, 1, CardData.QUEEN), "slot": 0, "numeral": six}) == "", "player 1 casts")
+	ok(last_event(e, "reaction_opened").player == 0, "player 0 may react")
+	ok(act(e, 0, "react", {"card": hand_rank(e, 0, CardData.QUEEN)}) == "", "player 0 reacts")
+	ok(e.state.players[0].reactions == 1 and e.state.players[1].reactions == 1, "counters are per player")
+	ok(act(e, 1, "magic", {"card": hand_rank(e, 1, CardData.QUEEN), "slot": 0, "numeral": six}) == "",
+		"player 1's second Q resolves at the limit")
+	ok(e.state.pending.is_empty() and e.state.players[1].field[0].main.id == six, "spell took effect")
+
+	# Next phase resets both counters.
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(e.state.phase == Phase.COMBAT and e.state.players[0].reactions == 0 and e.state.players[1].reactions == 0,
+		"counters reset")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.KING), "slot": 0}) == "", "combat K announced")
+	ok(not e.state.pending.is_empty() and last_event(e, "reaction_opened").player == 1, "window open again")
+	ok(act(e, 1, "react", {"card": hand_rank(e, 1, CardData.KING)}) == "", "reaction available in the new phase")
+	ok(e.state.players[1].reactions == 1, "counter counted again")
+
+
+func test_reactions_replay() -> void:
+	# JSON round trip of a match with reactions enabled.
+	for reactions in [1, 3]:
+		var runner := MatchRunner.new(MatchConfig.from_dict({"characters": ["mago", "besta"], "seed": 43, "reactions": reactions}))
+		runner.run()
+		ok(runner.problem == "", "AI match with reactions %d is healthy" % reactions, runner.problem)
+		var saved_ai: Dictionary = JSON.parse_string(JSON.stringify({"config": runner.engine.config.to_dict(), "actions": runner.engine.actions}))
+		var replay_ai := MatchEngine.new(MatchConfig.from_dict(saved_ai.config))
+		for action in saved_ai.actions:
+			if replay_ai.apply(action) != "":
+				ok(false, "replay accepts every action", action)
+				return
+		ok(replay_ai.events == runner.engine.events and replay_ai.state.winner == runner.engine.state.winner,
+			"same events after a JSON round trip")
+
+	# Pending spells, reactions and passes replay to the same state.
+	var scenario := {"phase": "strategy", "players": [{"hand": ["J", "J"]}, {"hand": ["J", "J", "5"]}]}
+	var config := MatchConfig.from_dict({"characters": ["mago", "besta"], "seed": 9, "reactions": 2})
+	var original := MatchEngine.new(config)
+	ok(Scenario.apply(original, scenario) == "", "scenario is valid")
+	ok(act(original, 0, "magic", {"card": hand(original, 0), "target": hand(original, 1, 2)}) == "", "first J")
+	ok(act(original, 1, "react", {"card": hand(original, 1)}) == "", "reaction")
+	ok(act(original, 0, "magic", {"card": hand(original, 0), "target": hand(original, 1, 1)}) == "", "second J")
+	ok(act(original, 1, "pass") == "", "pass")
+	var saved_manual: Dictionary = JSON.parse_string(JSON.stringify({"config": original.config.to_dict(), "actions": original.actions}))
+	var replay_manual := MatchEngine.new(MatchConfig.from_dict(saved_manual.config))
+	ok(Scenario.apply(replay_manual, scenario) == "", "replay scenario")
+	for action in saved_manual.actions:
+		if replay_manual.apply(action) != "":
+			ok(false, "replay accepts every reaction action", action)
+			return
+	ok(replay_manual.events == original.events and replay_manual.state.all_cards().size() == original.state.all_cards().size(),
+		"same events and cards after replay")
+	ok(replay_manual.state.players[1].reactions == original.state.players[1].reactions, "same reaction counters")
+
+
+func test_reactions_ai() -> void:
+	for reactions in [1, 3]:
+		for pair in PAIRS:
+			for i in 10:
+				var config := MatchConfig.from_dict({"characters": pair, "seed": 1 + i, "reactions": reactions,
+					"deck": ["common", "thematic"][i % 2]})
+				var runner := MatchRunner.new(config)
+				runner.run()
+				ok(runner.problem == "", "%s x %s reactions %d seed %d" % [pair[0], pair[1], reactions, 1 + i], runner.problem)
 
 
 # ---------------------------------------------------------------- engine guarantees
