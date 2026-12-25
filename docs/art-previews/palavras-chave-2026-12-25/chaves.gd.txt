@@ -1,0 +1,292 @@
+class_name Chaves
+extends Node3D
+## Prototipo das palavras-chave. a = selo redondo na borda; b = aba no alto da carta; c = a propria carta muda.
+## Segurar uma carta a traz para perto e explica cada uma.
+
+const NAMES := ["Revelada", "Ás Transformado", "Trancada", "Proteção Divina", "Fusão", "Spotlight +", "Spotlight −", "Fúria Selvagem"]
+const TEXTS := ["O oponente também vê esta carta.", "Este valor foi copiado de outra carta.", "Esta magia não pode ser ativada até a próxima Compra.",
+	"Magias do oponente não podem mirar esta carta.", "Nasceu da soma de duas cartas da mão.", "O número está em destaque: vale ×3.",
+	"O número está em destaque: vale 1.", "O valor desta carta dobra neste turno."]
+## Uma cor por palavra-chave: 1 = as do jogo original; 2 = oito cores que nao se repetem nem sao as dos jogadores.
+const PALETTES := {"1": ["4FA8E0", "6CC47A", "E2B84A", "6CC47A", "C59E4F", "F2C94C", "8A5A5A", "D45D4A"],
+	"2": ["3FE0D0", "6CD67A", "F0A92E", "FF9BD5", "B184FF", "F4EC4A", "9BA0B5", "FF7A2F"]}
+const DEEP := 0.42             ## a que distancia da camera, em maos, fica a carta explicada
+
+var game: Node3D
+var mode := "a"
+var tints: Array = []
+var worn := {}                 ## carta: numeros das palavras-chave
+var marks := {}                ## carta: os desenhos dela
+var sheet := CanvasLayer.new()
+var shade := MeshInstance3D.new()
+var rows := {}                 ## para o Motion Lens
+var recording := ""
+var leg := ""
+var _legs := 0
+var _held: Card
+var _home: Transform3D
+var _front := 0.0
+var _notes: Array = []
+
+
+func setup(main: Node3D, version: String) -> Chaves:
+	game = main
+	mode = version
+	var palette := "2"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("cores="):
+			palette = a.trim_prefix("cores=")
+	tints = PALETTES[palette].map(func(hex: String) -> Color: return Color(hex))
+	return self
+
+
+func _ready() -> void:
+	sheet.layer = 4
+	add_child(sheet)
+	shade.mesh = QuadMesh.new()
+	shade.mesh.size = Vector2(20, 20)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(Kit.VOID, 0.0)
+	m.no_depth_test = false
+	m.render_priority = 100
+	shade.material_override = m
+	shade.position.z = -game.HAND_DEPTH * (DEEP + 0.10)
+	game.rig.add_child(shade)
+
+
+func _process(_delta: float) -> void:
+	for c: Card in marks:
+		if not is_instance_valid(c):
+			continue
+		var lifted: Variant = c._mats[0].get_shader_parameter("lift")
+		for q: MeshInstance3D in marks[c]:
+			q.material_override.set_shader_parameter("front", c.front)
+			q.material_override.set_shader_parameter("lift", lifted if lifted != null else 0.0)
+	if recording != "" and leg != "":
+		rows.get_or_add(leg, []).append(_held.global_transform)
+
+
+func wear(c: Card, keys: Array, on_field := false) -> void:
+	worn[c] = keys
+	marks[c] = []
+	var face := Node3D.new()  # carta oculta mostra o verso: as marcas vao nele
+	if on_field and c.global_basis.z.y < 0.0:
+		face.rotation.y = PI
+	c.body.add_child(face)
+	for i in keys.size():
+		var q := MeshInstance3D.new()
+		q.mesh = QuadMesh.new()
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.material_override = Kit.material("selo", {"atlas": load("res://assets/cards/selo_%s.png" % mode), "cell": float(keys[i]), "ink": tints[keys[i]], "paper": Kit.VOID})
+		var big := 1.30 if on_field else 1.0
+		match mode:
+			"a":
+				q.mesh.size = Vector2.ONE * 0.29 * big
+				q.position = Vector3(-0.42, -0.52 + i * 0.27 * big, 0.024 + 0.004 * i)
+			"b":
+				q.mesh.size = Vector2.ONE * 0.27 * big
+				q.position = Vector3(-0.32 + i * 0.28 * big, 0.715 + 0.10 * big, 0.006)
+			"c":
+				q.mesh.size = Vector2(1.351, 1.931)
+				q.position = Vector3(0, 0, 0.022 + 0.004 * i)
+				if keys[i] < 7 and keys[i] != 5 and keys[i] != 6 and keys[i] != 3:
+					q.material_override.set_shader_parameter("ink", Kit.hot(c.side, 0.75))
+		face.add_child(q)
+		marks[c].append(q)
+		_enter(c, q, i * 0.13)
+
+
+func _enter(c: Card, q: MeshInstance3D, delay: float) -> void:
+	var m: ShaderMaterial = q.material_override
+	var tw := create_tween()
+	tw.tween_interval(delay + 0.001)
+	match mode:
+		"a":  # carimbado
+			tw.tween_callback(func() -> void: m.set_shader_parameter("drawn", 1.0))
+			q.scale = Vector3.ONE * 2.1
+			tw.tween_property(q, "scale", Vector3.ONE * 0.90, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func() -> void:
+				c.squash(1.05, 0.96, 0.18)
+				game.fx.sfx("card-play", 1.5, -12.0))
+			tw.tween_property(q, "scale", Vector3.ONE, 0.10)
+		"b":  # a aba sobe de tras da carta
+			var up := q.position
+			q.position = up - Vector3(0, 0.30, 0.02)
+			tw.tween_callback(func() -> void:
+				m.set_shader_parameter("drawn", 1.0)
+				game.fx.sfx("card-flip", 1.5, -13.0))
+			tw.tween_property(q, "position", up, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"c":  # desenhado na hora
+			tw.tween_callback(func() -> void: game.fx.sfx("card-flip", 1.3, -13.0))
+			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("drawn", v), 0.0, 1.0, 0.34)
+
+
+# ------------------------------------------------------------------ explicacao
+
+func _goal() -> Transform3D:
+	var at: Vector2 = {"a": Vector2(330, 960), "b": Vector2(540, 1180), "c": Vector2(540, 940)}[mode]
+	var wide: float = {"a": 430.0, "b": 470.0, "c": 640.0}[mode]
+	var d: float = game.HAND_DEPTH * DEEP
+	var a: Vector3 = game.rig.at(at - Vector2(wide * 0.5, 0), d)
+	var b: Vector3 = game.rig.at(at + Vector2(wide * 0.5, 0), d)
+	return game.rig.goal * Transform3D(Basis().scaled(Vector3.ONE * a.distance_to(b)), game.rig.at(at, d))
+
+
+func open(c: Card) -> void:
+	_held = c
+	_home = c.global_transform
+	_front = c.front
+	game._held[c] = true
+	c.front = 0.0
+	game.fx.sfx("card-play", 0.9, -7.0)
+	var to := _goal()
+	create_tween().tween_method(func(v: float) -> void: shade.material_override.albedo_color.a = v, 0.0, 0.93, 0.22)
+	_dim_hand(0.0, 1.0)
+	game.pacer.visible = false
+	var tw := create_tween()
+	_legs += 1
+	leg = "vem_%d" % _legs
+	tw.tween_method(_fly.bind(c, _home, to, false), 0.0, 1.0, 0.34)
+	await tw.finished
+	leg = ""
+	if mode == "c":
+		_write_back(c)
+		var turn := create_tween()
+		turn.tween_method(func(v: float) -> void: c.global_transform = to * Transform3D(Basis(Vector3.UP, v * PI), Vector3.ZERO), 0.0, 1.0, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		await turn.finished
+	else:
+		_explain(c)
+		await get_tree().create_timer(0.25).timeout
+
+
+func _dim_hand(from: float, to: float) -> void:
+	for c: Card in game.hand:
+		if c != _held:
+			c.tween_param("dim", from * 0.8, to * 0.8, 0.22)
+			for i in marks.get(c, []).size():
+				var tint: Color = tints[worn[c][i]]
+				var m: ShaderMaterial = marks[c][i].material_override
+				create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter("ink", tint.lerp(Kit.VOID, v)), from * 0.55, to * 0.55, 0.22)
+
+
+## Sai rapido e chega devagar, com um arco curto para o lado de quem olha.
+func _fly(v: float, c: Card, a: Transform3D, b: Transform3D, back: bool) -> void:
+	var u := v * v * (3.0 - 2.0 * v) if back else 1.0 - pow(1.0 - v, 3.0)
+	var bow: Vector3 = (game.rig.goal.basis.x * 0.16 + game.rig.goal.basis.z * 0.10) * a.origin.distance_to(b.origin)
+	c.global_transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), u)).scaled_local(a.basis.get_scale().lerp(b.basis.get_scale(), u)), a.origin.lerp(b.origin, u) + bow * sin(u * PI))
+
+
+func _explain(c: Card) -> void:
+	var keys: Array = worn[c]
+	for i in keys.size():
+		var box := Control.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sheet.add_child(box)
+		var rect := Rect2(600, 740 + (keys.size() - 1 - i) * 230, 450, 200) if mode == "a" else Rect2(80, 640 - i * 200, 920, 184)
+		if mode == "b":
+			var plate := Plate.new().setup(Rect2(Vector2.ZERO, rect.size), "", 30)
+			plate.color = Kit.CREAM
+			plate.paper = 1.0
+			box.add_child(plate)
+		var icon := TextureRect.new()
+		icon.texture = AtlasTexture.new()
+		icon.texture.atlas = load("res://assets/cards/selo_%s.png" % mode)
+		icon.texture.region = Rect2(256 * keys[i], 0, 256, 256)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2.ONE * (112 if mode == "a" else 132)
+		icon.position = Vector2(0, 0) if mode == "a" else Vector2(26, 34)
+		icon.material = Kit.material("selo2d", {"ink": tints[keys[i]]})
+		box.add_child(icon)
+		var x := 130.0 if mode == "a" else 190.0
+		_line(box, NAMES[keys[i]], 46, Rect2(x, 4 if mode == "a" else 20, rect.size.x - x, 60), tints[keys[i]])
+		_line(box, TEXTS[keys[i]], 34, Rect2(x, 62 if mode == "a" else 78, rect.size.x - x - (0.0 if mode == "a" else 24.0), 130), Color(Kit.CREAM, 0.8))
+		box.position = rect.position
+		box.size = rect.size
+		var tw := create_tween().set_parallel()
+		if mode == "a":
+			box.modulate.a = 0.0
+			box.position.x -= 90.0
+			tw.tween_property(box, "modulate:a", 1.0, 0.12).set_delay(0.07 * i)
+			tw.tween_property(box, "position:x", rect.position.x, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.07 * i)
+		else:  # a aba se desenrola para cima
+			box.pivot_offset = Vector2(rect.size.x * 0.5, rect.size.y)
+			box.scale = Vector2(0.25, 0.0)
+			tw.tween_property(box, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.09 * i)
+		_notes.append(box)
+
+
+func _line(on: Control, t: String, fs: int, rect: Rect2, ink: Color) -> void:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_override("font", Kit.FONT)
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", ink)
+	l.add_theme_constant_override("line_spacing", -2)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = rect.position
+	l.size = rect.size
+	on.add_child(l)
+
+
+## No verso, em giz, o que cada marca quer dizer.
+func _write_back(c: Card) -> void:
+	var back := Node3D.new()
+	back.rotation.y = PI
+	c.body.add_child(back)
+	var q := MeshInstance3D.new()
+	q.mesh = QuadMesh.new()
+	q.mesh.size = Vector2(1.351, 1.931)
+	q.position.z = 0.03
+	q.material_override = Kit.material("selo", {"atlas": load("res://assets/cards/selo_c.png"), "cell": 8.0, "ink": Kit.ACCENT[c.side], "paper": Kit.VOID, "drawn": 1.0})
+	back.add_child(q)
+	var keys: Array = worn[c]
+	var y := 0.52
+	for k: int in keys:
+		for part in 2:
+			var l := Label3D.new()
+			l.text = [NAMES, TEXTS][part][k]
+			l.font = Kit.FONT
+			l.font_size = 84 if part == 0 else 60
+			l.outline_size = 0
+			l.pixel_size = 0.00125
+			l.width = 660.0
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			l.modulate = Kit.CREAM if part == 0 else Color(Kit.CREAM, 0.85)
+			l.render_priority = 110
+			l.position = Vector3(-0.40, y, 0.04)
+			l.double_sided = false
+			back.add_child(l)
+			y -= 0.13 if part == 0 else 0.40
+	_notes.append(back)
+
+
+func close() -> void:
+	var c := _held
+	var here := c.global_transform
+	game.fx.sfx("card-flip", 1.0, -9.0)
+	if mode == "c":
+		var turn := create_tween()
+		turn.tween_method(func(v: float) -> void: c.global_transform = here * Transform3D(Basis(Vector3.UP, v * PI), Vector3.ZERO), 0.0, 1.0, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		await turn.finished
+		here = c.global_transform
+	else:
+		for n: Control in _notes:
+			create_tween().tween_property(n, "modulate:a", 0.0, 0.10)
+	create_tween().tween_method(func(v: float) -> void: shade.material_override.albedo_color.a = v, 0.93, 0.0, 0.26)
+	_dim_hand(1.0, 0.0)
+	game.pacer.visible = true
+	var tw := create_tween()
+	leg = "volta_%d" % _legs
+	tw.tween_method(_fly.bind(c, here, _home, true), 0.0, 1.0, 0.28)
+	await tw.finished
+	leg = ""
+	for n in _notes:
+		n.queue_free()
+	_notes.clear()
+	c.front = _front
+	game._held.erase(c)
+	_held = null

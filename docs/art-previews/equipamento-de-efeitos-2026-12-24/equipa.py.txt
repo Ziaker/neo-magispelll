@@ -1,0 +1,115 @@
+import subprocess, shutil
+R="projeto_grava/"
+def ed(p,*prs):
+    s=open(R+p,encoding="utf-8").read()
+    for a,b,*n in prs:
+        assert s.count(a)>=1,(p,a); s=s.replace(a,b)
+    open(R+p,"w",encoding="utf-8",newline="\n").write(s)
+for sh in ["card","tira","rune"]:
+    ed("shaders/%s.gdshader"%sh,("vec2(9.0, 7.0)","vec2(9.0, 8.0)"))
+ed("scripts/ui/kit.gd",('const FONT := preload(','static var FONT: Font = preload('),('const ATLAS := preload(','static var ATLAS: Texture2D = preload('),
+ ("static func material(","""static func use_font(i: int) -> void:
+	FONT = load("res://assets/fonts/%s.ttf" % ["Giz", "f1", "f2", "f3"][i])
+	if i == 1 or i == 2 or i == 3:
+		var bold := FontVariation.new()
+		bold.base_font = FONT
+		bold.variation_opentype = {"wght": 650}
+		FONT = bold
+	ATLAS = load("res://assets/cards/%s.png" % ["cards", "cards_1", "cards_2", "cards_3"][i])
+
+
+static func material("""))
+ed("scripts/ui/main.gd",("minf(0.205, 1.36","minf(hand_step, 1.36"),("var _round := 0 ","var hand_step := 0.205\nvar _round := 0 "))
+ed("scripts/ui/card.gd",("	side = owner_side\n","	side = owner_side\n	add_to_group(\"cartas\")\n"))
+ed("scripts/ui/main.gd",("	await fx.warm_up()\n	_draw_phase(0.8)","	await fx.warm_up()\n	if args.get(\"demo\", \"\") == \"equipar\":\n		return\n	_draw_phase(0.8)"))
+s=open(R+"scripts/debug/demo.gd",encoding="utf-8").read()
+s+='''
+
+## A tela de equipamento: modo=a, b ou c.
+func equipar() -> void:
+	var e := Equipar.new().setup(game, args.get("modo", "a"))
+	game.add_child(e)
+	await wait(0.6)
+	mark("tela")
+	finger.visible = true
+	match e.mode:
+		"a":
+			await wait(0.5)
+			await _to(e.tray[2].middle())
+			await e.pick_a(2)
+			await wait(0.15)
+			await _to(e.worn[2].middle())
+			e.open_a(2)
+			await wait(0.35)
+			await _to(e.tray[1].middle())
+			await e.pick_a(1)
+			await wait(0.1)
+			await _to(e.worn[3].middle())
+			e.open_a(3)
+			await wait(0.35)
+			await _to(e.tray[3].middle())
+			await e.pick_a(3)
+			await wait(0.6)
+			await _to(e.faces[1].position + e.faces[1].size * 0.5)
+			e.switch_hero(1)
+		"b":
+			await wait(0.5)
+			await _to(_hand_px(1))
+			await e.pick_b(game.hand[1])
+			await wait(0.1)
+			await _to(_slot_px(e, 2))
+			e.open_b(2)
+			await wait(0.45)
+			await _to(_hand_px(0))
+			await e.pick_b(game.hand[0])
+			await wait(0.1)
+			await _to(_slot_px(e, 3))
+			e.open_b(3)
+			await wait(0.45)
+			await _to(_hand_px(2))
+			await e.pick_b(game.hand[2])
+			await wait(0.5)
+			await _to(e.faces[1].position + e.faces[1].size * 0.5)
+			e.switch_hero(1)
+		"c":
+			await wait(0.5)
+			await _to(e.tray[2].middle())
+			await e.pick_c(2)
+			await wait(0.15)
+			await _to(e.tabs[2].position + e.tabs[2].size * 0.5)
+			e.open_c(2)
+			await wait(0.45)
+			await _to(e.tray[1].middle())
+			await e.pick_c(1)
+			await wait(0.1)
+			await _to(e.tabs[3].position + e.tabs[3].size * 0.5)
+			e.open_c(3)
+			await wait(0.45)
+			await _to(e.tray[2].middle())
+			await e.pick_c(2)
+			await wait(0.6)
+			await _to(e.faces[1].position + e.faces[1].size * 0.5)
+			e.switch_hero(1)
+	await wait(0.55)
+	await _to(e.go.position + e.go.size * 0.5)
+	e.leave()
+	await wait(0.45)
+	mark("fim")
+	get_tree().quit()
+
+
+func _to(at: Vector2) -> void:
+	await _glide(at, 0.26)
+	game.pointer_down = true
+	get_tree().create_timer(0.12).timeout.connect(func() -> void: game.pointer_down = false)
+
+
+func _hand_px(i: int) -> Vector2:
+	return game.rig.to_px((game.hand[i] as Card).global_position)
+
+
+func _slot_px(e: Equipar, c: int) -> Vector2:
+	return game.rig.to_px(e.spots[c].global_position)
+'''
+open(R+"scripts/debug/demo.gd","w",encoding="utf-8",newline="\n").write(s)
+shutil.copy("equipar.gd",R+"scripts/debug/equipar.gd"); shutil.copy("folha.gdshader",R+"shaders/folha.gdshader")

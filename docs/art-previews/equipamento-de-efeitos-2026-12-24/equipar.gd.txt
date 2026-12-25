@@ -1,0 +1,529 @@
+class_name Equipar
+extends CanvasLayer
+## PROTOTIPO: a tela de equipamento de efeitos, em tres versoes. a = Ficha, b = Mesa, c = Roda.
+
+const CATS := [["Lançamento", 0, [55, 56, 57]], ["Chegada", 0, [58, 59, 60]], ["Magia Numeral", 1, [61, 62]], ["Fonte", 1, [63, 64, 65, 66]]]
+const NAMES := ["Rasante", "Giro", "Cometa", "Cravar", "Onda", "Redesenho", "Guilhotina", "Por baixo", "Giz", "Barlow", "Fredoka", "Playfair"]
+const PLACES := [[0, 0], [0, 2], [1, 0], [1, 2]]   ## na mesa: fileira e slot de cada categoria
+
+class Word extends Control:
+	var text := ""
+	var fs := 40
+	var ink := Kit.CREAM
+	func _process(_d: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var w := Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string_outline(Kit.FONT, Vector2(-w * 0.5, fs * 0.33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, Kit.VOID)
+		draw_string(Kit.FONT, Vector2(-w * 0.5, fs * 0.33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+class Tile extends Control:
+	var index := 55
+	var mat := ShaderMaterial.new()
+	var on := 0.0
+	func make(i: int, at: Vector2, wide: float, ink: Color) -> Tile:
+		size = Vector2(wide, wide / 0.7)
+		pivot_offset = size * 0.5
+		position = at - size * 0.5
+		mat.shader = preload("res://shaders/folha.gdshader")
+		material = mat
+		show_face(i)
+		tint(ink)
+		return self
+	func show_face(i: int) -> void:
+		index = i
+		mat.set_shader_parameter("cell", Vector2(i % 9, i / 9))
+		queue_redraw()
+	func tint(c: Color) -> void:
+		mat.set_shader_parameter("ink", c)
+	func equip(v: bool, time := 0.18) -> void:
+		var a := on
+		on = 1.0 if v else 0.0
+		if time <= 0.0 or not is_inside_tree():
+			mat.set_shader_parameter("on", on)
+		else:
+			create_tween().tween_method(func(t: float) -> void: mat.set_shader_parameter("on", t), a, on, time)
+	func pop(k := 0.86) -> void:
+		scale = Vector2.ONE * k
+		create_tween().tween_property(self, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	func middle() -> Vector2:
+		return position + size * 0.5
+	func _draw() -> void:
+		draw_texture_rect_region(Kit.ATLAS, Rect2(Vector2.ZERO, size), Rect2(Vector2(index % 9, index / 9) * Vector2(336, 480), Vector2(336, 480)))
+
+var game: Node3D
+var mode := "a"
+var hero := 0
+var picks := [[1, 1], [1, 1]]       ## de cada personagem: lancamento e chegada
+var common := [0, 0]                ## universais: entrada da Magia Numeral e fonte
+var cat := 0
+var page := Control.new()
+var go: Plate
+var faces: Array[Plate] = []
+var words: Array[Word] = []
+var signs: Array[Label3D] = []      ## b: letreiros deitados na mesa
+var equips: Array[Word] = []        ## c: o equipado, em cada aba
+var stage: Array[Card] = []         ## as cartas da demonstracao
+var worn: Array[Tile] = []          ## a: o que esta equipado
+var tray: Array[Tile] = []          ## a e c: as opcoes da categoria aberta
+var tabs: Array[Plate] = []
+var spots := {}                     ## b: categoria -> a carta na mesa
+var turn := 0.0                     ## c: a roda
+var busy := false
+var _lines := Control.new()
+
+
+func setup(main: Node3D, which: String) -> Equipar:
+	game = main
+	mode = which
+	layer = 2
+	return self
+
+
+func chosen(c: int) -> int:
+	return picks[hero][c] if c < 2 else common[c - 2]
+
+
+func ink(c: int) -> Color:
+	return Kit.ACCENT[hero] if CATS[c][1] == 0 else Kit.CREAM
+
+
+func _word(t: String, at: Vector2, fs: int, col: Color) -> Word:
+	var w := Word.new()
+	w.text = t
+	w.fs = fs
+	w.ink = col
+	w.position = at
+	page.add_child(w)
+	words.append(w)
+	return w
+
+
+func _plate(t: String, rect: Rect2, fs: int, col: Color) -> Plate:
+	var p := Plate.new().setup(rect, t, fs, true)
+	p.color = col
+	page.add_child(p)
+	return p
+
+
+func _ready() -> void:
+	game.ui.visible = false
+	game.stand.visible = false
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_lines)
+	add_child(page)
+	_word("Efeitos", Vector2(170, 70), 76, Kit.CREAM)
+	for i in 2:
+		faces.append(_plate(["Mago", "Besta"][i], Rect2(560 + 250 * i, 28, 230, 84), 42, Kit.ACCENT[i]))
+	go = _plate("Jogar", Rect2(20, 1788, 1040, 104), 56, Kit.CREAM)
+	call("_build_" + mode)
+	_faces()
+
+
+func _process(_delta: float) -> void:
+	_lines.queue_redraw()
+
+
+func _faces() -> void:
+	for i in 2:
+		faces[i].chosen = i == hero
+
+
+# ---------------------------------------------------------------------- a: Ficha
+
+func _build_a() -> void:
+	_word("Mago", Vector2(270, 166), 44, Kit.ACCENT[0])
+	_word("Universal", Vector2(810, 166), 44, Kit.CREAM)
+	for c in 4:
+		var t := Tile.new().make(CATS[c][2][chosen(c)], Vector2(155 + 230 * c + (80 if c > 1 else 0), 345), 196, ink(c))
+		page.add_child(t)
+		t.equip(true, 0.0)
+		worn.append(t)
+		_word(CATS[c][0], Vector2(t.middle().x, 516), 34, ink(c))
+	_lines.draw.connect(func() -> void:
+		var t := worn[cat]
+		var x := t.middle().x
+		var wob := sin(floorf(game._time * 7.0) * 2.4) * 2.0
+		_lines.draw_line(Vector2(x - 90, 552 + wob), Vector2(x + 90, 552 - wob), ink(cat), 7.0, true)
+		_lines.draw_rect(Rect2(0, 1428, 1080, 492), Kit.VOID)
+		for k in 2:
+			var j := 3.0 * k + wob
+			_lines.draw_polyline([Vector2(20 + j, 1428), Vector2(1060, 1428 + j), Vector2(1060 - j, 1764), Vector2(20, 1764 - j), Vector2(20 + j, 1428)], Color(ink(cat), 0.85), 3.5, true))
+	open_a(0, false)
+
+
+func open_a(c: int, anim := true) -> void:
+	cat = c
+	for t in tray:
+		t.queue_free()
+	tray.clear()
+	var options: Array = CATS[c][2]
+	for i in options.size():
+		var t := Tile.new().make(options[i], Vector2(540 + (i - (options.size() - 1) * 0.5) * 246, 1596), 208, ink(c))
+		page.add_child(t)
+		t.equip(i == chosen(c), 0.0)
+		tray.append(t)
+		if anim:
+			var to := t.position
+			t.position = to + Vector2(0, 70)
+			t.modulate.a = 0.0
+			var tw := create_tween().set_parallel()
+			tw.tween_property(t, "position", to, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.035 * i)
+			tw.tween_property(t, "modulate:a", 1.0, 0.10).set_delay(0.035 * i)
+	if anim:
+		worn[c].pop(0.92)
+		game.fx.sfx("card-flip", 1.2, -10.0)
+
+
+## A opcao sobe da bandeja para o espaco dela.
+func pick_a(i: int) -> void:
+	for k in tray.size():
+		tray[k].equip(k == i)
+	tray[i].pop()
+	var from := tray[i].middle()
+	var ghost := Tile.new().make(CATS[cat][2][i], from, 208, ink(cat))
+	ghost.equip(true, 0.0)
+	page.add_child(ghost)
+	var to := worn[cat].middle()
+	var mine := cat
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		ghost.position = from.lerp(to, t) + Vector2(sin(PI * t) * (90.0 if to.x < 540 else -90.0), 0) - ghost.size * 0.5
+		ghost.scale = Vector2.ONE * lerpf(1.0, 0.94, t), 0.0, 1.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		worn[mine].show_face(CATS[mine][2][i])
+		worn[mine].pop(1.14)
+		ghost.queue_free()
+		game.fx.sfx("card-play", 1.1, -7.0))
+	_wear(cat, i)
+	await tw.finished
+	await demo_of(mine)
+
+
+# ---------------------------------------------------------------------- c: Roda
+
+const HUB := Vector2(540, 2350)
+const RADIUS := 640.0
+const STEP := 0.40
+
+func _build_c() -> void:
+	go.place(Rect2(20, 150, 1040, 104))
+	for c in 4:
+		var p := _plate("", Rect2(20 + 262 * c, 1410, 254, 112), 34, ink(c))
+		tabs.append(p)
+		_word(CATS[c][0], Vector2(147 + 262 * c, 1440), 30, ink(c))
+		equips.append(_word("", Vector2(147 + 262 * c, 1487), 42, Kit.CREAM))
+	_lines.draw.connect(func() -> void:
+		var b := floorf(game._time * 7.0)
+		for r: float in [RADIUS + 168.0, RADIUS - 168.0]:
+			for k in 60:
+				var a := -PI * 0.5 + (k - 30) * 0.045 + fposmod(turn * STEP, 0.045)
+				_lines.draw_line(HUB + Vector2.from_angle(a) * (r + sin(k + b) * 1.5), HUB + Vector2.from_angle(a + 0.028) * (r + cos(k + b) * 1.5), Color(ink(cat), 0.55), 4.0, true))
+	open_c(0, false)
+
+
+func open_c(c: int, anim := true) -> void:
+	cat = c
+	for i in 4:
+		tabs[i].chosen = i == c
+	_tell()
+	for t in tray:
+		t.queue_free()
+	tray.clear()
+	for i in CATS[c][2].size():
+		var t := Tile.new().make(CATS[c][2][i], Vector2.ZERO, 226, ink(c))
+		page.add_child(t)
+		tray.append(t)
+		t.equip(i == chosen(c), 0.0)
+	turn = chosen(c)
+	if anim:
+		tabs[c].pop()
+		game.fx.sfx("card-flip", 1.2, -10.0)
+		var to := turn
+		create_tween().tween_method(_wheel, to + 1.6, to, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		_wheel(turn)
+
+
+func _tell() -> void:
+	for i in 4:
+		equips[i].text = NAMES[CATS[i][2][chosen(i)] - 55]
+
+
+func _wheel(v: float) -> void:
+	turn = v
+	for i in tray.size():
+		var off := i - v
+		var a := off * STEP
+		var t := tray[i]
+		t.position = HUB + Vector2.from_angle(a - PI * 0.5) * RADIUS - t.size * 0.5
+		t.rotation = a
+		t.scale = Vector2.ONE * (1.0 - 0.18 * clampf(absf(off), 0.0, 1.0))
+		t.z_index = 1 if absf(off) < 0.5 else 0
+
+
+func pick_c(i: int) -> void:
+	_wear(cat, i)
+	_tell()
+	for k in tray.size():
+		tray[k].equip(k == i)
+	game.fx.sfx("card-play", 1.1, -7.0)
+	var tw := create_tween()
+	tw.tween_method(_wheel, turn, float(i), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	await demo_of(cat)
+
+
+# ---------------------------------------------------------------------- b: Mesa
+
+func _build_b() -> void:
+	game.arena._mat.set_shader_parameter("ink_far", Kit.CREAM.darkened(0.25))
+	for child in game.arena.get_children():
+		if child is MeshInstance3D and child.material_override in game.arena._piles:
+			child.visible = false
+	go.place(Rect2(650, 1428, 410, 80))
+	go.font_size = 44
+	game.hand_step = 0.385
+	for child in game.arena.get_children():
+		if child is MeshInstance3D and absf(child.position.x) > 2.6:
+			child.visible = false
+	for c in game.get_children():
+		if c is Card and c.spot == Arena.DECK:
+			c.visible = false
+	_sign("Mago", Vector3(0, 0, 3.05), 0.0052, Kit.ACCENT[0])
+	_sign("Universal", Vector3(0, 0, -2.98), 0.0050, Kit.CREAM)
+	for c in 4:
+		var place: Array = PLACES[c]
+		_sign(CATS[c][0], Arena.slot_pos(place[0], place[1]) + Vector3(0, 0, 1.12 if place[0] == 0 else -1.20), 0.0034 if place[0] == 0 else 0.0036, ink(c))
+		var card := _card(c, chosen(c))
+		game.add_child(card)
+		card.global_transform = game.slot_xf(place[0], place[1], false, true)
+		card.front = Card.ON_TABLE
+		card.spot = Arena.slot_pos(place[0], place[1])
+		card.lie_down(card.global_position.y)
+		spots[c] = card
+	tabs.append(_plate("", Rect2(20, 1428, 610, 80), 42, Kit.CREAM))
+	tabs[0].button = false
+	open_b(0, false)
+
+
+func _sign(t: String, at: Vector3, big: float, col: Color) -> void:
+	var w := Label3D.new()
+	w.text = t
+	w.font = Kit.FONT
+	w.font_size = 96
+	w.outline_size = 30
+	w.outline_modulate = Kit.VOID
+	w.pixel_size = big
+	w.modulate = col
+	w.shaded = false
+	w.rotation.x = -PI * 0.5
+	w.scale = Vector3(1, 1.4, 1)
+	w.position = Vector3(at.x, 0.012, at.z)
+	game.add_child(w)
+	signs.append(w)
+
+
+func _card(c: int, i: int) -> Card:
+	var cell: int = CATS[c][2][i]
+	var card := Card.new().setup(cell - 39, 3, 0)
+	card.id = 1000 + cell
+	card.revealed = true
+	card.param("ink", ink(c))
+	return card
+
+
+func open_b(c: int, anim := true) -> void:
+	cat = c
+	game.arena.clear_marks()
+	game.arena.mark(PLACES[c][0], PLACES[c][1], 1.0)
+	tabs[0].text = CATS[c][0]
+	tabs[0].color = ink(c)
+	for old in game.hand:
+		var o: Card = old
+		var tw := create_tween()
+		tw.tween_property(o, "position:y", o.position.y - 0.9, 0.16).set_ease(Tween.EASE_IN)
+		tw.tween_callback(o.queue_free)
+	game.hand.clear()
+	for i in CATS[c][2].size():
+		if i != chosen(c):
+			var card := _card(c, i)
+			game.holder.add_child(card)
+			card.position = Vector3(0, -1.9, -game.HAND_DEPTH)
+			card.scale = Vector3.ONE * game.HAND_SCALE
+			card.front = game.HAND_FRONT
+			game.hand.append(card)
+	if anim:
+		tabs[0].pop()
+		game.fx.sfx("card-flip", 1.2, -10.0)
+
+
+## A carta do efeito e lancada na mesa com os proprios efeitos equipados; a antiga volta para a mao.
+func pick_b(which: Card) -> void:
+	var c := cat
+	var cell := which.id - 1000
+	_wear(c, CATS[c][2].find(cell))
+	var old: Card = spots[c]
+	game.hand.erase(which)
+	spots[c] = which
+	old.remove_from_group("field")
+	old.pick_up()
+	old.reparent(game.holder)
+	old.front = game.HAND_FRONT
+	game.hand.append(old)
+	var place: Array = PLACES[c]
+	which.reparent(game)
+	which.spot = Arena.slot_pos(place[0], place[1])
+	await game.throws.play(which, game.slot_xf(place[0], place[1], false, true), picks[hero][0], picks[hero][1])
+	if c == 2:
+		for k in 4:
+			spots[k].tween_param("burn", 0.0, 1.0, 0.22)
+		await wait(0.12)
+		await show_numeral(common[0])
+		await wait(0.30)
+		clear_stage()
+		for k in 4:
+			spots[k].param("burn", 0.0)
+			spots[k].tween_param("reveal", 0.0, 1.0, 0.30)
+
+
+# ---------------------------------------------------------------------- o que todas fazem
+
+func _wear(c: int, i: int) -> void:
+	if c < 2:
+		picks[hero][c] = i
+	else:
+		common[c - 2] = i
+	if c == 3:
+		Kit.use_font(i)
+		for m in get_tree().get_nodes_in_group("cartas"):
+			(m as Card).param("atlas", Kit.ATLAS)
+		for w in signs:
+			w.font = Kit.FONT
+		for t: Tile in worn + tray:
+			t.queue_redraw()
+
+
+func switch_hero(who: int) -> void:
+	hero = who
+	_faces()
+	faces[who].pop()
+	game.fx.sfx("card-flip", 0.9, -8.0)
+	var from: Color = game.arena._mat.get_shader_parameter("ink_near")
+	create_tween().tween_method(func(v: float) -> void:
+		game.arena._mat.set_shader_parameter("ink_near", from.lerp(Kit.PRIMARY[who], v))
+		if mode != "b":
+			game.arena._mat.set_shader_parameter("ink_far", Kit.PRIMARY[who].lerp(Kit.PRIMARY[1 - who], v)), 0.0, 1.0, 0.25)
+	for k in 2:
+		game.arena._piles[2 + k].set_shader_parameter("ink", Kit.PRIMARY[who if k == 0 else 1 - who])
+	for c in stage:
+		c.param("ink", Kit.ACCENT[who])
+	for w in signs:
+		if w.text in ["Mago", "Besta"]:
+			w.text = ["Mago", "Besta"][who]
+			w.modulate = Kit.ACCENT[who]
+		elif w.text in [CATS[0][0], CATS[1][0]]:
+			w.modulate = Kit.ACCENT[who]
+	for w in words:
+		if w.text in ["Mago", "Besta"]:
+			w.text = ["Mago", "Besta"][who]
+			w.ink = Kit.ACCENT[who]
+		elif w.text in [CATS[0][0], CATS[1][0]]:
+			w.ink = Kit.ACCENT[who]
+	if mode == "a":
+		for c in 2:
+			worn[c].tint(ink(c))
+			worn[c].show_face(CATS[c][2][chosen(c)])
+			worn[c].pop(0.9 if c == 0 else 0.92)
+		open_a(0)
+	elif mode == "c":
+		for c in 2:
+			tabs[c].color = ink(c)
+		open_c(0)
+	else:
+		for c in 2:
+			var old: Card = spots[c]
+			var card := _card(c, chosen(c))
+			game.add_child(card)
+			card.global_transform = old.global_transform
+			card.spot = old.spot
+			card.front = Card.ON_TABLE
+			card.lie_down(card.global_position.y)
+			card.tween_param("reveal", 0.0, 1.0, 0.30)
+			spots[c] = card
+			old.queue_free()
+		open_b(0)
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func clear_stage() -> void:
+	for c in stage:
+		if is_instance_valid(c):
+			c.remove_from_group("field")
+			c.tween_param("burn", 0.0, 1.0, 0.20).tween_callback(c.queue_free)
+	stage.clear()
+
+
+## O efeito escolhido, na mesa: um 10 lancado, ou os tres 9.
+func demo_of(c: int) -> void:
+	if c == 3 and not stage.is_empty():
+		return  # os numeros das cartas ja mudaram
+	clear_stage()
+	if c == 2:
+		await show_numeral(common[0])
+	else:
+		await show_throw()
+
+
+func show_throw() -> void:
+	var card := Card.new().setup(9, 3, 0)
+	card.revealed = true
+	card.param("ink", Kit.ACCENT[hero])
+	game.add_child(card)
+	var depth: float = game.HAND_DEPTH - 0.27 * Rig.FAR
+	card.global_transform = game.rig.goal * Transform3D(Basis().scaled(Vector3.ONE * game.HAND_SCALE), game.rig.at(Vector2(540, 1600), depth))
+	card.spot = Arena.slot_pos(0, 1)
+	stage.append(card)
+	await game.throws.play(card, game.slot_xf(0, 1, false, true), picks[hero][0], picks[hero][1])
+
+
+func show_numeral(kind: int) -> void:
+	var n: Numeral = game.numeral
+	n._forget()
+	n.busy = true
+	n.side = 0
+	n._watch.clear()
+	n._from.clear()
+	n._to_slot.clear()
+	n._view = game.rig.goal
+	n._hand = game.HAND_DEPTH - 0.27 * Rig.FAR
+	n._leaping = false
+	for i in 3:
+		var card := Card.new().setup(8, i, 0)
+		card.revealed = true
+		card.param("ink", Kit.ACCENT[hero])
+		game.add_child(card)
+		card.global_transform = game.rig.goal * Transform3D(Basis().scaled(Vector3.ONE * game.HAND_SCALE), game.rig.at(Vector2(300 + 240 * i, 2120 if mode == "c" else 1620), n._hand))
+		card.param("pale", 1.0)
+		stage.append(card)
+		n.nines.append(card)
+		n._from.append(card.global_transform)
+		n._to_slot.append(game.slot_xf(0, i, false, true))
+	if kind == 1:
+		await n._under()
+	else:
+		await n._guillotine()
+	for i in 3:
+		game.field[0][i] = null
+	n.nines.clear()
+	n._leaping = false
+	n.busy = false
+
+
+func leave() -> void:
+	go.pop()
+	create_tween().tween_property(page, "modulate:a", 0.0, 0.25).set_delay(0.15)
+	create_tween().tween_property(_lines, "modulate:a", 0.0, 0.25).set_delay(0.15)

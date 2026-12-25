@@ -44,6 +44,7 @@ var clock_side := 0
 var hint := ""
 var hinted := 0.0
 var aim := 0.0
+var mid_y := 820.0              ## altura do nome quando ele e dito no meio da tela
 var was := Vector2(540, 900)      ## ultimo lugar da carta, para o texto se apagar onde estava
 var ticking: Tween
 
@@ -566,14 +567,14 @@ func tell(col: Color, y: float) -> void:
 ## As letras saem de quem lancou, voam e formam o nome em arco. No timer, elas se apagam uma a uma.
 func _say_name(col: Color) -> void:
 	var source := Vector2(540, 480) if side == 1 else Vector2(540, 1560)
-	var mid := Vector2(540, lerpf(820.0, 795.0 if aside else spell_px().y - 185, dock))
+	var mid := Vector2(540, lerpf(mid_y, 795.0 if aside else spell_px().y - 185, dock))
 	var words := title.split(" ")
 	var total := title.length() - words.size() + 1
 	var n := 0
 	for w in words.size():
-		var fs := int(lerpf(112, 50, dock))
+		var fs := int(lerpf(minf(112.0, 112.0 * 980.0 / width(title, 112)), 50, dock))
 		var y := mid.y
-		var x := mid.x - width(title, fs) * 0.5 + (0.0 if w == 0 else width(words[0] + " ", fs))
+		var x := mid.x - width(title, fs) * 0.5 + (0.0 if w == 0 else width(" ".join(words.slice(0, w)) + " ", fs))
 		for i in words[w].length():
 			var ch := words[w][i]
 			var wide := width(ch, fs)

@@ -11,7 +11,7 @@ void vertex() {
 }
 void fragment() {
 	vec2 q = UV - 0.5;
-	float mark = smoothstep(0.30, 0.55, texture(atlas, (vec2(7.0, 5.0) + center + q * vec2(0.17, 0.12)) / vec2(9.0, 7.0)).r) * step(length(q), 0.5);
+	float mark = smoothstep(0.30, 0.55, texture(atlas, (vec2(7.0, 5.0) + center + q * vec2(0.17, 0.12)) / vec2(9.0, 8.0)).r) * step(length(q), 0.5);
 	float ring = step(abs(length(q) - 0.46), 0.03);
 	ALBEDO = mix(vec3(0.012, 0.016, 0.03), ink.rgb, max(mark, ring));
 	ALPHA = step(length(q), 0.49);

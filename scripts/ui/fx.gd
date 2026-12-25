@@ -58,6 +58,7 @@ func warm_up() -> void:
 	quad.size = Vector2.ONE * 0.001
 	var mark := _mesh(quad, Kit.material("scratch", {"mask": SCRATCH, "ink": Kit.VOID, "progress": 1.0}), Transform3D(rig.goal.basis, at))
 	var rune := _mesh(quad, Kit.material("rune", {"atlas": Kit.ATLAS, "ink": Kit.VOID}), Transform3D(rig.goal.basis, at))
+	var light := ["tira", "orbe", "cauda", "selo"].map(func(n: String): return _mesh(quad, Kit.material(n, {"ink": Kit.VOID}), Transform3D(rig.goal.basis, at)))
 	for r: ColorRect in [_focus, _invert]:
 		r.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		r.size = Vector2.ONE
@@ -66,6 +67,8 @@ func warm_up() -> void:
 		await get_tree().process_frame
 	mark.queue_free()
 	rune.queue_free()
+	for m: MeshInstance3D in light:
+		m.queue_free()
 	for r: ColorRect in [_focus, _invert]:
 		r.visible = false
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -45,7 +45,9 @@ static func build_deck(config: MatchConfig) -> Array[CardData]:
 		for rank in range(2, CardData.ACE + 1):
 			out.append(CardData.new(out.size(), rank, suit))
 	if config.numerals_only:
-		return out.filter(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK, CardData.QUEEN])
+		return out.filter(func(c: CardData) -> bool:
+			return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK,
+				CardData.QUEEN, CardData.KING])
 	var jokers := 2 if config.monster_cards else 0
 	if config.deck == "thematic":
 		for suit in 2:

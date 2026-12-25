@@ -32,8 +32,17 @@ const AWAY_FOE := Vector2(0.60, 1.80)
 const SAVE := "user://opcoes.cfg"
 
 var view := View.TILTED
-var launch := 1
-var landing := 1
+var gear := [[1, 1], [1, 1]]     ## efeitos do Mago e da Besta: lancamento e chegada
+var entrance := 0                ## e os universais: entrada da Magia Numeral
+var font := 0                    ## e fonte
+var launch: int:
+	get:
+		return gear[role(0)][0]
+var landing: int:
+	get:
+		return gear[role(0)][1]
+var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
+var _dresses := true             ## a tela de efeitos abre antes de cada partida
 var loss := 0                    ## versao de perder vida
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
 var rig := Rig.new()
@@ -53,8 +62,9 @@ var points := [0, 0]
 const FOE_CARD := 78.0           ## largura da carta na mao da Besta, em pixels
 const FOE_Y := 700.0             ## e a altura dela na tela
 const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o giro de uma carta para a outra
-const SAVED := ["view", "launch", "landing", "loss", "away", "reactions", "pause"]
-const SPELL_TEXT := {"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
+const SAVED := ["view", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen"]
+const SPELL_TEXT := {"Destruição de Reforço": ["Escolha um slot do oponente que ainda não lutou.", "O reforço dele é destruído."],
+		"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
 	"Substituição Arcana": ["Troque a carta de um slot por uma numeral.", "A nova entra revelada.", "A antiga volta para a mão do dono do slot."]}
 const FOE_OPEN := 4.0            ## segundos que ela fica aberta depois do toque
 var foe_hand: Array[Card] = []
@@ -79,6 +89,13 @@ var _model: Card                 ## a que o As copia, ou o J atinge, se for solt
 var _spell: Node                 ## a magia que esta acontecendo, sua ou do oponente, no anuncio (Voice) ou no efeito (Runes)
 var reactions := 0               ## reacoes de cada um por fase, na proxima partida; 0 = desligadas
 var pause := 0                   ## segundos do aviso depois de cada magia; 0 = desligado
+var pace := Pace.WAIT           ## o que o combate faz quando a escolha do slot seria automatica
+var pacer: Pace
+var numeral := Numeral.new()
+var keywords := Keywords.new()
+var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
+var _acting := false            ## o oponente esta no meio de uma jogada
+var _round := 0                 ## conta as Estrategias: a IA de uma que ja acabou se cala
 var _deals := {}                 ## cartas a caminho da mao na Compra: instante, ordem, quantas sao e de onde saem
 var _pulse := 0.0                ## relogio do gesto: um engasgo do aparelho nao conta como dedo parado
 var _tail: Array[Ribbon] = []
@@ -94,6 +111,8 @@ var ui := CanvasLayer.new()
 var panels: Array[Plate] = []
 var b_options: Plate
 var menu: Options
+var b_glossary: Plate
+var glossary: Glossary
 var wound := Wound.new()
 var _samples := 0                ## conta as amostras de perder vida: so a ultima continua
 var _real_loss := false          ## falso quando e so amostra
@@ -121,14 +140,21 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
-	if not args.has("demo"):
+	_saves = not args.has("demo")
+	if _saves:
 		_load()
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
 	reactions = int(args.get("reactions", reactions))
 	pause = int(args.get("pause", pause))
-	launch = int(args.get("launch", launch))
-	landing = int(args.get("landing", landing))
+	for worn: Array in gear:
+		worn[0] = int(args.get("launch", worn[0]))
+		worn[1] = int(args.get("landing", worn[1]))
+	font = int(args.get("fonte", font))
+	numeral.entrance = entrance
+	_dresses = args.get("demo", "efeitos") == "efeitos"
+	if font > 0:
+		Kit.use_font(font)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Kit.VOID
@@ -169,6 +195,8 @@ func _ready() -> void:
 	stand.add_child(enemy)
 	enemy.setup(rig)
 	_deck()
+	add_child(numeral.setup(self))
+	add_child(keywords.setup(self))
 	_interface(not args.has("demo"))
 	_arrange()
 	get_viewport().size_changed.connect(_arrange)
@@ -182,6 +210,7 @@ func _ready() -> void:
 	_status("Compra")
 	_sync()
 	await fx.warm_up()
+	await _dress()
 	_draw_phase(0.8)
 
 
@@ -196,11 +225,14 @@ func _arrange() -> void:
 	rig.widen(vs.x)
 	panels[1].place(Rect2(20, 18, 610, 80))
 	b_options.place(Rect2(vs.x - 270, 112, 250, 68))
+	b_glossary.place(Rect2(vs.x - 270, 194, 250, 68))
+	glossary.place(Rect2(20, vs.y - glossary.tall() - 20, vs.x - 40, glossary.tall()))
 	menu.place(Rect2(20, vs.y - menu.tall() - 20, vs.x - 40, menu.tall()))
 	wound.place(Rect2(Vector2.ZERO, vs))
 	panels[0].place(Rect2(20, vs.y - (PANEL_FIGHT if _fighting else PANEL), 610, 80))
 	l_phase.place(Rect2(vs.x - 430, 18, 410, 80))
 	b_ready.place(Rect2(vs.x - 430, vs.y - PANEL, 410, 80))
+	pacer.position = Vector2(82, vs.y - PANEL - 192)
 	toast.place(Rect2(vs.x * 0.5 - 380, toast.position.y, 760, 104))
 	foe_tag.place(Rect2(vs.x * 0.5 + 230, FOE_Y + 42.0 + (vs.y - 1920.0) * 0.5, 170, 60))
 	throws.desk = _ref(vs.y - PANEL - 20.0)
@@ -285,6 +317,8 @@ func _plate(t := "", fs := 36, button := false) -> Plate:
 func _interface(playable: bool) -> void:
 	add_child(ui)
 	b_options = _plate("Opções", 36, true)
+	b_glossary = _plate("Glossário", 36, true)
+	b_glossary.pressed.connect(func(): open_glossary(not glossary.visible))
 	b_options.pressed.connect(func(): open_menu(not menu.visible))
 	for side in 2:
 		var p := _plate()
@@ -295,6 +329,10 @@ func _interface(playable: bool) -> void:
 	b_ready = _plate("Pronto", 44, true)
 	b_ready.pressed.connect(_on_ready)
 	b_ready.enabled = false
+	pacer = Pace.new()
+	pacer.start(pace)
+	pacer.changed.connect(_on_pace)
+	ui.add_child(pacer)
 	b_back = _plate("Devolver", 38, true)
 	b_back.pressed.connect(_take_back)
 	b_swap = _plate("Trocar", 38, true)
@@ -307,7 +345,7 @@ func _interface(playable: bool) -> void:
 	foe_tag = _plate("Pronta", 30)
 	foe_tag.color = Kit.ACCENT[1]
 	foe_tag.visible = false
-	var rows := [[1, "Lançar", Throws.LAUNCHES], [2, "Chegar", Throws.LANDINGS], [3, "Perder vida", Wound.NAMES],
+	var rows := [[3, "Perder vida", Wound.NAMES],
 			[4, "Reações", ["Desligadas", "1", "2", "3"]], [5, "Pausa", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]]]
 	var distances := []
 	if Rig.seat.is_empty():  # sentado a mesa, a camera e uma so
@@ -318,6 +356,13 @@ func _interface(playable: bool) -> void:
 	menu.picked.connect(_on_option)
 	menu.moved.connect(_on_distance)
 	ui.add_child(menu)
+	glossary = Glossary.new().build(keywords)
+	glossary.visible = false
+	glossary.only_seen = only_seen
+	glossary.filtered.connect(func(on: bool) -> void:
+		only_seen = on
+		_save())
+	ui.add_child(glossary)
 	var over := CanvasLayer.new()
 	over.layer = 3
 	add_child(over)
@@ -361,6 +406,8 @@ func _open_panel() -> void:
 func open_menu(on: bool) -> void:
 	if on and (phase == Phase.BUSY or _spell is Voice):
 		return
+	if on:
+		open_glossary(false)
 	if not on and menu.visible:
 		_save()
 		_samples += 1
@@ -376,11 +423,29 @@ func open_menu(on: bool) -> void:
 		node.visible = not on
 
 
+## O glossario ocupa o mesmo lugar das opcoes: um fecha o outro.
+func open_glossary(on: bool) -> void:
+	if on == glossary.visible or on and (phase == Phase.BUSY or _spell is Voice):
+		return
+	if on:
+		open_menu(false)
+		glossary.open()
+	else:
+		glossary.visible = false
+	b_glossary.text = "Fechar" if on else "Glossário"
+	for node in [holder, panels[0], b_ready]:
+		node.visible = not on
+
+
+func _close_menus() -> void:
+	if menu.visible:
+		open_menu(false)
+	open_glossary(false)
+
+
 func _on_option(row: int, choice: int) -> void:
 	match row:
 		0: set_view(choice)
-		1: pick_versions(choice, landing)
-		2: pick_versions(launch, choice)
 		3: _sample_loss(choice)
 		4:
 			reactions = choice
@@ -422,6 +487,8 @@ func _show_options() -> void:
 
 
 func _save() -> void:
+	if not _saves:
+		return
 	var file := ConfigFile.new()
 	for k in SAVED:
 		file.set_value("opcoes", k, get(k))
@@ -431,15 +498,16 @@ func _save() -> void:
 func _load() -> void:
 	var file := ConfigFile.new()
 	if file.load(SAVE) == OK:
+		var before := [file.get_value("opcoes", "launch", 1), file.get_value("opcoes", "landing", 1)]
+		gear = [before.duplicate(), before]  # guardados quando valiam para os dois
 		for k in SAVED:
 			set(k, file.get_value("opcoes", k, get(k)))
-		if launch >= Throws.LAUNCHES.size():
-			launch = 1  # guardada quando havia mais giros
 
 
-func pick_versions(new_launch: int, new_landing: int) -> void:
-	launch = new_launch
-	landing = new_landing
+func pick_versions(new_launch: int, new_landing: int, both := false) -> void:
+	gear[role(0)] = [new_launch, new_landing]
+	if both:
+		gear[role(1)] = [new_launch, new_landing]
 	_show_options()
 
 
@@ -491,13 +559,37 @@ func _new_match() -> void:
 	config.numerals_only = true  # e os Ases e Valetes
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
-	# Sem Magia Numeral por enquanto, a Besta nao guarda cartas para ela.
-	ai = AiPlayer.new(engine, 1, {"numeral_reserve_at": 99})
+	# A Magia Numeral da Besta ainda nao tem visual: so o Mago guarda cartas para a dele.
+	ai = AiPlayer.new(engine, 1, {} if foe_mago else {"numeral_reserve_at": 99})
 	if script_ranks.has("hand"):
 		Demo.rig(engine, 0, script_ranks["hand"])
 	turn = engine.state.turn
 	lives = [engine.state.players[0].lives, engine.state.players[1].lives]
 	points = [0, 0]
+
+
+## Antes da partida o jogador equipa os efeitos.
+func _dress() -> void:
+	if _dresses:
+		var screen := Gear.new().setup(self)
+		add_child(screen)
+		await screen.done
+		screen.queue_free()
+
+
+## Quem joga daquele lado: 0 = Mago, 1 = Besta.
+func role(side: int) -> int:
+	return 1 - side if foe_mago else side
+
+
+func wear_font(i: int) -> void:
+	font = i
+	Kit.use_font(i)
+	for c in get_tree().get_nodes_in_group("cards"):
+		(c as Card).param("atlas", Kit.ATLAS)
+	numeral.text.font = Kit.FONT
+	menu.wear_font()
+	glossary.wear_font()
 
 
 ## Compra automatica: os dois enchem a mao e a Estrategia comeca.
@@ -508,6 +600,12 @@ func _draw_phase(time: float) -> void:
 	_status("Compra")
 	var had := [hand.size(), foe_hand.size()]
 	_foe_draws(engine.state.players[1].hand.size() - foe_hand.size())
+	for i in range(had[1], foe_hand.size()):  # sob a Visao Arcana elas ja chegam reveladas
+		var card := engine.state.players[1].hand[i - foe_hand.size()]
+		if card.revealed:
+			_unmask(foe_hand[i], card)
+			foe_hand[i].revealed = true
+			foe_hand[i].conceal(false)
 	_fill(engine.state.players[0].hand.filter(func(card: CardData): return hand.all(func(c: Card): return c.id != card.id)))
 	time = maxf(time, deal(hand.size() - had[0], foe_hand.size() - had[1]))
 	_sync()
@@ -613,6 +711,7 @@ func _fill(cards: Array) -> void:
 		var face := Card.face_of(card.rank, card.suit)
 		var c := Card.new().setup(face[0], face[1], 0)
 		c.id = card.id
+		c.revealed = card.revealed
 		c.front = HAND_FRONT
 		c.param("rim", 0.3)
 		holder.add_child(c)
@@ -654,6 +753,7 @@ func _hand_xf(i: int) -> Transform3D:
 	var half := Rig.HALF * HAND_DEPTH * vs.y / 1080.0
 	var pos := Vector3(k * step, -half + 0.36 - k * k * 0.0075, -HAND_DEPTH + i * 0.012 * Rig.FAR)
 	var rot := -k * 0.035
+	pos.y += (0.082 + k * k * 0.0030) * numeral.raised(hand[i])
 	if hand[i] == selected:
 		pos += Vector3(0, 0.13, 0.12)
 		rot = 0.0
@@ -664,6 +764,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_pulse += minf(delta, 1.0 / 30.0)
 	b_options.enabled = phase != Phase.BUSY
+	b_glossary.enabled = b_options.enabled
 	var w := 1.0 - exp(-delta * 13.0)
 	for i in hand.size():
 		var c := hand[i]
@@ -775,17 +876,24 @@ func _casts(c: Card) -> bool:
 	return c != null and c.side == 0 and c.rank == 10 and engine.state.players[0].character == "mago"
 
 
+## O K do Mago e do Combate: entra enquanto o jogo espera por voce.
+func _breaks(c: Card) -> bool:
+	return c != null and c.side == 0 and c.rank == 12 and engine.state.players[0].character == "mago"
+
+
 ## O Q pede duas escolhas, e as duas sao por toque.
 func _redraws(c: Card) -> bool:
 	return c != null and c.side == 0 and c.rank == 11 and engine.state.players[0].character == "mago"
 
 
-## Com o Q levantado, acende so o que se pode tocar: primeiro as numerais, depois as cartas dos slots.
+## Com o Q levantado, acende so o que se pode tocar: primeiro as numerais, depois as cartas dos slots. Com o K, os reforcos.
 func _light() -> void:
 	var on := _redraws(selected) and _spell == null and phase == Phase.STRATEGY
 	if fresh != null and not (on and (fresh in hand or fresh in foe_hand)):
 		fresh = null
-	var key := [selected if on else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying]
+	var king := dragging if _breaks(dragging) else selected
+	var breaking := _breaks(king) and _spell == null and phase == Phase.PICK
+	var key := [king if on or breaking else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying]
 	if key == _lit_for:
 		return
 	_lit_for = key
@@ -802,6 +910,10 @@ func _light() -> void:
 				var c: Card = field[option.target_player][option.slot]
 				if c != null and c.is_in_group("field"):
 					next[c] = option
+	if breaking:
+		for option in engine.rules_of(0).magic_options(engine, 0, engine.state.players[0].find_in_hand(king.id)):
+			if engine.check(option.merged({"type": "magic", "player": 0, "card": king.id})) == "":
+				next[_prop(1, option.slot)] = option
 	for c in _lit:
 		if is_instance_valid(c) and not next.has(c):
 			c.tween_param("glow", 0.5, 0.0, 0.12)
@@ -841,6 +953,71 @@ func _redraw_by_hand(magic: Card, numeral: Card, own: int, slot: int) -> void:
 	await _redraw({"type": "magic", "player": 0, "card": magic.id, "target_player": own, "slot": slot, "numeral": numeral.id}, magic, numeral)
 
 
+## O que o K acerta neste slot: o reforco ou, se ele so tem marcador, a principal.
+func _prop(side: int, slot: int) -> Card:
+	return extra[side][slot] if extra[side][slot] != null else field[side][slot]
+
+
+## O reforco aceso sob o dedo ou, no arraste, sob a carta.
+func _prop_at(p: Vector2) -> Card:
+	var best: Card = null
+	var gap := 170.0
+	for c: Card in _lit:
+		for at: Vector2 in [_seek_px(p) + Vector2(0, 90), _seek_px(p) + Vector2(0, -140)] if dragging != null else [_seek_px(p) + Vector2(0, 90)]:
+			var off := at.distance_to(rig.to_px(c.global_position))
+			if off < gap:
+				gap = off
+				best = c
+	return best
+
+
+func _break_by_hand(magic: Card, slot: int) -> void:
+	selected = null
+	_set_model(null)
+	_light()
+	toast.visible = false
+	await _break({"type": "magic", "player": 0, "card": magic.id, "slot": slot}, magic)
+
+
+## O K do oponente.
+func foe_breaks(action: Dictionary) -> void:
+	await enemy.calm()
+	await _break(action, _foe_card(int(action.card)))
+
+
+## O K nos dois sentidos: anuncio com o reforco como alvo e, se ninguem o anular, o Enxame.
+func _break(action: Dictionary, magic: Card) -> void:
+	var own := 1 - magic.side
+	var slot := int(action.slot)
+	var prey := _prop(own, slot)
+	var since := engine.events.size()
+	var error := engine.apply(action) if _spell == null else "busy"
+	if error != "":
+		if magic.side == 1:
+			push_error("jogada recusada (%s): %s" % [error, action])
+		return
+	pacer.close()
+	if magic.side == 1:
+		magic.become(engine.events[since].cards[0].label)
+		if menu.visible or glossary.visible:
+			_close_menus()  # voce pode precisar reagir
+	if not await _announce(magic, prey, engine.events[since].name):
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "reinforcement_destroyed")[0]
+	var burst: Card = extra[own][slot]
+	if burst != null:
+		burst.become(event.cards[0].label)
+		extra[own][slot] = null
+	_spell = Swarm.new()
+	_flying += 1
+	_update_ready()
+	await _spell.play(self, magic, burst, field[own][slot])
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
 ## O Q do oponente.
 func foe_redraws(action: Dictionary) -> void:
 	await enemy.calm()
@@ -865,8 +1042,8 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 		return
 	if magic.side == 1:
 		magic.become(engine.events[since].cards[0].label)
-		if menu.visible:
-			open_menu(false)  # voce pode precisar reagir
+		if menu.visible or glossary.visible:
+			_close_menus()  # voce pode precisar reagir
 		_let_go()
 		selected = null
 		_close_choice()
@@ -897,7 +1074,7 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 
 ## O As e o J nao vao a mesa: procuram outra carta.
 func _seeks(c: Card) -> bool:
-	return c.raw_ace() or _casts(c)
+	return c.raw_ace() or _casts(c) or (_breaks(c) and phase == Phase.PICK)
 
 
 ## A carta da mao da Besta mais perto deste ponto da tela.
@@ -947,8 +1124,8 @@ func foe_casts(action: Dictionary) -> void:
 	var prey: Card = hand.filter(func(c: Card): return c.id == int(action.target))[0]
 	var magic := _foe_card(int(action.card))
 	magic.become(engine.events[since].cards[0].label)
-	if menu.visible:
-		open_menu(false)  # elas ficam no lugar da mao, e voce pode precisar reagir
+	if menu.visible or glossary.visible:
+		_close_menus()  # elas ficam no lugar da mao, e voce pode precisar reagir
 	_let_go()
 	selected = null
 	_close_choice()
@@ -1176,11 +1353,16 @@ func _input(e: InputEvent) -> void:
 
 func press(p: Vector2) -> void:
 	pointer_down = true
+	keywords.later = Callable()
 	press_pos = p
 	drag_pos = p
 	_path = [[_pulse, p]]
-	if menu.visible:
-		open_menu(false)  # tocar na mesa fecha as opcoes
+	pacer.close()
+	if menu.visible or glossary.visible:
+		_close_menus()  # tocar na mesa fecha as opcoes
+		pointer_down = false
+		return
+	if numeral.busy:
 		pointer_down = false
 		return
 	if _spell is Voice:  # so a reacao e aceita enquanto a magia e anunciada
@@ -1193,9 +1375,13 @@ func press(p: Vector2) -> void:
 		foe_open = FOE_OPEN
 		fx.sfx("card-flip", 1.25, -12.0)
 	if phase == Phase.PICK:
-		picked = Arena.nearest_slot(_table_at(p), 0)
+		_press_pick(p)
 		return
 	if phase != Phase.STRATEGY:
+		return
+	if numeral.touches(p):
+		pointer_down = false
+		numeral_by_hand()
 		return
 	var c := _hand_at(p)
 	if _redraws(selected) and _touch_redraw(p, c):
@@ -1207,12 +1393,7 @@ func press(p: Vector2) -> void:
 		elif selected != null and selected.raw_ace() and c != selected and c.playable():
 			_copy(selected, c)
 		elif _redraws(c):  # so por toque: ele nao sai da mao
-			_close_choice()
-			arena.clear_marks()
-			selected = null if selected == c else c
-			_light()
-			if selected != null:
-				_say("Escolha a carta que entra" if not _lit.is_empty() else "Nada para trocar agora", -1, 1.3, TOAST_LOW)
+			keywords.after(c, _raise_queen.bind(c))
 		elif _seeks(c):
 			_close_choice()
 			dragging = c
@@ -1221,7 +1402,7 @@ func press(p: Vector2) -> void:
 			# Pega ela de onde estiver, mesmo a caminho da mao.
 			c.pull = rig.px_from(Transform3D.IDENTITY, c.position) - rig.px_from(Transform3D.IDENTITY, _hand_xf(hand.find(c)).origin)
 		else:
-			_say("Magias ainda não entram", -1, 1.3)
+			keywords.after(c, _say.bind("Só no Combate" if _breaks(c) else "Magias ainda não entram", -1, 1.3))
 	elif _redraws(selected):
 		selected = null
 	elif _casts(selected):
@@ -1242,6 +1423,33 @@ func press(p: Vector2) -> void:
 		_touch_field(p)
 
 
+func _raise_queen(c: Card) -> void:
+	if phase != Phase.STRATEGY or _held.has(c) or not c in hand:
+		return
+	_close_choice()
+	arena.clear_marks()
+	selected = null if selected == c else c
+	_light()
+	if selected != null:
+		_say("Escolha a carta que entra" if not _lit.is_empty() else "Nada para trocar agora", -1, 1.3, TOAST_LOW)
+
+
+## No Combate, enquanto o jogo espera: o K, da mao ou ja levantado, ou o slot que vai lutar.
+func _press_pick(p: Vector2) -> void:
+	if _spell != null:
+		return
+	var c := _hand_at(p)
+	if _breaks(c):
+		dragging = c
+	elif _breaks(selected):
+		var prey := _prop_at(p)
+		if prey != null:
+			_break_by_hand(selected, int(_lit[prey].slot))
+		selected = null
+	elif not _waiting():
+		picked = Arena.nearest_slot(_table_at(p), 0)
+
+
 func drag(p: Vector2) -> void:
 	drag_pos = p
 	_path.append([_pulse, p])
@@ -1255,7 +1463,10 @@ func drag(p: Vector2) -> void:
 			selected = null
 			dragging.pull += up - rig.px_from(Transform3D.IDENTITY, _hand_xf(i).origin)
 		selected = null
-		if _casts(dragging):
+		if _breaks(dragging):
+			_light()
+			_set_model(_prop_at(p))
+		elif _casts(dragging):
 			_set_model(_prey_at(_seek_px(p) + Vector2(0, -140)))  # a que aponta acima dele, para ele nao a tapar
 		elif dragging.raw_ace():
 			_set_model(_model_at(_seek_px(p), dragging))
@@ -1278,14 +1489,22 @@ func release(p: Vector2) -> void:
 	var model := _model
 	_let_go()
 	if c == null:
+		keywords.tap()
 		return
 	if p.distance_to(press_pos) <= 24.0:
 		if swapping >= 0:
 			_swap(c)
 			return
 		selected = null if selected == c else c
-		if selected != null:
+		if _breaks(selected):
+			_light()
+			_say("Escolha o reforço" if not _lit.is_empty() else "Nenhum reforço para destruir", -1, 1.3, TOAST_LOW)
+		elif selected != null:
 			_marks(-1)
+		return
+	if _breaks(c):
+		if model != null and phase == Phase.PICK:
+			_break_by_hand(c, extra[1].find(model) if model in extra[1] else field[1].find(model))
 		return
 	if _seeks(c):
 		if model != null and phase == Phase.STRATEGY:
@@ -1348,7 +1567,7 @@ func _touch_field(p: Vector2) -> void:
 			if absf(at.x) > Card.W * 0.5 or absf(at.y) > Card.H * 0.5:
 				continue
 			if engine.check(_undo(s, sideways)) != "":
-				_say("Essa carta não sai mais daí", -1, 0.9)
+				keywords.after(c, _say.bind("Essa carta não sai mais daí", -1, 0.9))
 				return
 			_open_choice(s, sideways)
 			return
@@ -1470,14 +1689,26 @@ func slot_xf(side: int, s: int, sideways: bool, face_up := false) -> Transform3D
 
 
 func _update_ready() -> void:
-	b_ready.enabled = phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY
-	b_ready.text = "Esperando" if phase == Phase.STRATEGY and engine.state.players[0].ready else "Pronto"
+	var fight := _waiting()
+	b_ready.enabled = not numeral.busy and (_flying == 0 and _spell == null and fight or phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY)
+	b_ready.text = "Lutar" if fight else "Esperando" if phase == Phase.STRATEGY and engine.state.players[0].ready else "Pronto"
+
+
+## Pausado antes de um combate em que a sua carta iria sozinha.
+func _waiting() -> bool:
+	return phase == Phase.PICK and pace == Pace.WAIT and engine.automatic_slot(0) >= 0
+
+
+func _on_pace(mode: int) -> void:
+	pace = mode
+	_save()
 
 
 # --------------------------------------------------------------------- turno
 
 func _strategy() -> void:
 	phase = Phase.STRATEGY
+	_round += 1
 	_status("Estratégia")
 	_update_ready()
 	if not script_ranks.has("hold"):
@@ -1486,27 +1717,40 @@ func _strategy() -> void:
 
 ## A Besta decide uma jogada por vez, com um tempo para pensar, ate ficar pronta.
 func _opponent() -> void:
+	var mine := _round
 	await fx.wait(1.2)
-	while phase == Phase.STRATEGY and not engine.state.players[1].ready:
+	while mine == _round and phase == Phase.STRATEGY and not engine.state.players[1].ready:
 		enemy.stay("look")
 		await fx.wait(randf_range(0.5, 1.1))
-		while _spell != null or not _held.is_empty() or enemy.startled():  # o J pode levar embora justo a carta que ela ia jogar
+		while _spell != null or not _held.is_empty() or enemy.startled() or numeral.busy:  # o J pode levar embora justo a carta que ela ia jogar
 			await get_tree().process_frame
+		if mine != _round or phase != Phase.STRATEGY:
+			return  # a Magia Numeral acabou com o turno
 		var action: Dictionary = script_ranks["decide"].call() if script_ranks.has("decide") else ai.decide()
+		_acting = true
+		if action.get("type") == "numeral":
+			_acting = false
+			if await foe_numeral():
+				return
+			continue
 		if action.get("type") == "play":
 			await foe_throws(action)
+			_acting = false
 			await fx.wait(0.4)
 			continue
 		if action.get("type") == "ace":
 			await foe_copies(action)
+			_acting = false
 			await fx.wait(0.4)
 			continue
 		if action.get("type") == "magic" and engine.state.players[1].character == "mago" and _foe_rank(int(action.card)) == CardData.JACK:
 			await foe_casts(action)
+			_acting = false
 			await fx.wait(0.4)
 			continue
 		if action.get("type") == "magic" and engine.state.players[1].character == "mago" and _foe_rank(int(action.card)) == CardData.QUEEN:
 			await foe_redraws(action)
+			_acting = false
 			await fx.wait(0.4)
 			continue
 		if action.get("type") != "ready":
@@ -1522,7 +1766,9 @@ func _foe_rank(id: int) -> int:
 func foe_ready() -> void:
 	engine.apply({"type": "ready", "player": 1, "value": true})
 	_update_ready()
+	_acting = true
 	await _slam_table()
+	_acting = false
 	_advance()
 
 
@@ -1621,7 +1867,7 @@ func foe_throws(action: Dictionary) -> void:
 	if error != "":
 		push_error("jogada recusada (%s): %s" % [error, action])
 		return
-	var style := [launch, landing]
+	var style: Array = gear[role(1)]
 	var c := Card.new().setup(1, 0, 1)
 	c.conceal(true)
 	add_child(c)
@@ -1637,8 +1883,91 @@ func foe_throws(action: Dictionary) -> void:
 	await to_field(c, 1, int(action.slot), bool(action.horizontal), style)
 
 
+## O toque no botao. Uma jogada dela que ja comecou termina antes, e pode ate levar uma das tres cartas.
+func numeral_by_hand() -> void:
+	numeral.press()
+	_calm_down()
+	while _acting or _flying > 0 or _spell != null or not _held.is_empty():
+		await get_tree().process_frame
+	if phase != Phase.STRATEGY or engine.check({"type": "numeral", "player": 0}) != "":
+		numeral.give_up()
+		return
+	await _numeral(0)
+
+
+## A do oponente. Falso se ela deixou de valer enquanto as suas cartas pousavam.
+func foe_numeral() -> bool:
+	phase = Phase.BUSY
+	_calm_down()
+	await fx.wait(0.2)
+	await enemy.calm()
+	while _flying > 0 or _spell != null or not _held.is_empty():
+		await get_tree().process_frame
+	if engine.check({"type": "numeral", "player": 1}) != "":
+		phase = Phase.STRATEGY
+		_update_ready()
+		return false
+	await _numeral(1)
+	return true
+
+
+## Ninguem fica com uma carta no dedo, um botao aberto ou uma escolha pela metade.
+func _calm_down() -> void:
+	if menu.visible or glossary.visible:
+		_close_menus()
+	_let_go()
+	selected = null
+	_close_choice()
+	arena.clear_marks()
+	_update_ready()
+
+
+## Magia Numeral: as regras resolvem tudo de uma vez, a tela mostra, e o turno acaba sem Combate.
+func _numeral(who: int) -> void:
+	phase = Phase.BUSY
+	var cards: Array[Card] = []
+	for card in engine.numeral_cards(who):
+		var c: Card = _foe_card(card.id) if who == 1 else hand.filter(func(c: Card) -> bool: return c.id == card.id)[0]
+		if who == 1:
+			_unmask(c, card)
+			c.conceal(false)
+		cards.append(c)
+	if who == 0:
+		_unmask_all()
+	var since := engine.events.size()
+	engine.apply({"type": "numeral", "player": who})
+	await numeral.play(who, cards, engine.events[since].name)
+	_drop_ready()
+	_status("Fim")
+	await _end_turn()
+
+
+## A tela passa a saber que carta e esta. Mostrar ainda e com o efeito.
+func _unmask(c: Card, card: CardData) -> void:
+	c.id = card.id
+	c.become(card.label())
+
+
+## Tudo o que ela tem vai ser revelado: campo e mao.
+func _unmask_all() -> void:
+	var foe := engine.state.players[1]
+	for s in 3:
+		if field[1][s] != null:
+			_unmask(field[1][s], foe.field[s].main)
+		if extra[1][s] != null:
+			_unmask(extra[1][s], foe.field[s].horizontals[0])
+	var known := foe_hand.map(func(c: Card) -> int: return c.id)
+	var rest := foe.hand.filter(func(card: CardData) -> bool: return not known.has(card.id))
+	for c in foe_hand:
+		if c.id < 0:
+			_unmask(c, rest.pop_front())
+
+
 ## Da para voltar atras enquanto a Besta nao terminou.
 func _on_ready() -> void:
+	if _waiting() and b_ready.enabled:
+		picked = engine.automatic_slot(0)
+		return
 	if phase != Phase.STRATEGY or not b_ready.enabled or engine.state.phase != MatchState.Phase.STRATEGY:
 		return
 	selected = null
@@ -1653,8 +1982,8 @@ func _on_ready() -> void:
 func _advance() -> void:
 	if phase != Phase.STRATEGY or (engine.state.phase == MatchState.Phase.STRATEGY and engine.state.turn == turn):
 		return
-	if menu.visible:
-		open_menu(false)
+	if menu.visible or glossary.visible:
+		_close_menus()
 	_let_go()
 	selected = null
 	_close_choice()
@@ -1686,7 +2015,7 @@ func _combat() -> void:
 		# Quem escolhe primeiro alterna a cada turno.
 		var first := engine.state.first_player
 		for p in [first, 1 - first]:
-			var s := await _player_pick() if p == 0 else _opp_pick(round_i)
+			var s := await _player_pick() if p == 0 else await _opp_pick(round_i)
 			if p == 1 and p == first and field[1][s] != null:
 				field[1][s].hop(0.5, 0.35)
 				await fx.wait(0.35)
@@ -1719,22 +2048,40 @@ func _show_fight(fight: Dictionary) -> void:
 func _opp_pick(round_i: int) -> int:
 	if script_ranks.has("picks"):
 		return script_ranks["picks"][round_i]
-	return int(ai.decide().get("slot", 0))
+	while true:
+		var action := ai.decide()
+		if action.get("type") != "magic":
+			return int(action.get("slot", 0))
+		await foe_breaks(action)
+		await fx.wait(0.3)
+	return 0
 
 
-## Com 2 cartas ou mais voce escolhe, e pode ser um slot vazio, que vale 1. Com menos, e automatico.
+## Com 2 cartas ou mais voce escolhe, e pode ser um slot vazio, que vale 1. Com menos, depende do Pace, que pode mudar
+## enquanto o jogo espera. E a hora de usar o K.
 func _player_pick() -> int:
-	var only := engine.automatic_slot(0)
-	if only >= 0:
-		await fx.wait(0.35)
-		return only
 	picked = -1
 	phase = Phase.PICK
-	for i in 3:
-		arena.mark(0, i, 1.0 if field[0][i] != null else 0.6)
+	var shown := ""
 	while picked < 0:
+		var only := engine.automatic_slot(0)
+		if only >= 0 and pace == Pace.SKIP and _spell == null and _held.is_empty():
+			await fx.wait(0.35)
+			if pace == Pace.SKIP and _held.is_empty():
+				picked = only
+			continue
+		var now := "" if _spell != null or _waiting() else "marcas"
+		if now != shown:
+			shown = now
+			for i in 3:
+				arena.mark(0, i, 0.0 if now == "" else 1.0 if field[0][i] != null else 0.6)
+		_update_ready()
 		await get_tree().process_frame
 	phase = Phase.BUSY
+	_let_go()
+	selected = null
+	_light()
+	_update_ready()
 	arena.clear_marks()
 	return picked
 
@@ -1779,6 +2126,7 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 func _stage(on: bool) -> void:
 	_fighting = on
 	enemy.appear(not on)
+	pacer.hush(on)
 	foe_open = 0.0
 	for c in foe_hand:
 		c.tween_param("reveal", 1.0 if on else 0.0, 0.0 if on else 1.0, 0.16 if on else 0.30)
@@ -1790,8 +2138,9 @@ func _stage(on: bool) -> void:
 		_give_room(true)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_stage_move = tw
-	for b: Plate in [b_options, b_ready]:
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	for b: Plate in [b_options, b_glossary, b_ready, pacer]:
+		if b != pacer:  # os icones dele cuidam disso
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 		tw.tween_property(b, "modulate:a", 0.0 if on else 1.0, 0.14)
 	tw.tween_property(holder, "position:y", (PANEL_FIGHT - PANEL) * Rig.HALF * HAND_DEPTH / 540.0 if on else 0.0, 0.25)
 	tw.tween_property(panels[0], "position:y", vs.y - (PANEL_FIGHT if on else PANEL), 0.25)
@@ -1886,6 +2235,7 @@ func _end_turn() -> void:
 			c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.queue_free)
 		hand.clear()
 		foe_hand.clear()
+		await _dress()
 		_new_match()
 	turn = engine.state.turn
 	_draw_phase(0.4)

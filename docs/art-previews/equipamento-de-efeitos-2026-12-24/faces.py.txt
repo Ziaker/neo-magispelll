@@ -1,0 +1,113 @@
+"""Oito faces novas na folha de cartas do prototipo (55 a 62): uma por efeito."""
+import math, random
+from PIL import Image, ImageDraw, ImageFont
+P=""
+W,H,S=336,480,3
+src=Image.open(P+"assets/cards/cards.png").convert("RGB")
+rnd=random.Random(4)
+def arc(cx,cy,r,a,b,ry=None,n=22):
+    ry=ry or r
+    return [(cx+r*math.cos(math.radians(a+(b-a)*i/n)),cy+ry*math.sin(math.radians(a+(b-a)*i/n))) for i in range(n+1)]
+def card(cx,cy,w,h,ang=0,hatch=True):
+    c,s=math.cos(math.radians(ang)),math.sin(math.radians(ang))
+    f=lambda x,y:(cx+c*x-s*y,cy+s*x+c*y)
+    w/=2;h/=2
+    out=[[f(-w,-h),f(w,-h),f(w,h),f(-w,h),f(-w,-h)]]
+    if hatch:
+        k=-h
+        while k<h+w:
+            a=(-w,k+w) ; b=(w,k-w)
+            # corta o risco no retangulo
+            pts=[]
+            for t in [i/40 for i in range(41)]:
+                x=a[0]+(b[0]-a[0])*t;y=a[1]+(b[1]-a[1])*t
+                if abs(x)<w-7 and abs(y)<h-7: pts.append(f(x,y))
+            if len(pts)>5: out.append(pts[::len(pts)-1])
+            k+=17
+    return out
+def flat(cx,cy,w,d=16,hatch=False):   # carta deitada, vista de lado
+    return [[(cx-w/2+d,cy-d),(cx+w/2+d,cy-d),(cx+w/2-d,cy+d),(cx-w/2-d,cy+d),(cx-w/2+d,cy-d)]]
+def arrow(x,y0,y1,k=13):
+    s=1 if y1>y0 else -1
+    return [[(x,y0),(x,y1)],[(x-k,y1-s*k),(x,y1),(x+k,y1-s*k)]]
+def star(cx,cy,r,inner=.38,rot=0):
+    return [[(cx+(r if i%2==0 else r*inner)*math.sin(math.radians(rot+45*i)),cy-(r if i%2==0 else r*inner)*math.cos(math.radians(rot+45*i))) for i in range(9)]]
+A={}
+A["Rasante"]=card(212,205,78,112,62)+[[(50,170),(128,170)],[(36,205),(120,205)],[(62,240),(132,240)],[(48,300),(290,300)],[(150,280),(196,280)],[(215,282),(252,282)]]
+A["Giro"]=card(168,200,78,112,24)+[arc(168,200,112,-60,95),[(176,296),(158,313),(181,326)],arc(168,200,112,120,275),[(160,104),(178,87),(155,74)]]
+A["Cometa"]=star(112,262,62,.40,20)+[[(140,190),(248,72)],[(160,212),(292,88)],[(176,238),(292,146)],[(118,182),(190,92)],[(196,250),(268,206)]]+star(112,262,24,.5,20)
+A["Cravar"]=card(176,176,86,150,16)+[[(40,262),(120,262)],[(198,262),(296,262)],[(120,262),(104,292),(122,304),(108,330)],[(160,266),(166,296),(152,312)],[(204,262),(220,290),(206,310),(224,334)]]
+A["Onda"]=card(168,130,74,92,0)+arrow(168,186,222)[1:]+[arc(168,262,k,0,360,k*.30,40) for k in (44,86,126)]
+A["Redesenho"]=[[(90,90),(90,130)],[(90,150),(90,200)],[(90,222),(90,300)],[(90,300),(128,300)],[(150,300),(214,300)],[(90,90),(150,90)],[(172,90),(214,90),(214,120)],
+    [(110,272),(134,214),(140,268),(160,196),(166,262),(188,176)],[(186,182),(268,84),(288,102),(206,198),(180,206),(186,182)],[(252,103),(272,121)]]
+A["Guilhotina"]=sum([card(x,138,62,92) for x in (86,168,250)],[])+sum([arrow(x,198,246) for x in (86,168,250)],[])+[[(40,276),(296,276)],[(60,296),(48,318)],[(120,296),(114,322)],[(168,296),(168,326)],[(216,296),(222,322)],[(276,296),(288,318)]]
+A["Por baixo"]=[[(34,226),(52,226)]+arc(92,226,36,180,360,34)+arc(168,226,36,180,360,52)+arc(244,226,36,180,360,34)+[(302,226)]]+sum([card(x,284,48,66) for x in (92,168,244)],[])+sum([arrow(x,y,y-46) for x,y in ((92,168),(168,150),(244,168))],[])
+NAMES=["Rasante","Giro","Cometa","Cravar","Onda","Redesenho","Guilhotina","Por baixo"]
+font=ImageFont.truetype(P+"assets/fonts/Giz.ttf",54*S)
+border=src.crop((0,6*480,336,7*480)).split()   # o Coringa: so a borda dele interessa
+for n,name in enumerate(NAMES):
+    R=Image.new("L",(W*S,H*S)); G=Image.new("L",(W*S,H*S)); r=ImageDraw.Draw(R); g=ImageDraw.Draw(G)
+    lines=A[name]; total=len(lines)
+    for i,l in enumerate(lines):
+        thick=(8.5 if len(l)>2 or name in("Rasante","Cometa") else 5.5)*S
+        pts=[]
+        for (x0,y0),(x1,y1) in zip(l,l[1:]):
+            m=max(1,int(math.dist((x0,y0),(x1,y1))/26))
+            for k in range(m): pts.append((x0+(x1-x0)*k/m+rnd.uniform(-1.6,1.6),y0+(y1-y0)*k/m+rnd.uniform(-1.6,1.6)))
+        pts.append(l[-1])
+        pts=[(x*S,(y+18)*S) for x,y in pts]
+        order=60+int(120*i/total)
+        for d,c,e in ((g,order,5*S),(r,255,0)):
+            t=thick+e
+            d.line(pts,fill=c,width=int(t))
+            for x,y in pts: d.ellipse((x-t/2,y-t/2,x+t/2,y+t/2),fill=c)
+    b=font.getbbox(name); f=font
+    if b[2]-b[0]>270*S: f=ImageFont.truetype(P+"assets/fonts/Giz.ttf",int(54*S*270*S/(b[2]-b[0]))); b=f.getbbox(name)
+    x=(W*S-(b[2]-b[0]))/2-b[0]; y=410*S-(b[1]+b[3])/2
+    r.text((x,y),name,fill=255,font=f); g.text((x,y),name,fill=190,font=f,stroke_width=5,stroke_fill=190)
+    R=R.resize((W,H),Image.LANCZOS); G=G.resize((W,H),Image.NEAREST)
+    # a moldura: as faixas da borda do Coringa
+    m=Image.new("L",(W,H),255); ImageDraw.Draw(m).rectangle((17,22,W-18,H-23),fill=0)
+    R.paste(border[0],(0,0),m); G.paste(border[1],(0,0),m)
+    c=55+n
+    src.paste(Image.merge("RGB",(R,G,Image.new("L",(W,H)))),(c%9*W,c//9*H))
+
+# as quatro fontes: a folha ganha uma linha, e cada fonte tem a sua folha, com os numeros nela
+FONTS=[("Giz","Giz.ttf"),("Barlow","barlow.ttf"),("Fredoka","fredoka.ttf"),("Playfair","playfair.ttf")]
+F="prototypes/mesa/assets/fonts/"
+import shutil, os
+big=Image.new("RGB",(W*9,H*8)); big.paste(src,(0,0)); src=big
+def text(im,s,box,path,bold=None):
+    x0,y0,x1,y1=box; size=int((y1-y0)*S*1.6)
+    while True:
+        f=ImageFont.truetype(path,size)
+        try: f.set_variation_by_axes([700]*len(f.get_variation_axes())) if len(f.get_variation_axes())==1 else f.set_variation_by_name("Bold")
+        except Exception: pass
+        b=f.getbbox(s)
+        if b[2]-b[0]<=(x1-x0)*S and b[3]-b[1]<=(y1-y0)*S: break
+        size-=2
+    t=Image.new("L",(W*S,H*S)); ImageDraw.Draw(t).text((((x0+x1)*S-(b[0]+b[2]))/2,((y0+y1)*S-(b[1]+b[3]))/2),s,fill=255,font=f)
+    return t.resize((W,H),Image.LANCZOS)
+from PIL import ImageChops
+for n,(name,file) in enumerate(FONTS):
+    R=ImageChops.lighter(text(src,"Aa",(55,95,281,275),F+file),text(src,name,(50,385,286,432),F+file))
+    m=Image.new("L",(W,H),255); ImageDraw.Draw(m).rectangle((17,22,W-18,H-23),fill=0)
+    G=Image.new("L",(W,H),120); R.paste(border[0],(0,0),m); G.paste(border[1],(0,0),m)
+    c=63+n; src.paste(Image.merge("RGB",(R,G,Image.new("L",(W,H)))),(c%9*W,c//9*H))
+RANKS="A 2 3 4 5 6 7 8 9 10 J Q K".split()
+for n,(name,file) in enumerate(FONTS):
+    o=src.copy()
+    if n:
+        for c in range(52):
+            x,y=c%9*W,c//9*H; r,g,b=o.crop((x,y,x+W,y+H)).split()
+            box=(19,24,165,150)
+            old=r.crop(box).point(lambda v:v if v<72 else 0); r.paste(old,box)
+            t=text(o,RANKS[c%13],(40,36,(150 if c%13==9 else 132),144),F+file)
+            r=ImageChops.lighter(r,t); g.paste(100,box)
+            o.paste(Image.merge("RGB",(r,g,b)),(x,y))
+    o.save("projeto_grava/assets/cards/%s.png"%("cards" if n==0 else "cards_%d"%n))
+    if n: shutil.copy(F+file,"projeto_grava/assets/fonts/f%d.ttf"%n)
+    if n in(0,3):
+        p=Image.new("RGB",(W*8,H))
+        for k,c in enumerate([8,9,12,23,63,64,65,66]): p.paste(o.crop((c%9*W,c//9*H,c%9*W+W,c//9*H+H)).split()[0],(k*W,0))
+        p.resize((W*8*2//3,H*2//3)).save("faces%d.png"%n)

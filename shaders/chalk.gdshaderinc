@@ -22,7 +22,7 @@ vec4 in_front(mat4 projection, vec4 view, float front) {
 	if (front > 0.0 && view.z < -0.5) {
 		// Quem passa por cima de tudo (99) ganha ate da sua mao, por mais que ja tenha se afastado.
 		float far = -view.z;
-		vec4 near = projection * vec4(view.xyz * max(far - front, (front > 50.0 ? 0.38 : 0.45) + far * 0.01) / far, 1.0);
+		vec4 near = projection * vec4(view.xyz * max(far - front, (front > 50.0 ? 0.42 - (front - 99.0) * 0.04 : 0.45) + far * 0.01) / far, 1.0);
 		clip.z = near.z / near.w * clip.w;
 	}
 	return clip;

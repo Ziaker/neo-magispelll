@@ -497,7 +497,7 @@ func _do_pass(_p: int, _action: Dictionary) -> void:
 
 
 func _check_numeral(p: int) -> String:
-	if config.numerals_only:
+	if config.numerals_only and state.players[p].character != "mago":
 		return "disabled"
 	if state.phase != Phase.STRATEGY:
 		return "wrong_phase"

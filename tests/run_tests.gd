@@ -100,8 +100,11 @@ func test_decks_and_setup() -> void:
 
 func test_numerals_only() -> void:
 	var e := setup("mago", "besta", {}, {"numerals_only": true})
-	ok(e.state.all_cards().size() == 48, "only the 36 numerals, the 4 aces, the 4 jacks and the 4 queens are in play")
-	ok(e.state.all_cards().all(func(c: CardData) -> bool: return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK, CardData.QUEEN]), "no king or joker")
+	ok(e.state.all_cards().size() == 52, "only the 36 numerals, the 4 aces, the 4 jacks, the 4 queens and the 4 kings are in play")
+	ok(e.state.all_cards().all(func(c: CardData) -> bool:
+		return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK, CardData.QUEEN, CardData.KING]),
+		"no joker")
+	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.KING).size() == 4, "the 4 kings are in")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.ACE).size() == 4, "the 4 aces are in")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.QUEEN).size() == 4, "the 4 queens are in")
 	ok(MatchConfig.from_dict(e.config.to_dict()).numerals_only, "the option survives a replay")
@@ -118,7 +121,10 @@ func test_numerals_only() -> void:
 				var runner := MatchRunner.new(config)
 				runner.run()
 				ok(runner.problem == "", "%s x %s reactions %d seed %d" % [pair[0], pair[1], reactions, 1 + i], runner.problem)
-				ok(runner.engine.events.all(func(v: Dictionary) -> bool: return not v.type in ["numeral_cast", "monster_placed"]), "no Magia Numeral or monster")
+				ok(runner.engine.events.all(func(v: Dictionary) -> bool:
+					return v.type != "monster_placed" and (v.type != "numeral_cast"
+						or runner.engine.state.players[v.player].character == "mago")),
+					"no monster, and only the Mago casts Magia Numeral")
 
 
 func test_config_validation() -> void:
@@ -330,6 +336,44 @@ func test_mago_magic() -> void:
 	ok(foe.field[0].combat_value() == 5 and foe.field[0].horizontals.is_empty(), "K destroys horizontals and markers")
 
 
+func test_mago_king_numerals_only() -> void:
+	var e := setup("mago", "besta", {"phase": "combat", "players": [{"hand": ["K", "K"]},
+		{"field": [{"main": "5", "horizontals": ["2", "3"]}, {"main": "4"}]}]}, {"numerals_only": true})
+	var foe := e.state.players[1]
+	var king := hand(e, 0)
+	ok(act(e, 0, "magic", {"card": king, "slot": 1}) == "bad_target", "a slot without horizontals or markers")
+	ok(act(e, 0, "magic", {"card": king, "slot": 0}) == "", "Mago K destroys the reinforcement")
+	ok(foe.field[0].main.rank == 5 and foe.field[0].horizontals.is_empty(), "main stays, horizontals gone")
+	ok(labels(e.state.discard) == ["K", "2", "3"], "King and horizontals go to the discard", labels(e.state.discard))
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["K"]},
+		{"field": [{"main": "5", "horizontals": ["2"]}]}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "wrong_phase", "K only in the combat phase")
+	e = setup("mago", "besta", {"phase": "combat", "players": [
+		{"hand": ["K"], "field": [{"main": "5"}]}, {"field": [{"main": "4", "horizontals": ["3"]}]}]},
+		{"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "", "K before the first pick")
+	fight(e, 0, 0)
+	ok(last_event(e, "combat_resolved").values == [5, 4], "combat ignores the destroyed horizontals")
+	e = setup("mago", "besta", {"phase": "combat", "first_player": 1, "players": [
+		{"hand": ["K"], "field": [{"main": "5"}]}, {"field": [{"main": "4", "horizontals": ["3"]}]}]},
+		{"numerals_only": true})
+	ok(act(e, 1, "select", {"slot": 0}) == "", "opponent picks the reinforced slot")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "", "K after the opponent's pick")
+	ok(act(e, 0, "select", {"slot": 0}) == "", "Mago picks after casting")
+	ok(last_event(e, "combat_resolved").values == [5, 4], "combat ignores the destroyed horizontals")
+	e = setup("besta", "mago", {"phase": "combat", "players": [{"hand": ["K"], "field": [{"main": "2"}]},
+		{"field": [{"main": "5", "horizontals": ["2"]}]}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1, "target_slot": 0}) == "disabled",
+		"Besta's K waits for its visual")
+	e = setup("mago", "besta", {"phase": "combat", "players": [{"hand": ["K"]},
+		{"hand": ["K"], "field": [{"main": "5", "horizontals": ["2"]}]}]},
+		{"numerals_only": true, "reactions": 1})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "", "Mago K announced")
+	ok(act(e, 1, "react", {"card": hand(e, 1)}) == "", "Besta reacts with a King")
+	ok(e.state.pending.is_empty() and e.state.players[1].field[0].horizontals.size() == 1,
+		"reinforcement stays")
+
+
 func test_mago_monster_and_numeral() -> void:
 	var e := setup("mago", "besta", {"phase": "strategy", "players": [
 		{"hand": ["9", "9", "9"], "monster": 0, "field": [{"main": "2"}, {"main": "A=4"}]}, {"field": [{"main": "10!"}, {"main": "8"}]}]})
@@ -351,6 +395,34 @@ func test_mago_monster_and_numeral() -> void:
 	ok(act(e, 0, "numeral") == "numeral_active", "cannot recast while active")
 	e.state.turn = 3
 	ok(act(e, 0, "numeral") == "", "available again when it ends")
+
+
+func test_mago_numeral_numerals_only() -> void:
+	var e := setup("mago", "besta", {"phase": "strategy", "players": [
+		{"hand": ["9", "9", "9"]},
+		{"hand": [], "field": [{"main": "10"}, {"main": "8!", "horizontals": ["3"]}]}]}, {"numerals_only": true})
+	var foe := e.state.players[1]
+	ok(act(e, 0, "numeral") == "", "Mago's Magia Numeral casts with the option on")
+	ok(foe.field[0].is_empty() and foe.field[1].is_empty(), "opponent's field is emptied")
+	ok(labels(foe.hand) == ["10", "8", "3"], "opponent's field returns to the hand", labels(foe.hand))
+	ok(foe.hand.all(func(c: CardData) -> bool: return c.revealed), "opponent's hand is revealed")
+	ok(labels(e.state.discard) == ["9", "9", "9"], "the three 9s go to the discard", labels(e.state.discard))
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "turn advances without combat")
+	var before := foe.hand.size()
+	act(e, 1, "draw", {"count": 2})
+	ok(foe.hand.slice(before).all(func(c: CardData) -> bool: return c.revealed), "opponent's draws arrive revealed")
+
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["9", "9", "A=9"]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "", "an Ace transformed into 9 counts")
+
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["9", "9", "9"], "field": [{"main": "2"}]}, {}]},
+		{"numerals_only": true})
+	ok(act(e, 0, "numeral") == "field_not_empty", "own field must be empty")
+
+	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["6", "6", "6"]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "disabled", "Besta's Magia Numeral waits for its visual")
+	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["6", "6", "6"]}, {}]})
+	ok(act(e, 0, "numeral") == "", "Besta's Magia Numeral works with the option off")
 
 
 # ---------------------------------------------------------------- §8.2

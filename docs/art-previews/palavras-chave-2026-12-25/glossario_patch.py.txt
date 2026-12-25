@@ -1,0 +1,110 @@
+import sys,shutil
+R=sys.argv[1].rstrip("/")+"/"
+def ed(p,*prs):
+    s=open(R+p,encoding="utf-8",newline="").read()
+    for a,b,n in prs:
+        assert s.count(a)==n,(p,s.count(a),a); s=s.replace(a,b)
+    open(R+p,"w",encoding="utf-8",newline="").write(s)
+shutil.copy("selo2d_novo.gdshader",R+"shaders/selo2d.gdshader"); shutil.copy("glossary.gd",R+"scripts/ui/glossary.gd")
+ed("scripts/ui/keywords.gd",
+ ("Spotlight −","Spotlight –",1),("vale ×3.","vale\u00a0×3.",1),("vale 1.","vale\u00a01.",1),("cartas da mão.","cartas\u00a0da\u00a0mão.",1),("outra carta.","outra\u00a0carta.",1),("neste turno.","neste\u00a0turno.",1),
+ ('''		var icon := TextureRect.new()
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.texture = AtlasTexture.new()
+		icon.texture.atlas = SHEET
+		icon.texture.region = Rect2(256 * words[i], 0, 256, 256)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2.ONE * 112
+		icon.material = Kit.material("selo2d", {"ink": word[2]})
+		box.add_child(icon)
+''','		box.add_child(icon(words[i], 112))\n',1),
+ ('		_line(box,','		line(box,',2),
+ ('func _line(on: Control, t: String, fs: int, rect: Rect2, ink: Color) -> void:','''## O selo desenhado na interface.
+static func icon(word: int, wide: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.texture = AtlasTexture.new()
+	t.texture.atlas = SHEET
+	t.texture.region = Rect2(256 * word, 0, 256, 256)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.size = Vector2.ONE * wide
+	t.material = Kit.material("selo2d", {"ink": WORDS[word][2]})
+	return t
+
+
+static func line(on: Control, t: String, fs: int, rect: Rect2, ink: Color) -> Label:''',1),
+ ('	l.size = rect.size\n	on.add_child(l)\n','	l.size = rect.size\n	l.mouse_filter = Control.MOUSE_FILTER_IGNORE\n	on.add_child(l)\n	return l\n',1),
+ ('# ----------------------------------------------------------------------- selos\n','''## As palavras que o jogador ve agora em alguma carta, nas duas maos e nos dois campos.
+func in_sight() -> Array[int]:
+	var out: Array[int] = []
+	var rows: Array = [_game.hand, _game.foe_hand] + _game.field + _game.extra
+	for row: Array in rows:
+		for c: Card in row:
+			if c != null and _worn.has(c):
+				out.append_array(_worn[c].words)
+	return out
+
+
+# ----------------------------------------------------------------------- selos
+''',1))
+s=open(R+"scripts/ui/main.gd",encoding="utf-8",newline="").read()
+import re
+s,n=re.subn(r'(\t+)if menu\.visible:\n\t+open_menu\(false\)',r'\1if menu.visible or glossary.visible:\n\1\t_close_menus()',s); assert n==6,n
+open(R+"scripts/ui/main.gd","w",encoding="utf-8",newline="").write(s)
+ed("scripts/ui/main.gd",
+ ('var menu: Options\n','var menu: Options\nvar b_glossary: Plate\nvar glossary: Glossary\n',1),
+ ('	menu.place(Rect2(20,','	b_glossary.place(Rect2(vs.x - 270, 194, 250, 68))\n	glossary.place(Rect2(20, vs.y - glossary.tall() - 20, vs.x - 40, glossary.tall()))\n	menu.place(Rect2(20,',1),
+ ('	b_options.pressed.connect(','	b_glossary = _plate("Glossário", 36, true)\n	b_glossary.pressed.connect(func(): open_glossary(not glossary.visible))\n	b_options.pressed.connect(',1),
+ ('	ui.add_child(menu)\n','	ui.add_child(menu)\n	glossary = Glossary.new().build(keywords)\n	glossary.visible = false\n	ui.add_child(glossary)\n',1),
+ ('	if not on and menu.visible:\n','	if on:\n		open_glossary(false)\n	if not on and menu.visible:\n',1),
+ ('func _on_option(','''## O glossario ocupa o mesmo lugar das opcoes: um fecha o outro.
+func open_glossary(on: bool) -> void:
+	if on == glossary.visible or on and (phase == Phase.BUSY or _spell is Voice):
+		return
+	if on:
+		open_menu(false)
+		glossary.open()
+	else:
+		glossary.visible = false
+	b_glossary.text = "Fechar" if on else "Glossário"
+	for node in [holder, panels[0], b_ready]:
+		node.visible = not on
+
+
+func _close_menus() -> void:
+	if menu.visible:
+		open_menu(false)
+	open_glossary(false)
+
+
+func _on_option(''',1),
+ ('	menu.wear_font()\n','	menu.wear_font()\n	glossary.wear_font()\n',1),
+ ('	b_options.enabled = phase != Phase.BUSY\n','	b_options.enabled = phase != Phase.BUSY\n	b_glossary.enabled = b_options.enabled\n',1),
+ ('[b_options, b_ready, pacer]','[b_options, b_glossary, b_ready, pacer]',1))
+ed("scripts/debug/demo.gd",
+ ('## demo=palavras modo=golpe ','## demo=palavras modo=glossario    o Glossario abre com selos na mesa e nas maos, dois deles saem, e ele fecha\n## demo=palavras modo=golpe ',1),
+ ('	game.keywords.recording =','''	if args.get("modo", "") == "glossario":
+		await _look_up(players)
+		return
+	game.keywords.recording =''',1),
+ ('## Toques de qualquer duracao em','''func _look_up(players: Array) -> void:
+	mark("glossario")
+	await _push(game.b_glossary)
+	await wait(1.9)
+	for side in 2:  # o x2 sai da mesa, e a Rainha da mao e destrancada
+		players[side].field[1].main.modifiers.clear()
+	players[0].hand[2].locked = false
+	await wait(1.1)
+	await _push(game.b_options)
+	await wait(0.7)
+	await _push(game.b_glossary)
+	await wait(0.8)
+	await _tap(Vector2(540, 1050))
+	await wait(0.6)
+	if game.glossary.visible or game.menu.visible or not game.holder.visible or not game.b_ready.visible:
+		push_error("o glossario nao fechou")
+	mark("fim")
+	get_tree().quit()
+
+
+## Toques de qualquer duracao em''',1))

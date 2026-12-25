@@ -1,0 +1,55 @@
+"""Visao Celestial: a aureola vira um olho, o traco do meio e a pupila; ele varre a mesa, acha a carta, arregala e pisca como um cadeado que fecha."""
+G = Gesto(dur=2.5, batida=1.74)
+# pupila: o traco do meio dentro do olho (x, altura, tamanho)
+pupila = lambda x, z, e, g=2.3: "tracoM.x %.2f tracoM.z %.2f tracoM.estica %.2f tracoM.grosso %.2f" % (x, z - .50 - .135 * (e - 1), e, g)
+SOBR = "tracoE.x .10 tracoE.z .56 tracoE.gira %d tracoD.x -.10 tracoD.z .56 tracoD.gira %d"
+
+# recolhe
+G.k(.12, "corpo.z -.12 corpo.sz .88 corpo.sx 1.05 aureola.tomba -15 traco.sai -.04 asa.sobe -14 cabeca.z 0", "vai")
+G.k(.12, "tracoM.x 0 tracoM.z 0 tracoM.estica 1 tracoM.grosso 1 tracoE.x 0 tracoE.z 0 tracoE.gira 0 tracoD.x 0 tracoD.z 0 tracoD.gira 0 aureola.s 1")
+# abre o olho: grande e redondo; as asas viram cilios, os tracos dos lados sobrancelhas
+G.k(.36, "corpo.z .02 corpo.sz 1 corpo.sx 1 cabeca.z .16 aureola.tomba 73 aureola.s 1.30", "sai")
+G.k(.30, "tracoE.sai 0 tracoE.x .10 tracoE.z .62 tracoE.gira 24", "vai")
+G.k(.35, "tracoD.x -.10 tracoD.z .62 tracoD.gira -24", "vai")
+G.k(.42, SOBR % (24, -24), "vai")
+G.k(.40, pupila(0, 0, 1.35), "vai")
+G.k(.42, "asa.sobe 22 asa.fora .24 asa.z .10 asa.p1 12 asa.p3 -14", "vai")
+G.k(.52, "aureola.s 1.24")
+# varre: a pupila sai primeiro, a aureola vai atras
+G.k(.52, pupila(0, 0, 1.30) + " cabeca.x 0 cabeca.gira 0 aureola.vira 0")
+G.k(.64, pupila(-.29, .02, 1.25), "vai")
+G.k(.70, "cabeca.x -.14 cabeca.gira 4 aureola.vira -16 asaE.sobe 30 asaD.sobe 14", "vai")
+G.k(.86, pupila(-.32, .02, 1.25) + " cabeca.x -.16 aureola.vira -18")
+G.k(1.00, pupila(.29, .02, 1.25), "vai4")
+G.k(1.06, "cabeca.x .14 cabeca.gira -4 aureola.vira 16 asaE.sobe 14 asaD.sobe 30", "vai4")
+G.k(1.18, pupila(.32, .02, 1.25) + " cabeca.x .16 aureola.vira 18")
+# desconfia: estreita e desce ate o meio
+G.k(1.18, "aureola.tomba 73 cabeca.z .16 aureola.s 1.24 " + SOBR % (24, -24))
+G.k(1.34, "aureola.tomba 20 cabeca.x 0 cabeca.gira 0 aureola.vira 0 cabeca.z .02 asa.sobe 6 asa.fora .16", "vai")
+G.k(1.34, pupila(0, -.03, .60, 1.9), "vai")
+G.k(1.34, "tracoE.z .32 tracoE.gira 58 tracoD.z .32 tracoD.gira -58", "vai")
+G.k(1.44, "aureola.tomba 18 cabeca.z 0 " + pupila(0, -.04, .60, 1.9))
+# achou! arregala e a pupila encolhe
+G.k(1.54, "aureola.tomba 73 aureola.s 1.46 cabeca.z .20 corpo.sz 1.05 corpo.sx .98 asa.sobe 36 asa.fora .30", "sai")
+G.k(1.54, "tracoE.z .74 tracoE.gira 18 tracoD.z .74 tracoD.gira -18 " + pupila(0, -.02, .46, 1.5), "sai")
+G.k(1.66, "aureola.tomba 73 aureola.s 1.42 cabeca.z .19 corpo.z .02 corpo.sz 1.04 corpo.sx .98 asa.sobe 34 asa.fora .29 tracoE.z .72 tracoD.z .72 " + pupila(0, -.02, .46, 1.5))
+# pisca com forca: o cadeado fecha
+G.k(1.74, "aureola.tomba -22 aureola.s 1.22 cabeca.z -.04 corpo.z -.12 corpo.sz .86 corpo.sx 1.06", "entra")
+G.k(1.74, pupila(0, .02, .08, .4), "entra")
+G.k(1.79, "tracoE.z .10 tracoE.gira 52 tracoD.z .10 tracoD.gira -52", "vai")
+G.k(1.77, "asa.sobe 48 asa.fora -.06 asa.z -.04", "vai")
+G.k(1.86, "corpo.z -.08 corpo.sz .93 corpo.sx 1.03")
+G.h(1.92, "aureola cabeca corpo tracoE tracoD asa")
+G.k(1.94, pupila(0, .02, .08, .4))
+# abre satisfeito; tudo volta, e a pupila sobe por ultimo
+G.k(1.80, "aureola.sorriso 0")
+G.k(2.12, "aureola.tomba 8 aureola.s 1 aureola.sorriso .45 cabeca.z .05 corpo.z .05 corpo.sz 1.03 corpo.sx .99", "vai")
+G.k(2.08, "tracoE.x 0 tracoE.z .04 tracoE.gira -6", "vai")
+G.k(2.13, "tracoD.x 0 tracoD.z .04 tracoD.gira 6", "vai")
+G.k(2.14, "asa.sobe -10 asa.fora .05 asa.z 0 asa.p1 0 asa.p3 0", "vai")
+G.k(2.24, "tracoM.x 0 tracoM.z .11 tracoM.grosso 1 tracoM.estica 1.25", "vai")
+G.k(2.22, "tracoE.z 0 tracoE.gira 0 corpo.z 0 corpo.sz 1 corpo.sx 1")
+G.k(2.27, "tracoD.z 0 tracoD.gira 0")
+G.k(2.34, "tracoM.z -.01 tracoM.estica .94", "vai")
+G.k(2.42, "tracoM.z 0 tracoM.estica 1")
+G.k(2.5, "aureola.tomba 0 aureola.sorriso 0 cabeca.z 0 asa.sobe 0 asa.fora 0")

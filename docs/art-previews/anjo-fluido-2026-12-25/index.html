@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Anjo fluido</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#ffd76b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:28px max(3vw,16px) 56px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 14px}
+h3{font-size:22px;line-height:1.2;margin:12px 0 4px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:34px 24px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.reel{max-width:820px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Anjo fluido</h1>
+<p>As quinze animações, feitas do zero dentro do Blender e conferidas no Motion Lens, a 60 quadros por segundo. À esquerda, o Anjo grande. À direita, a partida no tamanho real do celular. Cada vídeo entra e sai do Parado como no jogo.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+<h2>As magias</h2>
+<div class="two">
+<article><video src="magic_j.mp4" poster="magic_j.jpg" controls autoplay muted loop playsinline></video><h3>J: Benção Divina</h3><p>A auréola sobe e vira um portal. Uma carta desce flutuando como pluma até a concha das asas. Ele a exibe, sorri e a abraça.</p></article>
+<article><video src="magic_q.mp4" poster="magic_q.jpg" controls autoplay muted loop playsinline></video><h3>Q: Visão Celestial</h3><p>A auréola vira um olho: o traço do meio é a pupila e os outros dois são as sobrancelhas. Ele varre a mesa, desconfia, arregala e pisca com força.</p></article>
+<article><video src="magic_k.mp4" poster="magic_k.jpg" controls autoplay muted loop playsinline></video><h3>K: Reforço Angelical</h3><p>Os três traços viram uma barra de peso. Ele puxa, treme, quase desiste, ergue tudo e mostra o muque enquanto os traços caem de volta.</p></article>
+<article><video src="monster.mp4" poster="monster.jpg" controls autoplay muted loop playsinline></video><h3>Monstro: Proteção Divina</h3><p>Ele vira um brasão: a auréola é a borda, as asas fecham como portões e os traços cravam a coroa, um, dois, três. Aguenta um golpe e sorri.</p></article>
+<article><video src="numeral.mp4" poster="numeral.jpg" controls autoplay muted loop playsinline></video><h3>Numeral 3-3-3: Benção Eterna</h3><p>Nasce como um sol em três pulsos, cada um maior que o outro. No último, os três raios tocam em roda três vezes.</p></article>
+</div>
+<h2>A batalha</h2>
+<div class="two">
+<article><video src="attack.mp4" poster="attack.jpg" controls autoplay muted loop playsinline></video><h3>Atacar</h3><p>Agarra a própria auréola, arma lá atrás e a arremessa em você. Ela volta como bumerangue e ele a veste de novo.</p></article>
+<article><video src="damage.mp4" poster="damage.jpg" controls autoplay muted loop playsinline></video><h3>Receber dano</h3><p>A pancada abre a auréola, vira o corpo e espalha os traços. Um por um, eles voltam ao lugar, e ele fecha a cara.</p></article>
+</div>
+<h2>As outras oito</h2>
+<div class="two">
+<article><video src="idle.mp4" poster="idle.jpg" controls autoplay muted loop playsinline></video><h3>Parado</h3><p>Flutua, e os traços cantam em onda. O da direita cochila, a auréola percebe, a asa dá um peteleco e ele acorda num pulo.</p></article>
+<article><video src="look.mp4" poster="look.jpg" controls autoplay muted loop playsinline></video><h3>Pensando</h3><p>Apoia o queixo na asa, de boca torta, e os traços tamborilam. O do meio tem uma ideia, a auréola se anima... e murcha.</p></article>
+<article><video src="throw_low.mp4" poster="throw_low.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 1: o mordomo</h3><p>Ergue a carta como uma bandeja, serve num arco largo e termina em reverência.</p></article>
+<article><video src="throw_spin.mp4" poster="throw_spin.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 2: a pirueta</h3><p>Torce, gira o corpo inteiro, tira a carta de trás das costas e a estala no fim da volta.</p></article>
+<article><video src="throw_high.mp4" poster="throw_high.jpg" controls autoplay muted loop playsinline></video><h3>Lançar 3: o saque</h3><p>Arma a carta lá em cima, corta para baixo e sorri de canto.</p></article>
+<article><video src="react.mp4" poster="react.jpg" controls autoplay muted loop playsinline></video><h3>Susto</h3><p>Pula de olho arregalado, se esconde atrás das asas e espia por cima antes de voltar.</p></article>
+<article><video src="laugh.mp4" poster="laugh.jpg" controls autoplay muted loop playsinline></video><h3>Venceu</h3><p>Segura o riso com as asas na boca, não aguenta e gargalha. Depois se recompõe, como se nada fosse.</p></article>
+<article><video src="hurt.mp4" poster="hurt.jpg" controls autoplay muted loop playsinline></video><h3>Perdeu</h3><p>A boca treme, os traços murcham e ele chora escondido nas asas. Espia para ver se alguém viu, capricha no drama e se sacode, ofendido.</p></article>
+</div>
+<h2>As quinze em sequência</h2>
+<div class="reel"><video src="todos.mp4" poster="idle.jpg" controls muted loop playsinline preload="metadata"></video></div>
+<h2>Fotos</h2>
+<figure><img src="fotos.jpg" alt="Uma foto de cada uma das quinze animações"><figcaption>Uma foto de cada animação.</figcaption></figure>
+<h2>Estado</h2>
+<p>Protótipo para o seu julgamento. Nada entrou no jogo. O voo da carta até a mesa é só uma indicação; no jogo vale o voo que já existe.</p>
+</main>
+<script>
+const speeds=[...document.querySelectorAll('.speed button')];
+speeds.forEach(b=>b.onclick=()=>{document.querySelectorAll('video').forEach(v=>{v.defaultPlaybackRate=v.playbackRate=+b.dataset.v});speeds.forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script>
+</body>
+</html>

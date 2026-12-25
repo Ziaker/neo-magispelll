@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Squash e stretch no Motion Lens</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#6bb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:28px max(3vw,16px) 64px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 6px}
+p{margin:0 0 14px;max-width:66ch;color:var(--soft)}
+a{color:var(--me)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+figure{margin:18px 0 0}
+figcaption{margin:0 0 6px;color:var(--soft)}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Squash e stretch no Motion Lens</h1>
+<p>O chapéu aqui é só cobaia: uma cópia rígida, animada apenas com deslocamento. Toda a deformação foi criada pela ferramenta, a partir do movimento. Nada mudou no jogo nem nas animações do Mago.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+
+<h2>Salto</h2>
+<p>Amassa antes de sair, estica na direção do voo, amassa ao tocar o chão, passa um pouco do ponto e assenta.</p>
+<video src="salto.mp4" poster="salto.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Da esquerda para a direita</figcaption><img src="salto_dir.jpg" alt="Oito momentos do salto para a direita, sem deformação e com as forças 0,35, 0,65 e 1"></figure>
+<figure><figcaption>Da direita para a esquerda</figcaption><img src="salto_esq.jpg" alt="Oito momentos do salto para a esquerda, sem deformação e com as três forças"></figure>
+
+<h2>Arrancada</h2>
+<p>Recolhe para trás com a aba plantada, dispara esticado e se embola para a frente ao frear.</p>
+<video src="arrancada.mp4" poster="arrancada.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Da esquerda para a direita</figcaption><img src="arrancada_dir.jpg" alt="Oito momentos da arrancada para a direita, sem deformação e com as três forças"></figure>
+<figure><figcaption>Da direita para a esquerda</figcaption><img src="arrancada_esq.jpg" alt="Oito momentos da arrancada para a esquerda, sem deformação e com as três forças"></figure>
+
+<h2>Destaque, sem sair do lugar</h2>
+<p>O tempo e a proporção vêm do coração que o Billy faz com as mãos, aos 22 segundos do <a href="https://www.youtube.com/watch?v=WaPLKuWWahg&amp;t=21s">vídeo de referência</a>: amassa em 5 quadros, segura, salta e assenta com um rebote só.</p>
+<video src="destaque.mp4" poster="destaque.jpg" controls autoplay muted loop playsinline></video>
+<figure><img src="destaque_folha.jpg" alt="Oito momentos do destaque, sem deformação e com as três forças"></figure>
+
+<h2>O que a ferramenta reconhece</h2>
+<p>A mesma animação, agora lida por ela. O nome de cada momento e a medida saem da análise dos vértices, sem saber como a deformação foi feita.</p>
+<video src="leitura.mp4" poster="leitura.jpg" controls autoplay muted loop playsinline></video>
+</main>
+<script>
+const buttons=[...document.querySelectorAll('.speed button')],videos=[...document.querySelectorAll('video')];
+const set=v=>{videos.forEach(x=>{x.defaultPlaybackRate=x.playbackRate=v});buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v))};
+buttons.forEach(b=>b.onclick=()=>set(+b.dataset.v));
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)videos.forEach(v=>{v.autoplay=false;v.pause()});
+</script>
+</body>
+</html>

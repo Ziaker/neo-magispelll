@@ -1,0 +1,214 @@
+"""Copia o jogo para projeto_grava e poe nele os tres jeitos de chamar a Magia Numeral."""
+import shutil
+P = ""
+R = "projeto_grava/"
+for d in ["scripts", "shaders"]:
+    shutil.copytree(P + d, R + d, dirs_exist_ok=True)
+shutil.copy("trio.gd", R + "scripts/debug/trio.gd")
+shutil.copy("scrawl.gd", R + "scripts/debug/scrawl.gd")
+for f in ["rabisco", "laje", "olho", "astrolabio", "espelho"]:
+    shutil.copy(f + ".gdshader", R + "shaders/" + f + ".gdshader")
+
+
+def sub(p, *prs):
+    s = open(R + p, encoding="utf-8", newline="").read().replace("\r\n", "\n")
+    for a, b in prs:
+        assert s.count(a) == 1, (p, a, s.count(a))
+        s = s.replace(a, b)
+    open(R + p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+sub("scripts/ui/main.gd",
+    ("config.numerals_only = true", "config.numerals_only = false"),
+    ("var pacer: Pace\n", "var pacer: Pace\nvar lifted := {}\n"),
+    ("	if hand[i] == selected:\n		pos += Vector3(0, 0.13, 0.12)\n", "	pos.y += (0.082 + k * k * 0.0030) * lifted.get(hand[i], 0.0)\n	if hand[i] == selected:\n		pos += Vector3(0, 0.13, 0.12)\n"))
+sub("shaders/card.gdshader",
+    ("uniform float base = -1.0;", "uniform float pale = 0.0;            // o numero fica quase branco\nuniform float base = -1.0;"),
+    ("	vec3 col = mix(paper.rgb, hot, max(mark, side * 0.75 * rim));", "	if (pale > 0.0 && UV.x > 0.055 && UV.x < 0.50 && UV.y > 0.045 && UV.y < 0.315)\n		hot = mix(hot, vec3(1.0), 0.88 * pale);\n	vec3 col = mix(paper.rgb, hot, max(mark, side * 0.75 * rim));"))
+sub("scripts/debug/demo.gd", ("func virada() -> void:", '''func trio() -> void:
+	await _until_strategy()
+	rig(game.engine, 1, [5, 11, 2, 9, 3, 10, 4, 6])
+	refill(game, [8, 2, 6, 8, 4, 11, 8, 3])
+	game.script_ranks["hold"] = true
+	await wait(0.5)
+	var ask := Trio.new().build(game)
+	game.ui.add_child(ask)
+	mark("aparece")
+	await wait(1.3)
+	mark("ativa")
+	await _glide(ask.hot(), 0.35)
+	if not ask._has_point(finger.position):
+		push_error("o toque nao pega")
+	ask.press()
+	get_tree().create_timer(0.12).timeout.connect(func(): finger.visible = false)
+	await ask.sweep(args["modo"])
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(ask.rows))
+		f.close()
+	await wait(1.7)
+	get_tree().quit()
+
+
+func virada() -> void:'''))
+
+sub("shaders/chalk.gdshaderinc", ("(front > 50.0 ? 0.38 : 0.45)", "(front > 50.0 ? 0.42 - (front - 99.0) * 0.04 : 0.45)"))
+
+sub("scripts/ui/voice.gd", ("var was := Vector2(540, 900)", "var mid_y := 820.0\nvar was := Vector2(540, 900)"), ("lerpf(820.0, 795.0", "lerpf(mid_y, 795.0"))
+sub("scripts/debug/demo.gd", ("func virada() -> void:", '''## Uma carta ja deitada no campo, so para a cena.
+func _lies(who: int, slot: int, label: String, shown: bool, sideways := false) -> void:
+	var c := Card.new().setup(1, 0, who)
+	c.become(label)
+	c.revealed = shown
+	c.conceal(not shown)
+	game.add_child(c)
+	(game.extra if sideways else game.field)[who][slot] = c
+	c.spot = Arena.slot_pos(who, slot)
+	c.global_transform = game.slot_xf(who, slot, sideways, shown)
+	c.lie_down(c.global_position.y)
+
+
+## A Magia Numeral inteira. de=0: voce ativa; de=1: o oponente ativa. fim=1, 2 ou 3: o que vem depois do golpe.
+func numeral() -> void:
+	await _until_strategy()
+	var who := int(args.get("de", "0"))
+	rig(game.engine, 1, [5, 11, 2, 9, 3, 10, 4, 6] if who == 0 else [8, 8, 8, 4, 11])
+	refill(game, [8, 2, 6, 8, 4, 11, 8, 3] if who == 0 else [2, 6, 11, 4, 9])
+	game.script_ranks["hold"] = true
+	var labels := ["7♠", "K♥", "4♦", "A♣", "J♥"] if who == 0 else ["5♠", "9♦", "Q♥", "9♠", "9♣", "3♦"]
+	while game.foe_hand.size() > labels.size():
+		game.foe_hand.pop_back().free()
+	while game.foe_hand.size() < labels.size():
+		game._foe_draws(1)
+	for i in labels.size():
+		game.foe_hand[i].become(labels[i])
+	_lies(1 - who, 0, "6♠", false)
+	_lies(1 - who, 0, "3♥", false, true)
+	_lies(1 - who, 1, "10♣", true)
+	_lies(1 - who, 2, "5♥", false)
+	await wait(0.6)
+	var ask := Trio.new()
+	ask.side = who
+	ask.after = args["fim"]
+	ask.build(game)
+	game.ui.add_child(ask)
+	if who == 0:
+		await wait(1.1)
+		mark("ativa")
+		await _glide(ask.hot(), 0.35)
+		ask.press()
+		get_tree().create_timer(0.12).timeout.connect(func(): finger.visible = false)
+	else:
+		ask.busy = true
+		await wait(0.5)
+		mark("ativa")
+		ask.nines.assign(game.foe_hand.filter(func(c: Card) -> bool: return c.label.begins_with("9")))
+		for c in ask.nines:
+			c.conceal(false)
+	await ask.sweep("2")
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(ask.rows))
+		f.close()
+	await wait(0.9)
+	mark("fim")
+	get_tree().quit()
+
+
+func virada() -> void:'''))
+
+DEBUGS = '''## EFEITO: so o que vem depois do golpe da Magia Numeral. de=0 ou 1, fim=1, 2 ou 3.
+func depois() -> void:
+	await _until_strategy()
+	var who := int(args.get("de", "0"))
+	refill(game, [2, 6, 4, 11, 3])
+	game.script_ranks["hold"] = true
+	var labels := ["7♠", "K♥", "4♦", "A♣", "J♥"] if who == 0 else ["5♠", "Q♥", "3♦"]
+	while game.foe_hand.size() > labels.size():
+		game.foe_hand.pop_back().free()
+	for i in labels.size():
+		game.foe_hand[i].become(labels[i])
+	_lies(1 - who, 0, "6♠", false)
+	_lies(1 - who, 0, "3♥", false, true)
+	_lies(1 - who, 1, "10♣", true)
+	_lies(1 - who, 2, "5♥", false)
+	var cards: Array[Card] = []
+	for i in 3:
+		_lies(who, i, ["9♦", "9♠", "9♣"][i], true)
+		cards.append(game.field[who][i])
+	var ask := Trio.new()
+	ask.side = who
+	ask.after = args["fim"]
+	ask.build(game)
+	game.ui.add_child(ask)
+	await wait(0.5)
+	mark("efeito")
+	await ask.only_after(cards)
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(ask.rows))
+		f.close()
+	mark("fim")
+	get_tree().quit()
+
+
+## EFEITO: so a explosao da carta ja revelada, na mao dele e depois na sua.
+func explosao() -> void:
+	await _until_strategy()
+	refill(game, [2, 5, 6, 7, 4, 1, 0, 3])
+	_expose(5)
+	var rows := {}
+	_orbiting(rows)
+	await wait(0.5)
+	mark("efeito")
+	for who in 2:
+		var prey: Card = game.foe_hand[5] if who == 0 else game.hand[4]
+		var j := Card.new().setup(10, 0, who)
+		game.add_child(j)
+		var r := Runes.new()
+		r.only_end = true
+		game._spell = r
+		game._flying += 1
+		game.foe_open = 1.0
+		await r.play(game, j, prey, true)
+		game._held.erase(prey)
+		game._spell = null
+		game._flying -= 1
+		j.free()
+		await wait(0.5)
+	mark("fim")
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(rows))
+		f.close()
+	get_tree().quit()
+
+
+## MAGIA: o J direto em uma carta ja revelada, pelas regras. de=0: voce; de=1 (com foe=mago): o oponente.
+func descarte() -> void:
+	await _until_strategy()
+	refill(game, [2, 10, 6, 7, 4, 5, 0, 3])
+	var who := int(args.get("de", "0"))
+	if who == 1:
+		rig(game.engine, 1, [5, 10, 2, 9, 3, 6, 4, 7])
+	await wait(0.3)
+	mark("magia")
+	if who == 0:
+		var target := _expose(5)
+		await _tap(_hand_point(10))
+		await wait(0.3)
+		await _tap(_over(target))
+		await _spelled(target, false)
+	else:
+		var target: Card = game.hand[5]
+		target.revealed = true
+		game.engine.state.players[0].hand.filter(func(c: CardData) -> bool: return c.id == target.id)[0].revealed = true
+		var magic: CardData = game.engine.state.players[1].hand.filter(func(c): return c.rank == CardData.JACK)[0]
+		game.foe_casts({"type": "magic", "player": 1, "card": magic.id, "target": target.id})
+		await _spelled(target, false)
+	mark("fim")
+	get_tree().quit()
+
+
+func virada() -> void:'''
+sub("scripts/debug/demo.gd", ("func virada() -> void:", DEBUGS))

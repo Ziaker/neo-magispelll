@@ -4,7 +4,7 @@ render_mode cull_back, unshaded, shadows_disabled;
 
 #include "res://shaders/chalk.gdshaderinc"
 
-const vec2 GRID = vec2(9.0, 7.0);
+const vec2 GRID = vec2(9.0, 8.0);
 
 uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 cell = vec2(0.0);
@@ -26,6 +26,8 @@ uniform float lift = 0.0;     // altura da onda da mesa debaixo dela
 // (1 = 2 ... 9 = 10) e copy = quanto do numero e do A pequeno ja tomou o lugar do A.
 uniform vec4 prey = vec4(0.0);      // carta alvo: contorno firme na cor de quem lanca (a = ligado)
 uniform vec4 cut_a = vec4(0.0);     // corte: normal, distancia ao centro e se esta ligado
+uniform vec4 cuts[4];               // caco: os cortes, no mesmo formato, que o separam dos outros quatro
+uniform float pale = 0.0;            // o numero fica quase branco
 uniform float base = -1.0;
 uniform float to_rank = 0.0;
 uniform float copy = 1.0;
@@ -68,6 +70,8 @@ void fragment() {
 	float mark = smoothstep(0.30, 0.62, t.r) * step(t.g, reveal * 1.02);
 	float side = solid * step(0.30, reveal);
 	vec3 hot = mix(ink.rgb, vec3(1.0), 0.55 * glow);
+	if (pale > 0.0 && UV.x > 0.055 && UV.x < 0.50 && UV.y > 0.045 && UV.y < 0.315)
+		hot = mix(hot, vec3(1.0), 0.88 * pale);
 	vec3 col = mix(paper.rgb, hot, max(mark, side * 0.75 * rim));
 	// Quando a carta carrega, riscos nervosos avancam da borda para dentro, mais curtos no canto do
 	// numero. No clarao eles tomam a carta inteira.
@@ -94,6 +98,13 @@ void fragment() {
 		float d = dot(place, cut_a.xy) - cut_a.z + torn;
 		whole *= step(0.0, d);
 		col = mix(col, vec3(1.0), step(d, 0.022));
+	}
+	for (int i = 0; i < 4; i++) {
+		if (cuts[i].w > 0.0) {
+			float d = dot(place, cuts[i].xy) - cuts[i].z + torn;
+			whole *= step(0.0, d);
+			col = mix(col, mix(ink.rgb, vec3(1.0), 0.6), step(d, 0.024));
+		}
 	}
 	ALBEDO = mix(col, col * 0.30, dim);
 	// O papel vem depois do traco, aos poucos: carta que ainda nao foi desenhada nao tapa nada.

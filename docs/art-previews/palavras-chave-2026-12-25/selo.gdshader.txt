@@ -1,0 +1,25 @@
+shader_type spatial;
+// Uma palavra-chave desenhada na carta: R = traco, G = ordem em que ele e feito, B = papel.
+render_mode cull_back, unshaded, shadows_disabled;
+#include "res://shaders/chalk.gdshaderinc"
+uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float cell = 0.0;
+uniform vec4 ink : source_color = vec4(1.0);
+uniform vec4 paper : source_color = vec4(0.03, 0.035, 0.043, 1.0);
+uniform float drawn = 0.0;
+uniform float front = 0.0;
+uniform float lift = 0.0;
+void vertex() {
+	vec4 p = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	p.y += lift;
+	POSITION = in_front(PROJECTION_MATRIX, VIEW_MATRIX * p, front);
+}
+void fragment() {
+	float b = boil(TIME);
+	vec2 uv = UV + (vec2(vnoise(UV * 9.0 + b * 3.1), vnoise(UV * 9.0 + 40.0 + b * 2.3)) - 0.5) * 0.014;
+	vec3 t = texture(atlas, vec2((cell + clamp(uv.x, 0.004, 0.996)) / 9.0, uv.y)).rgb;
+	float mark = smoothstep(0.30, 0.62, t.r) * step(t.g, drawn * 1.02) * step(0.001, drawn);
+	ALBEDO = mix(paper.rgb, ink.rgb, mark);
+	ALPHA = max(mark, step(0.3, t.b) * step(0.001, drawn));
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}

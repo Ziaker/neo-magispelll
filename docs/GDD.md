@@ -153,7 +153,11 @@ Entre os combates, os jogadores podem ativar magias de Combate e efeitos de Mons
 
 **Slot vazio pode ser escolhido e vale 1.**
 
-Quando o jogador tem só uma carta possível no campo, ou nenhuma, a escolha do slot é automática. Com 2 ou mais, ele escolhe.
+Com 2 cartas ou mais no campo, o jogador escolhe o slot. Com uma ou nenhuma, vale o **ritmo do combate**, que ele troca quando quiser no ícone flutuante da tela:
+
+- **Pausar** (padrão): o jogo espera o jogador tocar em "Lutar". A pausa também serve para usar magias de Combate.
+- **Pular:** a escolha é automática, sem espera.
+- **Escolher slot:** o jogador escolhe mesmo assim, e pode ser um slot vazio.
 
 **Depois de cada combate:** as cartas dos dois slots que lutaram vão para o descarte, vencendo ou perdendo. Torres e Broto seguem regras próprias (11.2 e 9.4).
 
@@ -194,11 +198,13 @@ Para cada carta do slot, nesta ordem:
 
 1. **Anúncio.** Toda magia é anunciada e revelada aos dois jogadores, mesmo quando o oponente não pode reagir.
 2. **Alvejar.** Só nas magias que pedem um ou mais alvos: eles são escolhidos aqui, antes do efeito. Arrastar a magia direto até o alvo também vale: o alvo já fica escolhido ao soltar, e o anúncio toca em seguida.
-3. **Aviso com timer.** É a opção [Pausa após magias](#122-opções-da-partida). Só aparece se ela estiver ligada, em toda magia, antes da reação e do efeito.
+3. **Aviso com timer.** É a opção [Pausa após magias](#122-opções-da-partida). Só aparece se ela estiver ligada, em toda magia J, Q e K, antes da reação e do efeito.
 4. **Reação.** Só com a variante [Reações](#114-reações) ligada, e só se o oponente puder reagir. Vem logo depois da escolha do alvo.
 5. **Efeito.** Acontece se a magia não foi anulada.
 
-Magia Numeral e efeito de Monstro: **[P-15]**.
+**Magia Numeral:** é anunciada, mas não aceita reação nem tem aviso com timer. Do anúncio, vai direto para o efeito, como no original.
+
+Efeito de Monstro: **[P-15]**.
 
 ---
 
@@ -471,7 +477,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - Quantidade de cartas na mão e limite, baralho e Cemitério (consultável).
 - Prontidão dos dois jogadores.
 - Efeitos em vigor e quanto duram; a última magia de cada jogador.
-- Estados da carta: Revelada, Ás Transformado, Trancada, Congelada, Fusão, Proteção Divina, Spotlight e marcadores.
+- **Palavras-chave** (estados da carta): Revelada, Ás Transformado, Trancada, Congelada, Fusão, Proteção Divina, Spotlight (+ e −) e marcadores. No original, cada uma é um selo com ícone na carta, que explica o que significa; vários podem aparecer juntos. Segurar uma carta do campo por 1,5 s abre a inspeção, com todos os efeitos e a conta do valor. No Neo o visual é o **Selo** (escolhido em 2026-12-25): selos redondos carimbados na borda esquerda da carta; segurar a carta a traz para perto, com o nome e a explicação de cada selo ao lado. Cada palavra-chave tem uma cor só dela (escolhida em 2026-12-25): Revelada turquesa `3FE0D0`, Ás Transformado verde `6CD67A`, Trancada laranja-dourado `F0A92E`, Proteção Divina rosa `FF9BD5`, Fusão roxo `B184FF`, Spotlight + amarelo-limão `F4EC4A`, Spotlight − cinza `9BA0B5`, Fúria Selvagem laranja forte `FF7A2F`. Na carta oculta o selo fica no verso e passa para a face quando ela vira no combate. O toque longo está em 0,30 s, como no protótipo (no original, 1,5 s); o tempo ainda não foi confirmado. **Glossário** (pedido em 2026-12-25): botão abaixo de Opções que mostra o que cada palavra-chave faz, com as que o jogador não vê em nenhuma carta escurecidas. Contam os dois campos e as duas mãos (na do oponente, só as reveladas). Um botão no próprio Glossário oculta as que não estão à vista e volta a mostrar todas; a escolha fica guardada e o jogo começa mostrando todas. Está no jogo, aprovado pelo criador em 2026-12-25.
 - Valor final da carta com a conta detalhada: **verde** se subiu, **vermelho** se caiu.
 - **Inspeção:** segurar uma carta do campo por 1,5 s abre a carta ampliada com cada efeito explicado e pausa o jogo. Não vale para cartas ocultas da IA.
 - Log de ações filtrável, usando os nomes dos personagens.
@@ -529,7 +535,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 |---|---|---|---|---|
 | Mago | `#4A90E2` | `#6BB6FF` | Varinha | Portal girando com runas e anéis de energia |
 | Besta | `#E24A4A` | `#FF6B6B` | Rosto da besta | Rasgos de garra, mordida e tremor errático |
-| Anjo | `#E2B84A` | `#FFD76B` | Auréola | Colunas de luz, penas e clarão |
+| Anjo | `#E2B84A` | `#FFD76B` | Auréola com 3 traços e duas asas | Colunas de luz, penas e clarão |
 | Mosqueteiro | `#8C9199` | `#C3C9D1` | Mira | Projéteis e ricochete |
 | Palhaço | `#3B4CCB` | `#E23F5C` | Chapéu de bobo | Fumaça e riso; azul e vermelho sem degradê |
 | Piromante | `#CC5500` | `#FF8033` | Chama | Fogo; a carta queima e se despedaça |
@@ -559,6 +565,16 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 24/12/2026 | **Contra-ataque = Corte:** a carta de quem reage sai da mão girando e corta a magia ao meio. |
 | 24/12/2026 | **Q do Mago = Redesenho (versão original):** a Rainha se desfaz em dois traços de giz, que apagam os dois desenhos e os refazem trocados. A versão com círculos mágicos foi descartada. |
 | 24/12/2026 | **Escolhas da Substituição Arcana = tudo por toque:** magia, numeral e slot, nessa ordem. |
+| 24/12/2026 | **Giro aprovado e encerrado:** o arremesso da carta da mão para o campo fica como está no jogo, em todos os casos. Isso inclui os que o Motion Lens ainda acusa: as [16 quinas](art-previews/quinas-do-giro-2026-12-24/index.html) e as 8 saídas fora da direção da mão. |
+| 24/12/2026 | **K do Mago = Enxame:** o Rei explode em sete mísseis mágicos de luz, que giram em roda e disparam em rajada; o último estoura o reforço. |
+| 24/12/2026 | **Ícone do ritmo do combate = Leque:** fica flutuando à esquerda, abaixo do baralho. Um toque abre os outros dois modos com o nome, e outro toque escolhe. |
+| 24/12/2026 | **No máximo 3 figuras por personagem:** o desenho de cada personagem tem até 3 figuras diferentes, e não mais. Peças iguais contam juntas como uma figura. Exemplo, o Anjo: a auréola, os 3 traços e as duas asas são 3 figuras. |
+| 24/12/2026 | **Ícone do Anjo = Dos lados:** auréola pequena e fina, 3 traços finos acima dela e duas asas pequenas, uma de cada lado, sem encostar na auréola. É a opção 3 da [folha](art-previews/icone-anjo-2026-12-24/anjo-folha-2.png) e do [vídeo](art-previews/icone-anjo-2026-12-24/icone-anjo-2.mp4). As opções Embaixo e Abertas foram descartadas. |
+| 24/12/2026 | **Entrada da Magia Numeral = Guilhotina (base):** uma a uma, as três cartas saltam da mão e param em pé no ar, cada uma acima do seu slot; sobem mais um pouco e despencam juntas, em um golpe só. [Vídeo](art-previews/magia-numeral-2026-12-24/guilhotina.mp4). |
+| 24/12/2026 | **Entrada extra da Magia Numeral = Por baixo da mesa:** as três cartas mergulham na mesa, correm por baixo dela como calombos e rompem para cima nos slots, antes de bater juntas. É uma alternativa à Guilhotina: o jogador escolhe qual das duas usar, antes da partida. [Vídeo](art-previews/magia-numeral-2026-12-24/por-baixo-da-mesa.mp4). |
+| 24/12/2026 | **Equipamento de efeitos:** antes da partida, o jogador equipa um efeito para cada tipo: lançamento da carta, chegada ao slot, Magia Numeral, fonte e outros futuros. Cada efeito vale para o personagem escolhido ou, se for universal, para todos. A fonte é universal. A tela é a **Roda** (escolhida entre três): quatro abas mostram o que está equipado, as opções da aba aberta giram numa roda e a do alto é a equipada; cada escolha se demonstra na mesa. Abre antes de cada partida, inclusive na revanche. Lançamento e Chegada saíram do menu Opções: só se escolhem na Roda. |
+| 24/12/2026 | **Efeito da Visão Arcana = Olho:** as três cartas se fundem numa linha, que se abre num olho gravado, com a estrela do verso das cartas do Mago na pupila. Ele olha para o campo do oponente, e as cartas voltam para a mão; depois percorre a mão, e cada carta se revela quando é vista. Fecha, e as três vão para o Cemitério. [Vídeo](art-previews/magia-numeral-2026-12-24/olho.mp4). Onda, Números e Mesa que tomba foram descartadas porque não têm nada de visão nem de arcano; o processo está em [mesa-que-tomba.md](prompts/mesa-que-tomba.md) e [onda-e-numeros.md](prompts/onda-e-numeros.md). |
+| 24/12/2026 | **Piromante:** os efeitos dele usarão a ideia do Cometa e dos Três dardos, as outras duas opções do K do Mago: [receita dos dois](prompts/misseis-magicos.md). |
 | 23/12/2026 | O círculo rotatório de runas não foi usado no anúncio e ficou guardado para uso futuro: [prompt do círculo arcano](prompts/circulo-arcano.md). |
 
 ---
@@ -605,4 +621,4 @@ P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre ca
 - **P-10 · Reagir com carta congelada.** Hoje pode, embora ela não possa ser ativada. Deve poder?
 - **P-11 · Criogênese.** O texto fala em congelar "a próxima magia" comprada; o jogo congela todas as do turno. Qual vale?
 - **P-12 · Bola de Fogo em slot vazio.** Hoje pode ser mirada e é gasta sem efeito. Deve ser impedida?
-- **P-15 · Anúncio de Magia Numeral e de Monstro.** Nenhum dos dois aceita reação. Eles também são anunciados como as magias J, Q e K?
+- **P-15 · Anúncio do efeito de Monstro.** Ele não aceita reação. Também é anunciado como as magias J, Q e K? (A parte da Magia Numeral foi respondida em 24/12/2026: é anunciada, sem reação e sem timer.)

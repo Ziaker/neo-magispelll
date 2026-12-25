@@ -1,0 +1,967 @@
+class_name Trio
+extends Control
+## Prototipo: enquanto a Magia Numeral pode ser usada, as tres cartas sobem com borda rabiscada e
+## numero claro, e um botao se risca na mesa, deitado abaixo dos slots. Igual para todo personagem.
+
+signal pressed
+
+const TITLE := "Magia Numeral"
+const MID := Vector3(0, 0.012, 2.46)
+const HALF := Vector2(2.02, 0.46)  ## a mesma largura dos tres slots
+
+var game: Node3D
+var side := 0                  ## quem ativa: 0 = voce, 1 = o oponente
+var k := 0.0                   ## 0 = ausente, 1 = inteiro
+var hit := 0.0
+var held := 1.0                ## a borda fica nas cartas ate elas sairem da mao
+var busy := false              ## ja foi ativada
+var on := false
+var nines: Array[Card] = []
+var frames: Array[Scrawl] = []
+var slab := MeshInstance3D.new()
+var text := Label3D.new()
+var _mat := ShaderMaterial.new()
+var _tw: Tween
+
+
+func build(main: Node3D) -> Trio:
+	game = main
+	size = main.vs
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := HALF + Vector2(0.08, 0.08)
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		st.set_uv(c * h)
+		st.add_vertex(Vector3(c.x * h.x, 0, c.y * h.y))
+	slab.mesh = st.commit()
+	_mat.shader = preload("res://shaders/laje.gdshader")
+	_mat.set_shader_parameter("half_size", HALF)
+	_mat.set_shader_parameter("ink", Kit.CREAM)
+	_mat.set_shader_parameter("paper", Kit.VOID)
+	slab.material_override = _mat
+	slab.position = MID
+	text.text = TITLE
+	text.font = Kit.FONT
+	text.font_size = 128
+	text.outline_size = 0
+	text.pixel_size = 0.0036
+	text.modulate = Kit.CREAM
+	text.shaded = false
+	text.rotation.x = -PI * 0.5
+	text.scale = Vector3(1, 1.35, 1)  # deitada, a letra encurta: devolve parte da altura
+	text.position = Vector3(0, 0.004, 0)
+	text.render_priority = 1
+	slab.add_child(text)
+	game.arena.add_child(slab)
+	return self
+
+
+func can() -> bool:
+	return not busy and game.phase == game.Phase.STRATEGY and game._flying == 0 and game._spell == null \
+			and game.dragging == null and game.engine.check({"type": "numeral", "player": 0}) == ""
+
+
+func _process(_delta: float) -> void:
+	var now := can()
+	if now != on and not busy:
+		on = now
+		if on:
+			var ids: Array = game.engine.numeral_cards(0).map(func(c: CardData) -> int: return c.id)
+			nines.assign(game.hand.filter(func(c: Card) -> bool: return c.id in ids))
+			for f in frames:
+				f.queue_free()
+			frames.clear()
+			for i in nines.size():
+				frames.append(Scrawl.new().wrap(nines[i], i))
+			game.fx.sfx("card-flip", 1.5, -13.0)
+		_to(1.0 if on else 0.0, 0.75 if on else 0.18)
+	for f in frames:
+		f.drawn = k if not busy else held
+	for c in nines:
+		c.param("pale", k if not busy else 1.0)
+		if not busy:
+			game.lifted[c] = k
+	_mat.set_shader_parameter("drawn", k)
+	_mat.set_shader_parameter("hit", hit)
+	slab.visible = k > 0.0
+	text.modulate = Color(Kit.CREAM.lerp(Kit.VOID, clampf(hit * 1.6, 0.0, 1.0)), smoothstep(0.55, 0.95, k))
+
+
+func _to(goal: float, time: float) -> void:
+	if _tw != null:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_property(self, "k", goal, time).set_trans(Tween.TRANS_SINE)
+
+
+func hot() -> Vector2:
+	return game.rig.unproject_position(slab.global_position)
+
+
+## O toque vale dentro do contorno, na perspectiva em que ele aparece.
+func _has_point(p: Vector2) -> bool:
+	if k < 0.6 or busy:
+		return false
+	var poly := PackedVector2Array()
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		poly.append(game.rig.unproject_position(slab.global_transform * Vector3(c.x * HALF.x, 0, c.y * HALF.y)))
+	return Geometry2D.is_point_in_polygon(p, poly)
+
+
+func press() -> void:
+	busy = true
+	on = false
+	game.fx.sfx("card-play", 0.8, -8.0)
+	hit = 1.0
+	var tw := create_tween()
+	tw.tween_property(self, "hit", 0.0, 0.26).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_callback(func() -> void: _to(0.0, 0.24)).set_delay(0.10)
+	pressed.emit()
+
+
+var rows := {}                 ## a gravacao que vai para o Motion Lens
+var _view: Transform3D
+var _from: Array[Transform3D] = []
+var _to_slot: Array[Transform3D] = []
+var _hand := 1.0               ## distancia da mao ate a camera
+
+
+var after := ""                ## o que vem depois do golpe: 1 = mare, 2 = numeros, 3 = mesa
+
+
+## Tres movimentos sem nada em comum: 1 = martelo, 2 = guilhotina, 3 = por baixo da mesa.
+## Cada carta tem a sua lista de passos: [segundo, embalo (0 = para ali), lugar, tamanho, giro, recuo, deitada].
+func sweep(mode: String) -> void:
+	_view = game.rig.goal
+	_hand = game.HAND_DEPTH - 0.27 * Rig.FAR
+	for i in 3:
+		game._held[nines[i]] = true
+		_from.append(nines[i].global_transform)
+		_to_slot.append(game.slot_xf(side, i, false, true))
+	match mode:
+		"1": await _hammer()
+		"2": await _guillotine()
+		"3": await _under()
+	if after != "":
+		await _after()
+	else:
+		await get_tree().create_timer(0.45).timeout
+	game._flying -= 3
+	for c in nines:
+		game._held.erase(c)
+	game._update_ready()
+
+
+## So o que vem depois do golpe, com as tres ja no campo.
+func only_after(cards: Array[Card]) -> void:
+	busy = true
+	nines = cards
+	_view = game.rig.goal
+	_hand = game.HAND_DEPTH - 0.27 * Rig.FAR
+	for i in 3:
+		_to_slot.append(game.slot_xf(side, i, false, true))
+	await _after()
+
+
+# --------------------------------------------------------------- as tres ideias
+
+## As tres viram uma carta so, enorme, que bate como um martelo. Do golpe saem as tres, cada uma para o seu slot.
+func _hammer() -> void:
+	var keys := []
+	var big := _to_slot[1].basis.get_scale().x * 1.95
+	for i in 3:
+		var j := i - 1.0
+		var at: Vector2 = game.rig.to_px(_from[i].origin)
+		var a := _spot(Vector2(540 + j * 26, 1330 - absf(j) * 6), _hand * 1.05)
+		var b := _spot(Vector2(540 + j * 9, 1050 - j * 7), _hand * 1.15)
+		var c := _spot(Vector2(540 + j * 6, 960 - j * 7), _hand * 1.10)
+		var d := _spot(Vector2(540 + j * 6, 935 - j * 7), _hand * 1.08)
+		keys.append([_start(i), [0.09, 0.0, _spot(at + Vector2(-j * 14, 34), _hand), _wide(178, _hand), j * 0.05, 0.10, 0.0],
+			[0.27, 0.9, a, _wide(235, _hand * 1.05), -j * 0.10, 0.0, 0.0], [0.43, 0.7, b, _wide(400, _hand * 1.15), -j * 0.02, 0.10, 0.0],
+			[0.60, 0.35, c, _wide(480, _hand * 1.10), 0.0, 0.42, 0.0], [0.70, 0.0, d, _wide(496, _hand * 1.08), 0.0, 0.50, 0.0],
+			[0.83, 1.5, _to_slot[1].origin + Vector3(0, 0.02 * (i + 1), 0.10), big, 0.0, 0.0, 1.0]])
+	var cues := [[0.13, func() -> void: _flick(0.8)], [0.27, _let_go], [0.30, func() -> void: _clap()], [0.70, func() -> void: _trails(0.83)]]
+	await _run(keys, 0.83, cues)
+	_blow(false)
+	await get_tree().create_timer(0.07).timeout
+	var split := []
+	for i in 3:
+		var here := nines[i].global_transform
+		split.append([[0.0, 0.0, here.origin, here.basis.get_scale().x, 0.0, 0.0, 1.0],
+			[0.13, 0.6, here.origin.lerp(_to_slot[i].origin, 0.72) + Vector3(0, 0.42, 0), lerpf(here.basis.get_scale().x, _to_slot[i].basis.get_scale().x, 0.78), 0.0, 0.0, 1.0],
+			[0.24, 1.0, _to_slot[i].origin, _to_slot[i].basis.get_scale().x, 0.0, 0.0, 1.0]])
+	await _run(split, 0.24, [], 0.84)
+	_rest(1.16)
+	game.fx.sfx("card-play", 0.75, -5.0)
+
+
+## Uma, duas, tres: cada carta salta e fica em pe no ar sobre o seu slot. Um suspiro, e as tres caem juntas.
+func _guillotine() -> void:
+	var keys := []
+	var cues := [[0.20, _let_go]]
+	for i in 3:
+		var j := i - 1.0
+		var l := i * 0.10
+		var at: Vector2 = game.rig.to_px(_from[i].origin)
+		var over := _to_slot[i].origin + (Vector3(0, 1.75, 0.55) if side == 0 else Vector3(0, 1.15, 0.40))
+		var k := [_start(i)]
+		if i > 0:
+			k.append([l, 0.0, _from[i].origin, _from[i].basis.get_scale().x, _roll(i), 0.0, 0.0])
+		k.append_array([[0.07 + l, 0.0, _spot(at + Vector2(0, 46), _hand) if side == 0 else _from[i].origin - _view.basis.y * 0.14, _wide(182, _hand) if side == 0 else _from[i].basis.get_scale().x * 1.05, _roll(i) * 0.5, 0.22, 0.0],
+			[0.27 + l, 0.35, over + Vector3(0, 0.20, 0), 1.16, 0.0, -0.14, 0.0], [0.36 + l, 0.0, over, 1.16, 0.0, 0.0, 0.0],
+			[0.63, 0.0, over + Vector3(0, 0.02, 0), 1.16, 0.0, 0.0, 0.0],
+			[0.77, 0.35, over + Vector3(0, 0.46, 0.30), 1.24, 0.0, 0.36, 0.0], [0.84, 0.0, over + Vector3(0, 0.50, 0.34), 1.25, 0.0, 0.40, 0.0],
+			[0.97, 1.6, _to_slot[i].origin, _to_slot[i].basis.get_scale().x, 0.0, 0.0, 1.0]])
+		keys.append(k)
+		cues.append([0.09 + l, func() -> void: _flick(0.95 + 0.14 * i)])
+		cues.append([0.31 + l, func() -> void:
+			game.fx.burst(nines[i].global_position + _view.basis.z * -0.1, 1.15, Kit.hot(side, 0.35), 0.18, false, 13.0)
+			game.fx.sfx("card-play", 0.95 + 0.12 * i, -9.0)
+			game.rig.shake(0.05, 0.12)])
+	cues.append([0.84, func() -> void: _trails(0.97)])
+	await _run(keys, 0.97, cues)
+	_blow()
+
+
+## As cartas mergulham na mesa, correm por baixo dela como tres calombos, a mesa incha e elas rompem para cima.
+func _under() -> void:
+	var keys := []
+	var dive := 3.0
+	for i in 3:
+		var at: Vector2 = game.rig.to_px(_from[i].origin)
+		var x := _to_slot[i].origin.x
+		var s := _to_slot[i].basis.get_scale().x
+		keys.append([_start(i), [0.08, 0.0, _spot(at + Vector2(0, 30), _hand), _wide(180, _hand), _roll(i) * 0.6, 0.12, 0.0],
+			[0.24, 0.5, Vector3(x, 1.55, dive + 0.1), 0.86, 0.0, 0.10, 0.0], [0.36, 1.2, Vector3(x, -0.95, dive - 0.25), 0.86, 0.0, -0.25, 0.0],
+			[0.37, 0.0, Vector3(x, -1.0, dive - 0.3), 0.86, 0.0, 0.0, 0.0], [0.86, 0.0, _to_slot[i].origin + Vector3(0, -0.85, 0.2), 1.0, 0.0, 0.0, 0.0],
+			[1.02, 0.45, _to_slot[i].origin + Vector3(0, 1.75, 0.55), 1.20, 0.0, 0.20, 0.0], [1.12, 0.0, _to_slot[i].origin + Vector3(0, 2.05, 0.7), 1.24, 0.0, 0.40, 0.0],
+			[1.24, 1.6, _to_slot[i].origin, s, 0.0, 0.0, 1.0]])
+		nines[i].param("sunk", 1.0)
+	var tunnel := func(t: float) -> void:
+		for c in nines:
+			c.visible = t < 0.325 or t > 0.862
+			if t > 0.27 and t < 0.5:
+				c.front = 0.8  # mergulhando, ja nao passa por cima do painel
+		if t < 0.29 or t > 0.96:
+			return
+		for i in 3:
+			var run := smoothstep(0.31 + 0.015 * i, 0.64 + 0.015 * i, t)
+			var z := lerpf(dive - 0.1, _to_slot[i].origin.z, run)
+			var tall := 0.42 * smoothstep(0.29, 0.40, t) + 0.33 * run + 0.75 * smoothstep(0.66, 0.85, t)
+			if t > 0.70 and t < 0.87:
+				tall += 0.07 * sin(t * 170.0 + i * 2.0)
+			tall *= 1.0 - smoothstep(0.88, 0.96, t)
+			game.arena._waves[i] = Vector4(_to_slot[i].origin.x, z, 0.0, tall)
+			game.arena._wave_pace[i] = 0.0
+	var cues := [[0.10, func() -> void: _flick(0.9)], [0.20, _let_go],
+		[0.32, func() -> void:
+			for i in 3:
+				_spill(Vector3(_to_slot[i].origin.x, 0.05, dive - 0.15), 26, 3.2)
+			game.fx.sfx("card-play", 0.7, -5.0)
+			game.rig.shake(0.08, 0.16)],
+		[0.66, func() -> void: game.rig.shake(0.10, 0.34)],
+		[0.89, func() -> void:
+			for i in 3:
+				_spill(_to_slot[i].origin + Vector3(0, 0.25, 0), 46, 5.4)
+				game.fx.burst(_to_slot[i].origin + Vector3(0, 0.08, 0), 1.25, Kit.hot(side, 0.5), 0.20, true, 15.0)
+			game.fx.sfx("card-shatter", 0.9, -6.0)
+			game.rig.shake(0.12, 0.2)],
+		[1.12, func() -> void:
+			for c in nines:
+				c.param("sunk", 0.0)
+			_trails(1.24)]]
+	await _run(keys, 1.24, cues, 0.0, tunnel)
+	for i in 3:
+		game.arena._waves[i] = Vector4.ZERO
+	_blow()
+
+
+# --------------------------------------------------------------- pecas
+
+func _spot(px: Vector2, depth: float) -> Vector3:
+	return _view * game.rig.at(px, depth)
+
+
+## Tamanho que ocupa tantos pixels de largura a essa distancia.
+func _wide(px: float, depth: float) -> float:
+	return px * Rig.HALF * depth / 540.0
+
+
+func _roll(i: int) -> float:
+	var x := _view.basis.inverse() * _from[i].basis.x
+	return atan2(x.y, x.x)
+
+
+func _start(i: int) -> Array:
+	return [0.0, 0.0, _from[i].origin, _from[i].basis.get_scale().x, _roll(i), 0.0, 0.0]
+
+
+func _run(keys: Array, end: float, cues: Array, since := 0.0, extra := Callable()) -> void:
+	var step := func(t: float) -> void:
+		while not cues.is_empty() and t >= cues[0][0]:
+			(cues.pop_front()[1] as Callable).call()
+		for i in 3:
+			var p := _track(keys[i], t)
+			var turn := _view.basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, p[4]) * Quaternion(Vector3.RIGHT, p[5])
+			if side == 1:  # sai de costas da mao dele e vira no salto
+				turn = turn * Quaternion(Vector3.UP, PI * (1.0 - smoothstep(0.07 + i * 0.10, 0.27 + i * 0.10, t)))
+			turn = turn.slerp(_to_slot[i].basis.get_rotation_quaternion(), clampf(p[6], 0.0, 1.0))
+			nines[i].front = 99.0 + i
+			nines[i].global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * p[3]), p[2])
+			for k in 2:
+				if not _trail.is_empty():
+					_trail[i * 2 + k].add(nines[i].global_transform * Vector3(k - 0.5, 0.0, 0))
+		if extra.is_valid():
+			extra.call(t)
+		_note(since + t)
+	cues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var tw := create_tween()
+	tw.tween_method(step, 0.0, end, end)
+	await tw.finished
+	for r in _trail:
+		r.finish()
+	_trail.clear()
+
+
+var _trail: Array[Ribbon] = []
+
+
+func _trails(_end: float) -> void:
+	for k in 6:
+		_trail.append(game.throws._ribbon(side, Kit.hot(side, 0.35), 0.05, 0.13))
+
+
+static func _pace(keys: Array, k: int, v: int) -> Variant:
+	if k == 0:
+		return (keys[1][v] - keys[0][v]) * 0.0
+	var ha: float = keys[k][0] - keys[k - 1][0]
+	var before: Variant = (keys[k][v] - keys[k - 1][v]) / ha
+	if k == keys.size() - 1:
+		return before * keys[k][1]
+	var hb: float = keys[k + 1][0] - keys[k][0]
+	return (before * hb + (keys[k + 1][v] - keys[k][v]) / hb * ha) / (ha + hb) * keys[k][1]
+
+
+## Curva suave por todos os passos, tambem no tempo.
+static func _track(keys: Array, t: float) -> Array:
+	var i := 0
+	while i < keys.size() - 2 and t > keys[i + 1][0]:
+		i += 1
+	var h: float = keys[i + 1][0] - keys[i][0]
+	var u := clampf((t - keys[i][0]) / h, 0.0, 1.0)
+	var out := [t, 0.0]
+	for v in range(2, 7):
+		out.append(keys[i][v] * (2 * u * u * u - 3 * u * u + 1) + _pace(keys, i, v) * ((u * u * u - 2 * u * u + u) * h)
+				+ keys[i + 1][v] * (3 * u * u - 2 * u * u * u) + _pace(keys, i + 1, v) * ((u * u * u - u * u) * h))
+	return out
+
+
+func _flick(pitch: float) -> void:
+	game.fx.sfx("card-flip", pitch, -6.0)
+
+
+## As tres se fecham numa so.
+func _clap() -> void:
+	game.fx.sfx("card-play", 1.1, -7.0)
+	game.fx.burst(nines[1].global_position - _view.basis.z * 0.1, 0.9, Kit.hot(side, 0.4), 0.18, false, 15.0)
+
+
+func _spill(at: Vector3, count: int, speed: float) -> void:
+	game.throws._chips(side, count, 0.3, {"from": at, "radius": 0.35, "aim": Vector3.UP, "spread": 0.45, "speed": speed, "gravity": 13.0, "life": 0.55, "size": Vector2(0.036, 0.07)})
+
+
+func _rest(fat: float) -> void:
+	for i in 3:
+		nines[i].global_transform = _to_slot[i]
+		nines[i].lie_down(_to_slot[i].origin.y)
+		nines[i].squash(fat, fat * 0.93, 0.24)
+
+
+func _let_go() -> void:
+	create_tween().tween_property(self, "held", 0.0, 0.10)
+	game._flying += 3
+	for i in 3:
+		var c := nines[i]
+		game.lifted.erase(c)
+		c.revealed = true
+		(game.hand if side == 0 else game.foe_hand).erase(c)
+		game.field[side][i] = c
+		c.reparent(game)
+		c.tween_param("rim", 0.3, 1.0, 0.12)
+		c.spot = Arena.slot_pos(side, i)
+	game._update_ready()
+	game.fx.sfx("card-flip", 0.7, -3.0)
+
+
+func _note(t: float) -> void:
+	for i in 3:
+		var xf := nines[i].global_transform
+		var b := xf.basis
+		var px: Vector2 = game.rig.to_px(xf.origin)
+		if not rows.has("carta%d" % i):
+			rows["carta%d" % i] = []
+		rows["carta%d" % i].append({"t": t, "px": [px.x, px.y], "pos": [xf.origin.x, xf.origin.y, xf.origin.z],
+				"base": [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z], "corpo": [1.0, 1.0], "bend": 0.0})
+
+
+## Um golpe so, com o centro no meio das tres: mais forte que o de qualquer carta sozinha.
+func _blow(rest := true) -> void:
+	var to := _to_slot
+	var fx: Fx = game.fx
+	var mid := Vector3(0, 0.05, to[1].origin.z)
+	# A onda nasce na borda do grupo: debaixo delas, ergueria as dos lados antes da do meio.
+	var w: int = game.arena._next_wave
+	game.arena.wave(to[1].origin, 0.80, 1.15)
+	game.arena._waves[w].z = 2.75
+	fx.burst(mid, 3.6, Color.WHITE, 0.24, true, 21.0)
+	for i in 3:
+		if rest:
+			game.throws._outline(to[i], 1.7, Color.WHITE, 0.18, 0.45, 0.12)
+	if rest:
+		_rest(1.42)
+	else:
+		game.throws._outline(Transform3D(to[1].basis.scaled(Vector3.ONE * 1.95), to[1].origin), 1.5, Color.WHITE, 0.20, 0.55, 0.14)
+	game.throws._chips(side, 150, 0.15, {"from": mid, "radius": 1.9, "aim": Vector3.UP, "spread": 0.34, "speed": 8.6, "gravity": 14.0, "life": 0.80, "size": Vector2(0.046, 0.085)})
+	game.throws._chips(side, 150, 0.45, {"from": mid, "radius": 1.7, "aim": Vector3.UP * 0.25, "spread": 1.0, "flat_disc": 1.0, "speed": 8.0, "gravity": 7.0, "life": 0.55, "size": Vector2(0.036, 0.07)})
+	game.rig.shake(0.36, 0.55)
+	fx.sfx("card-play", 0.50, 2.0)
+	fx.sfx("card-shatter", 0.62, -4.0)
+	fx.sfx("besta-k", 0.80, -5.0)
+	fx.slow(0.10, 0.09, 0.14)
+	game.enemy.react()
+
+
+# --------------------------------------------------------------- depois do golpe
+# O nome e dito, o campo do outro volta para a mao dele, a mao e mostrada e as tres vao para o Cemiterio.
+
+var _page := Control.new()
+var _digits: Array[Dictionary] = []
+var _clock := 0.0
+var _watch := {}                ## quem o Motion Lens acompanha agora: nome -> carta
+
+
+func _after() -> void:
+	var sheet := CanvasLayer.new()
+	sheet.layer = 3
+	game.add_child(sheet)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.draw.connect(_paint_digits)
+	sheet.add_child(_page)
+	get_tree().process_frame.connect(_tick)
+	await _wait(0.16)
+	var cry := Voice.new()
+	cry.game = game
+	cry.mid_y = 1290.0
+	cry.side = side
+	cry.title = "Visão Arcana"
+	game.add_child(cry)
+	game.fx.sfx("phase-change", 1.1 if side == 0 else 0.8, -8.0)
+	cry.go("ink", 1.0, 0.60, Tween.TRANS_LINEAR)
+	await _wait(0.62)
+	match after:
+		"1": await _eye()
+		"2": await _astrolabe()
+		"3": await _mirror()
+	create_tween().tween_property(cry.page, "modulate:a", 0.0, 0.30)
+	await _wait(0.6)
+	cry.queue_free()
+	get_tree().process_frame.disconnect(_tick)
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func _tick() -> void:
+	_clock += get_process_delta_time()
+	_page.queue_redraw()
+	if side == 0:
+		game.foe_open = maxf(game.foe_open, 1.0)  # o leque dele fica aberto ate o fim
+	for name: String in _watch:
+		var xf: Transform3D = _watch[name].global_transform
+		var b := xf.basis
+		var px: Vector2 = game.rig.to_px(xf.origin)
+		if not rows.has(name):
+			rows[name] = []
+		rows[name].append({"t": _clock, "px": [px.x, px.y], "pos": [xf.origin.x, xf.origin.y, xf.origin.z],
+				"base": [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z], "corpo": [1.0, 1.0], "bend": 0.0})
+
+
+func _row() -> Array:
+	return game.foe_hand if side == 0 else game.hand
+
+
+## As cartas do campo do outro lado: principal e reforco, de slot em slot.
+func _theirs() -> Array[Card]:
+	var out: Array[Card] = []
+	for s in 3:
+		for line in [game.field, game.extra]:
+			if line[1 - side][s] != null:
+				out.append(line[1 - side][s])
+	return out
+
+
+func _home(c: Card) -> Transform3D:
+	var i := _row().find(c)
+	if c.side == 1:
+		return game._foe_xf(i, _row().size())
+	return game.holder.global_transform * game._hand_xf(i).scaled_local(Vector3.ONE * game.HAND_SCALE)
+
+
+## Uma carta do campo volta para a mao do dono, em arco e dando "flips" cambalhotas.
+func _fly_home(c: Card, delay: float, time: float, high: float, flips: int) -> void:
+	if delay > 0.0:
+		await _wait(delay)
+	for line in [game.field, game.extra]:
+		var s: int = line[c.side].find(c)
+		if s >= 0:
+			line[c.side][s] = null
+	c.pick_up()
+	game._held[c] = true
+	if c.side == 0:
+		c.conceal(false)
+		c.reparent(game.holder)
+	_row().append(c)
+	c.front = 90.0
+	c.param("rim", 0.3)
+	game.fx.sfx("card-flip", randf_range(0.85, 1.1), -9.0)
+	var p0 := c.global_position
+	var q0 := c.global_transform.basis.get_rotation_quaternion()
+	var s0 := c.global_transform.basis.get_scale().x
+	var name := "volta%d" % _watch.size()
+	_watch[name] = c
+	var view: Transform3D = game.rig.goal
+	var aim := {}  # outra carta que chega abre o leque: o destino desliza ate o lugar novo em vez de saltar
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var u := t * t * (3.0 - 2.0 * t) * 0.55 + t * 0.45
+		if flips == 0:  # ja vem escorregando: sai da borda na mesma velocidade
+			u = 1.0 - pow(1.0 - t, 2.2)
+		var real := _home(c)
+		if aim.is_empty():
+			aim["p"] = real.origin
+		aim["p"] = aim["p"].lerp(real.origin, maxf(0.14, pow(t, 8.0)))
+		var goal := Transform3D(real.basis, aim["p"])
+		var spot := p0.bezier_interpolate(p0 + (Vector3.UP * high if flips > 0 else Vector3(0, 0.15, 1.3 if c.side == 0 else -1.3)), goal.origin + view.basis.y * high * 0.55, goal.origin, u)
+		var turn := q0.slerp(goal.basis.get_rotation_quaternion(), smoothstep(0.0, 1.0, t))
+		turn = Quaternion(view.basis.x, TAU * flips * smoothstep(0.0, 1.0, t) * (-1.0 if c.side == 1 else 1.0)) * turn
+		c.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(s0, goal.basis.get_scale().x, u)), spot), 0.0, 1.0, time)
+	await tw.finished
+	_drop(c)
+
+
+func _drop(c: Card) -> void:
+	c.front = 0.0 if c.side == 1 else game.HAND_FRONT
+	game._held.erase(c)
+
+
+## Mostrada no proprio lugar: a dele vira a face para voce; a sua da a volta inteira, com a face para ele no meio.
+func _show_one(c: Card, delay: float, time: float) -> void:
+	if delay > 0.0:
+		await _wait(delay)
+	game._held[c] = true
+	var done := {"open": false}
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var u := smoothstep(0.0, 1.0, t)
+		var xf := _home(c)
+		c.front = 99.0 + 0.2 * _row().find(c)  # virando, uma nao atravessa a outra
+		if c.side == 1 and u >= 0.5 and not done["open"]:
+			done["open"] = true
+			c.revealed = true
+			c.conceal(false)
+		var yaw := (u if u < 0.5 else u - 1.0) * PI if c.side == 1 else u * TAU
+		xf.origin += game.rig.goal.basis.y * sin(PI * t) * (0.16 if c.side == 1 else 0.13)
+		c.global_transform = Transform3D(xf.basis * Basis(Vector3.UP, yaw) * (1.0 + 0.22 * sin(PI * t)), xf.origin), 0.0, 1.0, time)
+	await tw.finished
+	c.tween_param("glow", 0.55, 0.0, 0.22)
+	game.fx.sfx("card-flip", 1.3, -13.0)
+	_drop(c)
+
+
+func _bury_all() -> void:
+	for i in 3:
+		game.field[side][i] = null
+		game._bury(nines[i], i)
+	await _wait(0.75)
+
+
+## Reaparece ja deitada no topo do Cemiterio.
+func _lay(c: Card) -> void:
+	c.pick_up()
+	c.visible = true
+	c.param("burn", 0.0)
+	c.param("rim", 1.0)
+	c.clean(0.0001)
+	c.spot = Arena.GRAVE
+	var height: float = game._stack(game.grave.size())
+	c.global_transform = Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * 0.76), Arena.GRAVE + Vector3.UP * height)
+	game.grave.append(c)
+	c.lie_down(height)
+	c.tween_param("reveal", 0.0, 1.0, 0.30)
+
+
+# ------------------------------------------------------------- a visao
+
+var _lines := Callable()        ## o que a pagina desenha por cima: linhas de visao ou facho
+
+
+func _paint_digits() -> void:
+	if _lines.is_valid():
+		_lines.call()
+
+
+## A visao desenha a face da carta, traco por traco, no proprio lugar.
+func _behold(c: Card, delay := 0.0) -> void:
+	if delay > 0.0:
+		await _wait(delay)
+	c.tween_param("reveal", 1.0, 0.0, 0.07)
+	await _wait(0.08)
+	c.revealed = true
+	c.conceal(false)
+	c.tween_param("reveal", 0.0, 1.0, 0.34)
+	c.tween_param("glow", 1.0, 0.0, 0.55)
+	game.fx.sfx("card-flip", 1.5, -14.0)
+
+
+func _panel(shader: String, at: Transform3D, size: float, params := {}) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 2.0
+	m.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/%s.gdshader" % shader)
+	params["ink"] = Kit.hot(side, 0.45)
+	for p: String in params:
+		mat.set_shader_parameter(p, params[p])
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.add_child(m)
+	m.global_transform = at.scaled_local(Vector3.ONE * size)
+	return m
+
+
+func _turn_knob(m: MeshInstance3D, name: String, a: Variant, b: Variant, time: float, trans := Tween.TRANS_SINE, ease := Tween.EASE_IN_OUT, delay := 0.0) -> void:
+	var tw := create_tween()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	tw.tween_method(func(v: Variant) -> void: m.material_override.set_shader_parameter(name, v), a, b, time).set_trans(trans).set_ease(ease)
+
+
+func _mouse(c: Card) -> Vector2:
+	return game.rig.to_px(c.global_position)
+
+
+## As tres se recolhem num ponto e viram po.
+func _feed(goal: Vector3, time: float) -> void:
+	for i in 3:
+		var c := nines[i]
+		game.field[side][i] = null
+		c.pick_up()
+		c.front = 88.0 + i
+		var p0 := c.global_position
+		var b0 := c.global_basis
+		c.tween_param("glow", 0.0, 1.0, time * 0.6)
+		c.tween_param("burn", 0.0, 1.0, time * 0.34, time * 0.66)
+		var tw := create_tween()
+		tw.tween_method(func(t: float) -> void:
+			var u := t * t
+			var q := b0.get_rotation_quaternion().slerp(_view.basis.get_rotation_quaternion(), smoothstep(0.0, 0.8, t))
+			c.global_transform = Transform3D(Basis(q).scaled(Vector3.ONE * b0.get_scale().x * lerpf(1.0, 0.45, u)),
+					p0.lerp(goal, u) + _view.basis.y * sin(PI * t) * 0.22), 0.0, 1.0, time)
+		tw.tween_callback(func() -> void: c.visible = false)
+
+
+func _lay_all() -> void:
+	for i in 3:
+		game.field[side][i] = null
+		_lay(nines[i])
+	game.fx.sfx("card-play", 1.0, -10.0)
+
+
+# 1. O Olho: as tres cartas se fundem num olho gravado, que se abre e percorre o campo e a mao.
+func _eye() -> void:
+	var px := Vector2(540, 1050 if side == 0 else 880)
+	var depth := 3.0
+	var half := 330.0 if side == 0 else 300.0
+	var goal := _spot(px, depth)
+	_feed(goal, 0.40)
+	game.fx.sfx("phase-change", 0.7, -8.0)
+	await _wait(0.30)
+	var eye := _panel("olho", Transform3D(_view.basis, goal), _wide(half, depth), {"front": 90.0, "draw": 0.0})
+	_turn_knob(eye, "draw", 0.0, 1.0, 0.24)
+	await _wait(0.26)
+	# Abre de uma vez, com a pupila pequena, e dilata.
+	_turn_knob(eye, "open", 0.0, 1.0, 0.24, Tween.TRANS_BACK, Tween.EASE_OUT)
+	_turn_knob(eye, "rays", 0.0, 1.0, 0.30, Tween.TRANS_BACK, Tween.EASE_OUT, 0.04)
+	_turn_knob(eye, "wide", 0.45, 1.0, 0.40, Tween.TRANS_SINE, Tween.EASE_OUT, 0.10)
+	game.fx.sfx("combat-win", 0.6, -9.0)
+	game.rig.shake(0.05, 0.16)
+	await _wait(0.34)
+	var state := {"at": px, "on": 0.0}
+	var pupil := func() -> Vector2:
+		var d: Vector2 = state["at"] - px
+		return Vector2(clampf(d.x / 420.0, -1.0, 1.0), clampf(-d.y / 260.0, -1.0, 1.0))
+	var gaze := func(to: Vector2, time: float) -> void:
+		var a: Vector2 = state["at"]
+		create_tween().tween_method(func(t: float) -> void:
+			state["at"] = a.lerp(to, t)
+			eye.material_override.set_shader_parameter("look", pupil.call()), 0.0, 1.0, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	_lines = func() -> void:
+		var on: float = state["on"]
+		if on <= 0.0:
+			return
+		var look: Vector2 = pupil.call()
+		var from := px + Vector2(look.x * 0.20, -0.035 - look.y * 0.10) * half
+		_sight(from, state["at"], 34.0 if side == 0 else 80.0, on)
+	# O campo dele, slot por slot.
+	for s in 3:
+		var there: Vector2 = game.rig.to_px(Arena.slot_pos(1 - side, s))
+		gaze.call(there, 0.12 if s == 0 else 0.10)
+		await _wait(0.12)
+		state["on"] = 1.0
+		for c in _theirs():
+			if absf(c.global_position.x - Arena.slot_pos(0, s).x) < 0.5:
+				c.tween_param("glow", 1.0, 0.0, 0.3)
+				_fly_home(c, 0.03, 0.44, 0.9 if side == 1 else 0.35, 1)
+	await _wait(0.16)
+	state["on"] = 0.0
+	await _wait(0.14)
+	# E a mao, carta por carta.
+	var row := _row().duplicate()
+	gaze.call(_mouse(row[0]), 0.16)
+	await _wait(0.17)
+	state["on"] = 1.0
+	var step := 0.075
+	gaze.call(_mouse(row[-1]), step * row.size())
+	for i in row.size():
+		_behold(row[i], 0.001 + step * i)
+	await _wait(step * row.size() + 0.10)
+	state["on"] = 0.0
+	gaze.call(px, 0.14)
+	await _wait(0.20)
+	_turn_knob(eye, "rays", 1.0, 0.0, 0.16)
+	_turn_knob(eye, "open", 1.0, 0.0, 0.16, Tween.TRANS_QUAD, Tween.EASE_IN)
+	await _wait(0.18)
+	_turn_knob(eye, "gone", 0.0, 1.0, 0.26)
+	_lay_all()
+	await _wait(0.28)
+	eye.queue_free()
+
+
+## Linhas de visao, tracejadas, como nos tratados de optica: da pupila ate as bordas do que ela ve.
+func _sight(from: Vector2, to: Vector2, half: float, on: float) -> void:
+	var side_way := (to - from).orthogonal().normalized()
+	var beat := floorf(_clock * 14.0)
+	for w in [-1.0, 0.0, 1.0]:
+		var end: Vector2 = to + side_way * half * w
+		var n := maxi(4, int(from.distance_to(end) / 26.0))
+		for j in range(1, n):
+			var a := from.lerp(end, (j + 0.10 + 0.15 * sin(beat * 2.0 + j)) / n)
+			var b := from.lerp(end, (j + 0.72) / n)
+			_page.draw_line(a, b, Color(Kit.hot(side, 0.75), on), 4.0 if w != 0.0 else 2.5, true)
+
+
+# 2. Astrolabio: aneis de runas giram na mesa, travam um a um, e o diafragma lanca um facho sobre a mao.
+func _astrolabe() -> void:
+	var size := 2.36
+	var flat := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0.02, 0))
+	var place := Transform3D(Basis(Vector3.RIGHT, -PI * 0.26), Vector3(0, 0.75, 0.35))
+	var disk := _panel("astrolabio", flat, size, {"front": 1.6, "draw": 0.0, "atlas": Kit.ATLAS})
+	_turn_knob(disk, "draw", 0.0, 1.0, 0.30)
+	# Riscado na mesa, ele se ergue e se inclina para quem olha.
+	create_tween().tween_method(func(t: float) -> void:
+		disk.global_transform = flat.interpolate_with(place, t).scaled_local(Vector3.ONE * lerpf(size, 1.95, t)), 0.0, 1.0, 0.44).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	game.fx.sfx("phase-change", 0.6, -7.0)
+	var state := {"t": 0.0}
+	var stops := [0.52, 0.80, 1.08]
+	var speed := [2.6, -4.2, 7.0]
+	var spin := func(t: float) -> void:
+		var a := Vector3.ZERO
+		var lit := Vector3.ZERO
+		for i in 3:
+			var left: float = maxf(0.0, stops[i] - t)
+			# Trava com um recuo curto, como engrenagem.
+			var since: float = t - stops[i]
+			a[i] = speed[i] * left * (1.0 if left > 0.0 else 0.0) + (sin(since * 60.0) * exp(-since * 16.0) * 0.06 * signf(speed[i]) if since > 0.0 else 0.0)
+			lit[i] = exp(-since * 5.0) if since > 0.0 else 0.0
+		disk.material_override.set_shader_parameter("turn", a)
+		disk.material_override.set_shader_parameter("lit", lit)
+	create_tween().tween_method(spin, 0.0, 2.6, 2.6)
+	# As cartas do campo dele flutuam sobre o disco ate o anel do slot delas travar.
+	var up := _theirs()
+	for c in up:
+		c.pick_up()
+		var p := c.global_position
+		c.front = 6.0
+		create_tween().tween_property(c, "global_position", p + Vector3.UP * 0.55, 0.45).set_trans(Tween.TRANS_SINE)
+	for c in nines:
+		c.front = 5.0
+		c.tween_param("glow", 0.0, 1.0, 0.45)
+		c.hop(0.55, 1.6)
+	for i in 3:
+		await _wait(0.52 if i == 0 else 0.28)
+		game.fx.sfx("combat-tie", 0.9 + 0.22 * i, -5.0)
+		game.rig.shake(0.05, 0.10)
+		nines[i].tween_param("burn", 0.0, 1.0, 0.22)
+		_spill(nines[i].global_position, 26, 3.0)
+		for c in _theirs():
+			if absf(c.global_position.x - Arena.slot_pos(0, i).x) < 0.5:
+				_fly_home(c, 0.0, 0.46, 0.8 if side == 1 else 0.25, 1)
+	await _wait(0.16)
+	_turn_knob(disk, "open", 0.0, 1.0, 0.26, Tween.TRANS_BACK, Tween.EASE_OUT)
+	game.fx.sfx("combat-win", 0.75, -8.0)
+	await _wait(0.20)
+	var row := _row().duplicate()
+	var beam := {"w": 0.0, "on": 1.0, "long": 0.0}
+	var from: Vector2 = game.rig.to_px(place.origin)
+	_lines = func() -> void: _beam(from, _mouse(row[0]), _mouse(row[-1]), beam)
+	create_tween().tween_method(func(t: float) -> void: beam["long"] = t, 0.0, 1.0, 0.14)
+	create_tween().tween_method(func(t: float) -> void: beam["w"] = t, 0.0, 1.0, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var mid := (row.size() - 1) * 0.5
+	for i in row.size():
+		_behold(row[i], 0.10 + 0.34 * absf(i - mid) / maxf(mid, 1.0))
+	await _wait(0.95)
+	create_tween().tween_method(func(t: float) -> void: beam["w"] = 1.0 - t, 0.0, 1.0, 0.18)
+	await _wait(0.16)
+	beam["on"] = 0.0
+	_turn_knob(disk, "open", 1.0, 0.0, 0.12)
+	await _wait(0.12)
+	_turn_knob(disk, "gone", 0.0, 1.0, 0.28)
+	await _wait(0.30)
+	_lay_all()
+	disk.queue_free()
+
+
+## Facho de riscos soltos, do diafragma ate a mao, que se abre do meio para as pontas.
+func _beam(from: Vector2, a: Vector2, b: Vector2, beam: Dictionary) -> void:
+	if beam["on"] <= 0.0 or beam["long"] <= 0.0:
+		return
+	var beat := int(_clock * 14.0)
+	var dice := RandomNumberGenerator.new()
+	var mid := (a + b) * 0.5
+	var out := 46.0 if side == 0 else 120.0
+	var tip := func(x: float) -> Vector2:
+		var p: Vector2 = a.lerp(b, x * 0.5 + 0.5)
+		var w: float = beam["w"]
+		p = mid.lerp(p, w) + Vector2(x * out, 0) * w
+		return from.lerp(p, beam["long"])
+	for e in [-1.0, 1.0]:
+		_page.draw_line(from + Vector2(e * 26.0, 0), tip.call(e), Color(Kit.hot(side, 0.8)), 5.0, true)
+	for i in 30:
+		dice.seed = i * 71 + beat * 977
+		var x := (i + 0.5) / 15.0 - 1.0
+		var end: Vector2 = tip.call(x)
+		var start := from + Vector2(x * 24.0, 0)
+		var u0 := dice.randf_range(0.02, 0.60)
+		var u1 := u0 + dice.randf_range(0.12, 0.34)
+		_page.draw_line(start.lerp(end, u0), start.lerp(end, minf(u1, 1.0)), Kit.hot(side, dice.randf_range(0.35, 0.95)), dice.randf_range(1.5, 3.2), true)
+
+
+# 3. Espelho negro: a mesa vira obsidiana, engole as cartas, e a mao dele aparece refletida nela.
+func _mirror() -> void:
+	var glass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Arena.HALF * 2.0 - Vector2(0.10, 0.10)
+	glass.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/espelho.gdshader")
+	mat.set_shader_parameter("ink", Kit.hot(side, 0.45))
+	mat.set_shader_parameter("half_size", Arena.HALF - Vector2(0.05, 0.05))
+	mat.set_shader_parameter("front", 0.9)
+	glass.material_override = mat
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.add_child(glass)
+	glass.global_position = Vector3(0, 0.02, 0)
+	_turn_knob(glass, "open", 0.0, 1.0, 0.42, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	game.fx.sfx("phase-change", 0.5, -6.0)
+	var drops: Array[Vector4] = []
+	var ripple := func(at: Vector3, force: float) -> void:
+		drops.append(Vector4(at.x, at.z, 0.0, force))
+		game.fx.sfx("card-play", 0.55 + 0.1 * (drops.size() % 4), -11.0)
+	var age := create_tween()
+	age.tween_method(func(t: float) -> void:
+		var list := []
+		for d in drops.slice(-8):
+			list.append(d)
+		while list.size() < 8:
+			list.append(Vector4.ZERO)
+		mat.set_shader_parameter("drops", list)
+		for i in drops.size():
+			drops[i].z += get_process_delta_time(), 0.0, 1.0, 3.4)
+	await _wait(0.26)
+	# As tres afundam; depois, o campo dele.
+	for i in 3:
+		_sink(nines[i], 0.001 + 0.07 * i, ripple)
+	var theirs := _theirs()
+	for i in theirs.size():
+		_sink(theirs[i], 0.20 + 0.06 * i, ripple)
+	await _wait(0.78)
+	# Saem do vidro pela borda do dono.
+	for i in theirs.size():
+		var c := theirs[i]
+		var z := (Arena.HALF.y - 0.7) * (-1.0 if side == 0 else 1.0)
+		c.global_transform = Transform3D(Basis(c.global_basis.get_rotation_quaternion()).scaled(Vector3.ONE * 0.9), Vector3((i - 1.5) * 0.8, -0.5, z))
+		c.visible = true
+		ripple.call(Vector3((i - 1.5) * 0.8, 0, z), 0.8)
+		c.param("sunk", 1.0)
+		c.tween_param("sunk", 1.0, 0.0, 0.01, 0.24)
+		_fly_home(c, 0.0, 0.46, 1.5, 1)
+	await _wait(0.42)
+	# O reflexo: a mao inteira aparece dentro do vidro, virada para quem ativou.
+	var row := _row().duplicate()
+	var copies: Array[Card] = []
+	var first := ceili(row.size() * 0.5)
+	for i in row.size():
+		var c := Card.new().setup(row[i].rank, 0, row[i].side)
+		game.add_child(c)
+		c._face = row[i]._face
+		c.copied = row[i].copied
+		c.conceal(false)
+		c.front = 2.0
+		c.param("reveal", 0.0)
+		var line := 0 if i < first else 1
+		var k := i - (first - 1) * 0.5 if line == 0 else i - first - (row.size() - first - 1) * 0.5
+		var spot := Vector3(k * 0.95, 0.03, -0.86 + 1.72 * line)
+		var turn := Quaternion(Card.lying(true))
+		if side == 1:  # quem le e ele: de cabeca para baixo para voce
+			turn = Quaternion(Vector3.UP, PI) * turn
+			spot = Vector3(-spot.x, spot.y, -spot.z)
+		copies.append(c)
+		var beat := i * 0.7
+		create_tween().tween_method(func(t: float) -> void:
+			var calm := 1.0 - smoothstep(0.0, 0.7, t)
+			var sway := Vector3(sin(t * 11.0 + beat), 0, cos(t * 9.0 + beat)) * (0.012 + 0.10 * calm)
+			c.global_transform = Transform3D(Basis(turn * Quaternion(Vector3.BACK, sin(t * 8.0 + beat) * (0.012 + 0.10 * calm))).scaled(Vector3.ONE * (0.93 + 0.08 * calm * sin(t * 13.0 + beat))), spot + sway), 0.0, 1.6, 1.6)
+		c.tween_param("reveal", 0.0, 1.0, 0.34, 0.03 * i)
+		c.param("glow", 0.35)
+	game.fx.sfx("combat-win", 0.6, -10.0)
+	await _wait(0.62)
+	for i in row.size():
+		_behold(row[i], 0.001 + 0.03 * i)
+	await _wait(0.72)
+	for c in copies:
+		c.tween_param("burn", 0.0, 1.0, 0.24)
+	await _wait(0.20)
+	_turn_knob(glass, "open", 0.97, 0.0, 0.32, Tween.TRANS_QUAD, Tween.EASE_IN)
+	await _wait(0.30)
+	_lay_all()
+	for c in copies:
+		c.queue_free()
+	glass.queue_free()
+
+
+## Afunda no vidro, inclinando, e deixa ondas.
+func _sink(c: Card, delay: float, ripple: Callable) -> void:
+	await _wait(delay)
+	c.pick_up()
+	c.param("sunk", 1.0)
+	ripple.call(c.global_position, 1.0)
+	var a := c.global_transform
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var tilt := Quaternion(Vector3.RIGHT, sin(t * PI * 0.5) * 0.9 * (-1.0 if c.side == 0 else 1.0))
+		c.global_transform = Transform3D(Basis(tilt) * a.basis, a.origin + Vector3(0, 0.10 * sin(PI * minf(t * 1.6, 1.0)) - 1.0 * t * t, 0)), 0.0, 1.0, 0.36)
+	await tw.finished
+	c.visible = false
+	c.param("sunk", 0.0)

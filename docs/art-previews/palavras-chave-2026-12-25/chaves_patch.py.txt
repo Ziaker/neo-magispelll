@@ -1,0 +1,76 @@
+import shutil
+R="projeto_grava/"
+shutil.copy("chaves.gd",R+"scripts/debug/chaves.gd"); shutil.copy("selo2d.gdshader",R+"shaders/selo2d.gdshader"); shutil.copy("selo.gdshader",R+"shaders/selo.gdshader")
+p=R+"scripts/ui/kit.gd"; s=open(p,encoding="utf-8").read()
+if '"selo"' not in s:
+    s=s.replace('	"rabisco": preload','	"selo": preload("res://shaders/selo.gdshader"),\n	"selo2d": preload("res://shaders/selo2d.gdshader"),\n	"rabisco": preload'); open(p,"w",encoding="utf-8",newline="\n").write(s)
+p=R+"scripts/debug/demo.gd"; s=open(p,encoding="utf-8").read().split("\n## PALAVRAS")[0].rstrip()
+s=s.replace('"numeral", "visao"]:','"numeral", "visao", "chaves"]:')
+s+='''
+
+## PALAVRAS-CHAVE: marcas nas suas cartas e nas do oponente, e a explicacao de duas. modo=a, b ou c.
+func chaves() -> void:
+	await _until_strategy()
+	refill(game, [5, 8, 11, 0, 3, 2])
+	rig(game.engine, 1, [5, 11, 6, 4])
+	while game.foe_hand.size() > 4:
+		game.foe_hand.pop_back().free()
+	_open_card(0, 0, "8♣")
+	_open_card(0, 1, "10♠")
+	_open_card(0, 2, "5♦")
+	_lay(3, 1, 0, false)
+	_open_card(1, 1, "10♥")
+	_lay(6, 1, 2, false)
+	game._sync()
+	var ace: Card = game.hand[3]
+	ace.copied = 7
+	ace.imprint()
+	var k := Chaves.new().setup(game, args.get("modo", "a"))
+	game.add_child(k)
+	await wait(0.5)
+	mark("chaves")
+	await wait(0.15)
+	k.wear(game.hand[0], [4, 0])
+	k.wear(game.hand[2], [2, 0])
+	k.wear(game.hand[3], [0, 1] if k.mode == "a" else [1, 0])
+	k.wear(game.hand[4], [5])
+	await wait(0.45)
+	k.wear(game.field[0][0], [3], true)
+	k.wear(game.field[0][1], [7, 0], true)
+	k.wear(game.field[0][2], [6], true)
+	k.wear(game.field[1][1], [7, 0], true)
+	k.wear(game.field[1][0], [3], true)
+	await wait(0.9)
+	k.recording = args.get("json", "")
+	for c: Card in [game.hand[2], game.field[0][1]]:
+		await _glide(game.rig.to_px(c.global_transform * Vector3(-0.15, 0.1, 0)), 0.35)
+		game.pointer_down = true
+		await wait(0.30)
+		await k.open(c)
+		await wait(1.15)
+		game.pointer_down = false
+		await k.close()
+		await wait(0.15)
+	finger.visible = false
+	if args.has("json"):
+		var rows := {}
+		for leg: String in k.rows:
+			rows[leg] = []
+			for x: Transform3D in k.rows[leg]:
+				rows[leg].append(_row(rows[leg].size() / 60.0, x, 0.0))
+		_store(rows)
+	await wait(0.3)
+	mark("fim")
+	get_tree().quit()
+
+
+func _open_card(side: int, slot: int, said: String) -> void:
+	_lay(1, side, slot, false)
+	var c: Card = game.field[side][slot]
+	c.become(said)
+	c.revealed = true
+	c.conceal(false)
+	c.global_transform = game.slot_xf(side, slot, false, true)
+'''
+s=s.replace("	await wait(0.3)\n	mark(\"fim\")\n	get_tree().quit()\n\n\nfunc _open_card","	await wait(0.3)\n	mark(\"fim\")\n	get_tree().quit()\n\n\nfunc _open_card")
+open(p,"w",encoding="utf-8",newline="\n").write(s)

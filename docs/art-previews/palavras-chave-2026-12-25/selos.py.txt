@@ -1,0 +1,104 @@
+"""Desenhos das palavras-chave: R = traco, G = ordem do traco, B = papel. Tres folhas de 9 lugares."""
+import math, random
+from PIL import Image, ImageDraw, ImageFont
+G_="projeto_grava/"; S=3; rnd=random.Random(9)
+FONT="projeto_grava/assets/fonts/Giz.ttf"
+def arc(cx,cy,r,a,b,ry=None,n=26):
+    ry=ry or r
+    return [(cx+r*math.cos(math.radians(a+(b-a)*i/n)),cy+ry*math.sin(math.radians(a+(b-a)*i/n))) for i in range(n+1)]
+def quad(cx,cy,w,h,ang=0):
+    c,s=math.cos(math.radians(ang)),math.sin(math.radians(ang)); w/=2;h/=2
+    return [(cx+c*x-s*y,cy+s*x+c*y) for x,y in((-w,-h),(w,-h),(w,h),(-w,h),(-w,-h))]
+# icones numa caixa de 200, centro em 0,0
+ICON=[
+ [arc(0,62,112,-146,-34),arc(0,-62,112,146,34),arc(0,0,27,0,360),arc(0,0,8,0,360)],
+ [[(-70,72),(-18,-70),(34,72)],[(-48,24),(14,24)],[(58,-86),(58,-26)],[(28,-56),(88,-56)],[(40,-74),(76,-38)],[(76,-74),(40,-38)]],
+ [quad(0,34,118,92),[(-36,-12),(-36,-44)]+arc(0,-44,36,180,360)+[(36,-12)],arc(0,24,11,0,360),[(0,36),(0,58)]],
+ [[(0,-52),(66,-34),(62,24),(0,84),(-62,24),(-66,-34),(0,-52)],arc(0,-78,46,0,360,13),[(0,-28),(0,52)],[(-34,6),(34,6)]],
+ [quad(-30,8,74,108,-14),quad(32,8,74,108,14),[(-14,-84),(0,-62),(14,-84)]],
+ [[(-26,-84),(26,-84)],[(-20,-80),(-78,80)],[(20,-80),(78,80)],[(-88,82),(88,82)]],
+ [[(-26,-84),(26,-84)],[(-20,-80),(-78,80)],[(20,-80),(78,80)],[(-88,82),(88,82)]],
+ []]
+TEXT=[None,None,None,None,None,("×3",0,36,74),("1",0,36,84),("×2",0,0,150)]
+def paint(R,G,lines,thick,o0=20,o1=210):
+    r,g=ImageDraw.Draw(R),ImageDraw.Draw(G); n=max(1,len(lines))
+    for i,l in enumerate(lines):
+        pts=[]
+        for a,b in zip(l,l[1:]):
+            m=max(1,int(math.dist(a,b)/24))
+            for k in range(m): pts.append((a[0]+(b[0]-a[0])*k/m+rnd.uniform(-1.5,1.5),a[1]+(b[1]-a[1])*k/m+rnd.uniform(-1.5,1.5)))
+        pts.append(l[-1]); pts=[(x*S,y*S) for x,y in pts]
+        # a ordem cresce ao longo do traco
+        for k in range(len(pts)-1):
+            c=int(o0+(o1-o0)*(i+k/len(pts))/n)
+            for d,e,v in((g,6,c),(r,0,255)):
+                t=(thick+e)*S; d.line(pts[k:k+2],fill=v,width=int(t))
+                for x,y in pts[k:k+2]: d.ellipse((x-t/2,y-t/2,x+t/2,y+t/2),fill=v)
+def write(R,G,s,cx,cy,h,order=200):
+    f=ImageFont.truetype(FONT,int(h*S)); b=f.getbbox(s); p=(cx*S-(b[0]+b[2])/2,cy*S-(b[1]+b[3])/2)
+    ImageDraw.Draw(R).text(p,s,fill=255,font=f,stroke_width=S); ImageDraw.Draw(G).text(p,s,fill=order,font=f,stroke_width=5*S)
+def cellset(w,h): return [Image.new("L",(w*S,h*S)) for _ in range(3)]
+def finish(sheet,k,w,h,rgb):
+    R,G,B=rgb; sheet.paste(Image.merge("RGB",(R.resize((w,h),Image.LANCZOS),G.resize((w,h),Image.NEAREST),B.resize((w,h),Image.LANCZOS))),(k*w,0))
+def icon(R,G,k,cx,cy,z,thick):
+    paint(R,G,[[(cx+x*z,cy+y*z) for x,y in l] for l in ICON[k]],thick,60,190)
+    if TEXT[k]: t=TEXT[k]; write(R,G,t[0],cx+t[1]*z,cy+t[2]*z,t[3]*z)
+# A: selo redondo
+a=Image.new("RGB",(256*9,256))
+for k in range(8):
+    R,G,B=cellset(256,256); ImageDraw.Draw(B).ellipse((12*S,12*S,244*S,244*S),fill=255)
+    paint(R,G,[arc(128,128,112,-90,275),arc(128,128,104,40,330)],8,0,55); icon(R,G,k,128,128,.80,13); finish(a,k,256,256,(R,G,B))
+a.save(G_+"assets/cards/selo_a.png")
+# B: aba de fichario
+b=Image.new("RGB",(256*9,256))
+for k in range(8):
+    R,G,B=cellset(256,256); tab=[(8,250),(26,14),(230,14),(248,250)]
+    ImageDraw.Draw(B).polygon([(x*S,y*S) for x,y in tab],fill=255)
+    paint(R,G,[tab],11,0,55); icon(R,G,k,128,128,.84,14); finish(b,k,256,256,(R,G,B))
+b.save(G_+"assets/cards/selo_b.png")
+# C: a propria carta muda. A folha e 1,35 vez a carta (336x480), que fica no meio.
+W,H=454,648; X,Y=59,84
+def at(x,y): return (X+x,Y+y)
+c=Image.new("RGB",(W*9,H))
+def chain(p,q,n):
+    out=[]; ang=math.degrees(math.atan2(q[1]-p[1],q[0]-p[0])); ca,sa=math.cos(math.radians(ang)),math.sin(math.radians(ang)); L=math.dist(p,q)/n
+    for i in range(n):
+        x=p[0]+(q[0]-p[0])*(i+.5)/n; y=p[1]+(q[1]-p[1])*(i+.5)/n
+        e=arc(0,0,L*.62,0,360,(15 if i%2 else 7),16); out.append([(x+ca*u-sa*v,y+sa*u+ca*v) for u,v in e])
+    return out
+strike=[[at(28,112),at(150,60)],[at(30,86),at(146,96)]]
+def new(R,G,s): write(R,G,s,*at(228,92),104)
+for k in range(9):
+    R,G,B=cellset(W,H); d=ImageDraw.Draw(B)
+    if k==0:   # canto dobrado, com o olho no papel virado
+        p=[at(6,340),at(140,474),at(140,340)]
+        d.polygon([(x*S,y*S) for x,y in (at(-4,330),at(150,484),at(-4,484))],fill=110)   # recorta o canto
+        d.polygon([(x*S,y*S) for x,y in p],fill=255)
+        paint(R,G,[p+[p[0]]],8,0,120)
+        paint(R,G,[[(at(100,378)[0]+x*.32,at(100,378)[1]+y*.32) for x,y in l] for l in ICON[0]],6,120,210)
+    if k==1:   # o numero circulado, com faiscas
+        paint(R,G,[arc(*at(92,88),88,-120,300,74),arc(*at(92,88),80,20,330,82),[at(196,24),at(222,0)],[at(202,66),at(236,58)],[at(190,146),at(218,164)]],7)
+    if k==2:   # correntes e cadeado
+        ch=chain(at(-14,150),at(350,430),9)+chain(at(350,150),at(-14,430),9)
+        paint(R,G,ch,7,0,150); q=quad(*at(168,306),104,84); d.polygon([(x*S,y*S) for x,y in q],fill=255)
+        m=Image.new("L",R.size,0); ImageDraw.Draw(m).polygon([(x*S,y*S) for x,y in q],fill=255); R.paste(0,(0,0),m)
+        paint(R,G,[[(at(168,280)[0]+x*.88,at(168,280)[1]+y*.88) for x,y in l] for l in ICON[2]],10,150,210)
+    if k==3:   # redoma e aureola
+        o=[(X-26,Y+500),(X-26,Y+30)]+arc(X+168,Y+30,194,180,360,64)+[(X+362,Y+500),(X-26,Y+500)]
+        paint(R,G,[o,arc(X+168,Y-52,84,0,360,17)]+[[(X-26-20,Y+y),(X-26-6,Y+y)] for y in range(60,480,60)]+[[(X+362+6,Y+y),(X+362+20,Y+y)] for y in range(60,480,60)],7)
+    if k==4:   # emenda costurada
+        z=[at(176+(18 if i%2 else -18),2+i*34) for i in range(15)]
+        z=[(x+70-i*10,y) for i,(x,y) in enumerate(z)]
+        paint(R,G,[z]+[[(x-24,y+10),(x+24,y+24)] for x,y in z[1:-1:2]],7)
+    if k in(5,6):  # facho de luz; no negativo, sombra
+        if k==5: paint(R,G,[[at(168,-70),at(8,476)],[at(168,-70),at(328,476)],[at(136,-72),at(200,-72)],[at(100,-40),at(70,-60)],[at(236,-40),at(266,-60)]],8,0,110)
+        else: paint(R,G,[[at(12,y),at(min(324,12+(474-y)*1.0),min(474,y+312))] for y in range(170,470,34)]+[[at(12+x,160),at(324,160+312-x)] for x in range(34,300,34)],5,0,110)
+        paint(R,G,strike,9,110,160); new(R,G,"12" if k==5 else "1")
+    if k==7: paint(R,G,strike,9,0,120); new(R,G,"20")
+    if k==8:   # verso escrito
+        d.rectangle((X*S,Y*S,(X+336)*S,(Y+480)*S),fill=255)
+        paint(R,G,[[at(12,14),at(322,12),at(325,466),at(10,468),at(12,14)]],8,0,1)
+    finish(c,k,W,H,(R,G,B))
+c.save(G_+"assets/cards/selo_c.png")
+p=Image.new("RGB",(256*8,512+520)); p.paste(a.crop((0,0,2048,256)).split()[0],(0,0)); p.paste(b.crop((0,0,2048,256)).split()[0],(0,256))
+q=c.split()[0].resize((2048*9//9,int(H*2048/(W*9)))); p.paste(q,(0,512)); p.crop((0,0,2048,512+q.height)).save("v/f/selos.png")

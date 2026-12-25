@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Motion Lens 1.5: ritmo de vídeo e auditoria</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#6bb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:28px max(3vw,16px) 64px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 6px}
+p{margin:0 0 14px;max-width:66ch;color:var(--soft)}
+a{color:var(--me)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+figure{margin:18px 0 0}
+figcaption{margin:0 0 6px;color:var(--soft)}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Motion Lens 1.5</h1>
+<p>Uma função nova, que lê o ritmo de um vídeo de referência, e o que mais aparece na tela entre os consertos da auditoria. O julgamento é seu.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+
+<h2>Ler o ritmo de uma referência</h2>
+<p>Você dá um vídeo e ela conta os desenhos, acha a volta e marca onde há rasgo. Aqui está a referência que você mandou contra o smear da besta. A referência rasga duas vezes por volta, no desenho 4 e nos 11 e 12. O da besta rasga uma vez só, e a volta dura quase o dobro.</p>
+<video src="leitor.mp4" poster="leitor.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Três momentos: os dois rasgos da referência, e o da besta</figcaption><img src="leitor_folha.jpg" alt="Ler o ritmo de uma referência: três momentos: os dois rasgos da referência, e o da besta"></figure>
+<p style="margin-top:14px"><a href="leitor/index.html">Abrir a página que ela gera, com cada desenho para clicar</a></p>
+
+<h2>Fechar o loop de quem anda</h2>
+<p>O personagem anda dois metros, e só um braço termina fora do lugar. O conserto da 1.4 arrastava o corpo todo de volta ao começo. O da 1.5 arruma o braço e deixa os passos.</p>
+<video src="loop.mp4" poster="loop.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Quatro momentos. O fio amarelo é o caminho do quadril</figcaption><img src="loop_folha.jpg" alt="Fechar o loop de quem anda: quatro momentos. o fio amarelo é o caminho do quadril"></figure>
+
+<h2>Pirueta</h2>
+<p>O giro da animação volta de 360 para 0 graus de um quadro para o outro. A 1.4 apagava a pirueta inteira e dava nota 100. A 1.5 arruma só o salto.</p>
+<video src="giro.mp4" poster="giro.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Quatro momentos, de frente</figcaption><img src="giro_folha.jpg" alt="Pirueta: quatro momentos, de frente"></figure>
+
+<h2>Dissolver</h2>
+<p>As quatro peças têm o mesmo tamanho na tela. Na 1.4, o desenho dependia do tamanho da malha: virava chiado nas grandes e uma cortina nas pequenas. Agora é o mesmo em todas, e na peça presa ao osso ele acompanha a dobra, esticando junto com ela.</p>
+<video src="dissolve.mp4" poster="dissolve.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Quatro momentos, 1.4 em cima e 1.5 embaixo</figcaption><img src="dissolve_folha.jpg" alt="Dissolver: quatro momentos, 1.4 em cima e 1.5 embaixo"></figure>
+
+<h2>Fim do rastro</h2>
+<p>O rastro do smear deve sumir atrás de quem passa. Na 1.4 ele só acertava indo para a direita.</p>
+<video src="degrade.mp4" poster="degrade.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Três momentos nos três sentidos, 1.4 em cima e 1.5 embaixo</figcaption><img src="degrade_folha.jpg" alt="Fim do rastro: três momentos nos três sentidos, 1.4 em cima e 1.5 embaixo"></figure>
+</main>
+<script>
+const buttons=[...document.querySelectorAll('.speed button')],videos=[...document.querySelectorAll('video')];
+const set=v=>{videos.forEach(x=>{x.defaultPlaybackRate=x.playbackRate=v});buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v))};
+buttons.forEach(b=>b.onclick=()=>set(+b.dataset.v));
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)videos.forEach(v=>{v.autoplay=false;v.pause()});
+</script>
+</body>
+</html>

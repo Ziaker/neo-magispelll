@@ -1,0 +1,48 @@
+shader_type spatial;
+// Espelho de obsidiana: o tampo vira vidro negro, com reflexos inclinados e ondas onde algo afunda.
+render_mode cull_disabled, unshaded, shadows_disabled;
+#include "res://shaders/chalk.gdshaderinc"
+uniform vec4 ink : source_color = vec4(1.0);
+uniform vec2 half_size = vec2(2.3, 3.4);
+uniform float open = 0.0;        // o vidro se espalha a partir do meio
+uniform vec4 drops[8];           // x, z, idade em segundos, forca
+uniform float front = 0.0;
+varying vec2 at;
+void vertex() {
+	at = VERTEX.xz;
+	POSITION = in_front(PROJECTION_MATRIX, MODELVIEW_MATRIX * vec4(VERTEX, 1.0), front);
+}
+void fragment() {
+	float k = min(VIEWPORT_SIZE.x / 1080.0, VIEWPORT_SIZE.y / 1920.0);
+	float b = boil(TIME);
+	vec2 w = at + (vec2(vnoise(at * 2.6 + b * 3.1), vnoise(at * 2.6 + 30.0 + b * 2.3)) - 0.5) * 0.03;
+	float edge = length(at * vec2(1.35, 1.0)) + (vnoise(at * 2.2 + 5.0) - 0.5) * 0.55;
+	float reach = open * 5.2;
+	float mark = stroke(edge - reach + 0.03, 3.0 * k) * step(open, 0.98);
+	mark = max(mark, stroke(edge - reach + 0.20, 1.2 * k) * step(open, 0.98));
+	// Moldura fina, de vidro lascado.
+	vec2 rim = half_size - abs(w);
+	mark = max(mark, max(stroke(min(rim.x, rim.y) - 0.09, 1.8 * k), 0.0));
+	vec2 bend = vec2(0.0);
+	for (int i = 0; i < 8; i++) {
+		if (drops[i].w <= 0.0) { continue; }
+		float age = drops[i].z;
+		float d = length(w - drops[i].xy);
+		float live = 1.0 - smoothstep(0.5, 1.1, age);
+		for (int j = 0; j < 3; j++) {
+			float r = age * 2.3 - float(j) * 0.26;
+			float broken = step(vnoise(normalize(w - drops[i].xy + 0.0001) * 3.0 + float(i * 3 + j)), live * 1.05);
+			mark = max(mark, stroke(d - r, (2.4 - 0.6 * float(j)) * k * drops[i].w) * step(0.05, r) * broken * step(0.02, live));
+		}
+		bend += normalize(w - drops[i].xy + 0.0001) * sin((d - age * 2.3) * 9.0) * live * 0.05;
+	}
+	// Reflexos do vidro polido: feixes de riscos inclinados que se dobram com as ondas.
+	vec2 g = w + bend;
+	float band = g.x * 0.8 + g.y * 0.45;
+	float glint = step(abs(band - 1.25), 0.16) + step(abs(band - 1.62), 0.05) + step(abs(band + 1.55), 0.10);
+	mark = max(mark, hatch(g, -1.06, 0.050, 1.3, 5.0, 4.0, b, k) * min(glint, 1.0) * 0.9);
+	vec3 col = mix(ink.rgb, vec3(1.0), step(edge, reach) * step(reach - 0.25, edge) * step(open, 0.98) * 0.6);
+	ALBEDO = mix(vec3(0.004, 0.005, 0.009), col, step(0.5, mark));
+	ALPHA = step(edge, reach) * step(max(abs(at.x) - half_size.x, abs(at.y) - half_size.y), 0.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}

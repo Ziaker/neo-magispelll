@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Princípios de animação no Motion Lens</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#6bb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:28px max(3vw,16px) 64px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 6px}
+p{margin:0 0 14px;max-width:66ch;color:var(--soft)}
+a{color:var(--me)}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+figure{margin:18px 0 0}
+figcaption{margin:0 0 6px;color:var(--soft)}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Princípios de animação no Motion Lens</h1>
+<p>O que falta à ferramenta para enxergar uma animação além do squash e stretch. Em cada vídeo, a versão com o defeito fica à esquerda. A frase embaixo é a própria ferramenta falando, e o traço vermelho marca onde ela acusa. Instalado em 24/12/2026, na Motion Lens 1.4.0.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+
+<h2>Antecipação e continuidade</h2>
+<p>À esquerda, o soco sai do nada e o corpo inteiro para no mesmo instante. À direita, recua antes, passa do ponto e assenta.</p>
+<video src="antecipacao.mp4" poster="antecipacao.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="antecipacao_folha1.jpg" alt="Seis momentos: antecipação e continuidade, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="antecipacao_folha2.jpg" alt="Seis momentos: antecipação e continuidade, virado para a esquerda"></figure>
+
+<h2>Pausa morta e pausa viva</h2>
+<p>Os dois estão parados. Um congelou; o outro respira.</p>
+<video src="parado.mp4" poster="parado.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="parado_folha1.jpg" alt="Seis momentos: pausa morta e pausa viva, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="parado_folha2.jpg" alt="Seis momentos: pausa morta e pausa viva, virado para a esquerda"></figure>
+
+<h2>Ação secundária</h2>
+<p>As mesmas três poses. À esquerda, braços e pernas saem e chegam juntos. À direita, cada um tem um pequeno atraso. É só um aviso: às vezes é de propósito.</p>
+<video src="junto.mp4" poster="junto.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="junto_folha1.jpg" alt="Seis momentos: ação secundária, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="junto_folha2.jpg" alt="Seis momentos: ação secundária, virado para a esquerda"></figure>
+
+<h2>Arcos</h2>
+<p>O punho passa pelo mesmo lugar, no mesmo tempo. O rastro mostra o caminho.</p>
+<video src="arco.mp4" poster="arco.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="arco_folha1.jpg" alt="Seis momentos: arcos, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="arco_folha2.jpg" alt="Seis momentos: arcos, virado para a esquerda"></figure>
+
+<h2>Linha de ação</h2>
+<p>O braço faz o mesmo golpe. Só à direita o corpo desenha uma curva da perna até a mão.</p>
+<video src="linha.mp4" poster="linha.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="linha_folha1.jpg" alt="Seis momentos: linha de ação, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="linha_folha2.jpg" alt="Seis momentos: linha de ação, virado para a esquerda"></figure>
+
+<h2>Membros espelhados</h2>
+<p>Os dois braços iguais, ou um de cada vez.</p>
+<video src="espelho.mp4" poster="espelho.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>De frente</figcaption><img src="espelho_folha1.jpg" alt="Seis momentos: membros espelhados, de frente"></figure>
+<figure><figcaption>De costas</figcaption><img src="espelho_folha2.jpg" alt="Seis momentos: membros espelhados, de costas"></figure>
+
+<h2>Silhueta pela câmera</h2>
+<p>É o mesmo soco. Muda só o lugar da câmera.</p>
+<video src="camera.mp4" poster="camera.jpg" controls autoplay muted loop playsinline></video>
+<figure><figcaption>Virado para a direita</figcaption><img src="camera_folha1.jpg" alt="Seis momentos: silhueta pela câmera, virado para a direita"></figure>
+<figure><figcaption>Virado para a esquerda</figcaption><img src="camera_folha2.jpg" alt="Seis momentos: silhueta pela câmera, virado para a esquerda"></figure>
+
+<h2>No chapéu do Mago</h2>
+<p>A versão que você recusou e a refeita, lidas no mesmo enquadramento dos vídeos que você já viu. Na recusada, a cauda salta por um quadro no react. Na refeita, a estrela muda de direção sem frear no look: pode ser o pulinho de propósito, e quem diz é você.</p>
+<video src="chapeu.mp4" poster="chapeu.jpg" controls autoplay muted loop playsinline></video>
+<figure><img src="chapeu_folha1.jpg" alt="Seis momentos: no chapéu do mago"></figure>
+</main>
+<script>
+const buttons=[...document.querySelectorAll('.speed button')],videos=[...document.querySelectorAll('video')];
+const set=v=>{videos.forEach(x=>{x.defaultPlaybackRate=x.playbackRate=v});buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v))};
+buttons.forEach(b=>b.onclick=()=>set(+b.dataset.v));
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)videos.forEach(v=>{v.autoplay=false;v.pause()});
+</script>
+</body>
+</html>

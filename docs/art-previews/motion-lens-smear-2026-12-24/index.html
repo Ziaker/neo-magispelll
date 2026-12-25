@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Smear rasgado no Motion Lens</title>
+<style>
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--bg:#08090b;--ink:#efe7d6;--soft:#aaa395;--line:#2b3038;--me:#6bb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Barlow,system-ui,sans-serif}
+main{max-width:1340px;margin:auto;padding:28px max(3vw,16px) 56px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:25px;line-height:1.2;margin:52px 0 6px}
+h3{font-size:22px;line-height:1.2;margin:12px 0 4px}
+p,li{max-width:66ch;color:var(--soft)}
+p{margin:0}
+ul{margin:8px 0 0;padding-left:1.2em}
+li+li{margin-top:6px}
+video,img{display:block;width:100%;height:auto;border:2px solid var(--line);border-radius:10px}
+h2+video,h2+p+video,p+.pairs{margin-top:14px}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:28px 24px;margin-top:14px}
+.list{display:grid;gap:44px;margin-top:14px}
+figure{margin:0}
+figcaption{margin-top:8px;color:var(--soft)}
+b{color:var(--ink);font-weight:inherit}
+.speed{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 0;padding:12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.speed span{color:var(--soft)}
+button{font:inherit;color:var(--ink);background:none;border:2px solid var(--line);border-radius:8px;padding:6px 16px;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--me);color:var(--me)}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Smear rasgado no Motion Lens</h1>
+<p>O Motion Lens agora faz o smear do vídeo que você mandou. No instante mais rápido, a parte some e vira lascas rasgadas no caminho que ela fez. As lascas saem da própria animação, com a cor e a arte que a parte já tem.</p>
+<div class="speed" role="group" aria-label="Velocidade dos vídeos"><span>Velocidade</span><button data-v="1" aria-pressed="true">Normal</button><button data-v=".5" aria-pressed="false">Metade</button><button data-v=".2" aria-pressed="false">Bem lenta</button></div>
+<h2>Lado a lado com o seu vídeo</h2>
+<p>À direita, um boneco que montei no Blender copiando a corrida, com o smear feito pelo Motion Lens. Primeiro na velocidade normal, depois a um quarto dela.</p>
+<video src="corredor.mp4" poster="borrao2.jpg" controls autoplay muted loop playsinline></video>
+<h2>Os quadros do rasgo</h2>
+<p>São os quadros que o vídeo repete a cada passada.</p>
+<div class="pairs">
+<figure><img src="antes.jpg" alt="Seu vídeo e o Motion Lens no quadro antes do primeiro borrão"><figcaption>Logo antes: dentes na borda de trás da perna.</figcaption></figure>
+<figure><img src="borrao1.jpg" alt="Seu vídeo e o Motion Lens no primeiro borrão"><figcaption>Primeiro borrão: a perna vai para a frente.</figcaption></figure>
+<figure><img src="borrao2.jpg" alt="Seu vídeo e o Motion Lens no segundo borrão"><figcaption>Segundo borrão: a perna volta.</figcaption></figure>
+<figure><img src="depois.jpg" alt="Seu vídeo e o Motion Lens no quadro depois do segundo borrão"><figcaption>Logo depois: a aba rasgada que ela arrasta.</figcaption></figure>
+</div>
+<h2>Em outras cenas</h2>
+<div class="list">
+<article><video src="besta.mp4" poster="besta.jpg" controls autoplay muted loop playsinline></video><h3>A Besta do jogo</h3><p>O golpe do braço, sem e com o smear. Só no Blender: o jogo não mudou.</p></article>
+<article><video src="cartas.mp4" poster="cartas.jpg" controls autoplay muted loop playsinline></video><h3>Cartas nas duas direções</h3><p>Reta, girando e virando no ar. A arte da carta vai junto nas lascas.</p></article>
+<article><video src="sessenta.mp4" poster="sessenta.jpg" controls autoplay muted loop playsinline></video><h3>A 60 quadros por segundo</h3><p>O borrão dura dois quadros em vez de um: o mesmo tempo na tela. O instante mais rápido cai meio quadro depois, por isso o tufo do braço, à direita, sobe mais.</p></article>
+</div>
+<h2>O que ainda difere do seu vídeo</h2>
+<ul>
+<li>No primeiro borrão, as lascas dos braços são meio transparentes no vídeo. Aqui elas são cheias.</li>
+<li>No vídeo há uns dentes bem pequenos na mão da frente, logo antes do primeiro borrão. Aqui só a perna tem dentes nesse quadro.</li>
+<li>No segundo borrão, a manga cinza passa clara na frente do tronco. Aqui ela tem o mesmo cinza do tronco, e só se vê a parte que sai dele.</li>
+<li>O desenho das lascas é sorteado: o tipo de rasgo é o mesmo, mas cada lasca não é cópia da do vídeo.</li>
+</ul>
+<h2>Como usar</h2>
+<p>No painel do Motion Lens, abra <b>Golpe, Exagero &amp; Smear</b>, escolha a forma <b>Rasgado</b>, escreva os ossos e clique em <b>Criar malhas de smear</b>. Se o desenho das lascas não agradar, troque o número em <b>Sorteio do rasgo</b>. <b>Limpar auxiliares de cena</b> desfaz tudo.</p>
+</main>
+<script>
+const speeds=[...document.querySelectorAll('.speed button')];
+speeds.forEach(b=>b.onclick=()=>{document.querySelectorAll('video').forEach(v=>{v.defaultPlaybackRate=v.playbackRate=+b.dataset.v});speeds.forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script>
+</body>
+</html>

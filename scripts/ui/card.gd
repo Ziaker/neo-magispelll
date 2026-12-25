@@ -44,6 +44,8 @@ var _rolled := 0.0
 var _turn := Quaternion.IDENTITY  ## giro do salto
 var _face: Vector2
 var _scratches: Array[MeshInstance3D] = []
+var concealed := false       ## o valor dela esta escondido dos dois lados
+var _seals: Array[MeshInstance3D] = []
 var _mats: Array[ShaderMaterial] = []
 var _hops: Array[Tween] = []
 
@@ -51,6 +53,7 @@ var _hops: Array[Tween] = []
 func setup(r: int, suit: int, owner_side: int) -> Card:
 	rank = r
 	side = owner_side
+	add_to_group("cards")
 	if _mesh == null:
 		_mesh = Shapes.card(W, H, 0.035)
 	add_child(body)
@@ -90,6 +93,7 @@ func become(said: String) -> void:
 
 ## Carta oculta tem verso dos dois lados: nenhuma animacao consegue mostrar o valor dela.
 func conceal(on: bool) -> void:
+	concealed = on
 	_mats[0].set_shader_parameter("cell", _mats[1].get_shader_parameter("cell") if on else _face)
 	_mats[0].set_shader_parameter("to_rank", copied - 1.0)
 	_mats[0].set_shader_parameter("base", _face.y * Kit.ATLAS_COLS + _face.x if _printed and not on else -1.0)
@@ -126,6 +130,8 @@ func clean(time: float) -> void:
 		create_tween().tween_method(func(v: float): _mats[0].set_shader_parameter("copy", v), 1.0, 0.0, time)
 		copied = 0
 		_printed = false
+	for q in _seals:
+		q.create_tween().tween_property(q, "scale", Vector3.ONE * 0.01, time).finished.connect(unseal.bind(q))
 	param("burn", 0.0)
 	for p in ["glow", "dim", "flash"]:
 		var now: Variant = _mats[0].get_shader_parameter(p)
@@ -137,9 +143,26 @@ func clean(time: float) -> void:
 
 func _drop_scratches() -> void:
 	for m in _scratches:
+		_mats.erase(m.material_override)
 		m.queue_free()
 	_scratches.clear()
-	_mats.resize(3)
+
+
+## O selo de uma palavra-chave vive na carta e recebe tudo o que ela recebe.
+func seal(q: MeshInstance3D) -> void:
+	body.add_child(q)
+	_seals.append(q)
+	_mats.append(q.material_override)
+	for p in ["front", "lift", "dim", "bend"]:
+		var now: Variant = _mats[0].get_shader_parameter(p)
+		if now != null:
+			q.material_override.set_shader_parameter(p, now)
+
+
+func unseal(q: MeshInstance3D) -> void:
+	_seals.erase(q)
+	_mats.erase(q.material_override)
+	q.queue_free()
 
 
 ## Deitada na mesa: descansa nesta altura e sobe e desce com ela.

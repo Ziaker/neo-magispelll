@@ -53,6 +53,11 @@ func _name(t: String) -> void:
 	_labels.append(p)
 
 
+func wear_font() -> void:
+	for p in _labels:
+		p.add_theme_font_override("font", Kit.FONT)
+
+
 func tall() -> float:
 	return 24.0 + LINE * _labels.size()
 

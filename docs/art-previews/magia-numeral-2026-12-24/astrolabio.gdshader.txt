@@ -1,0 +1,81 @@
+shader_type spatial;
+// Astrolabio arcano riscado na mesa: tres aneis que giram soltos, travam e abrem o diafragma do meio.
+render_mode cull_disabled, unshaded, shadows_disabled;
+#include "res://shaders/chalk.gdshaderinc"
+uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
+uniform vec4 ink : source_color = vec4(1.0);
+uniform vec3 turn = vec3(0.0);   // giro do anel de fora, do meio e de dentro
+uniform vec3 lit = vec3(0.0);    // clarao de cada um ao travar
+uniform float open = 0.0;        // o diafragma
+uniform float draw = 1.0;
+uniform float gone = 0.0;
+uniform float front = 0.0;
+void vertex() {
+	POSITION = in_front(PROJECTION_MATRIX, MODELVIEW_MATRIX * vec4(VERTEX, 1.0), front);
+}
+vec2 spun(vec2 p, float a) {
+	return vec2(cos(a) * p.x + sin(a) * p.y, cos(a) * p.y - sin(a) * p.x);
+}
+float ticks(vec2 p, float n, float a, float from, float to, float px) {
+	float r = length(p);
+	float t = atan(p.y, p.x) - a;
+	float off = abs(fract(t / TAU * n + 0.5) - 0.5) / n * TAU * r;
+	return (1.0 - smoothstep(px - 0.8, px + 0.8, off / max(fwidth(r), 1e-6))) * step(from, r) * step(r, to);
+}
+void fragment() {
+	float k = min(VIEWPORT_SIZE.x / 1080.0, VIEWPORT_SIZE.y / 1920.0);
+	float b = boil(TIME);
+	vec2 p = UV * 2.0 - 1.0;
+	float grain = vnoise(p * 11.0 + 7.0);
+	vec2 w = p + (vec2(vnoise(p * 7.0 + b * 3.1), vnoise(p * 7.0 + 30.0 + b * 2.3)) - 0.5) * 0.008;
+	float r = length(w);
+	// Fora: escala graduada e oito runas.
+	float m0 = max(stroke(r - 0.965, 2.6 * k), stroke(r - 0.905, 1.3 * k));
+	m0 = max(m0, max(ticks(w, 72.0, turn.x, 0.930, 0.965, 1.0 * k), ticks(w, 24.0, turn.x, 0.905, 0.965, 1.5 * k)));
+	float at = atan(p.y, p.x) - turn.x;
+	float id = floor(at / TAU * 8.0 + 0.5);
+	float mid = id / 8.0 * TAU + turn.x;
+	vec2 q = vec2(dot(p, vec2(-sin(mid), cos(mid))), 0.805 - dot(p, vec2(cos(mid), sin(mid)))) / 0.21;
+	vec2 pick = vec2(mod(id, 2.0) < 0.5 ? 0.205 : 0.80, mod(id, 4.0) < 1.5 ? 0.162 : 0.837);
+	m0 = max(m0, smoothstep(0.30, 0.55, textureLod(atlas, (vec2(7.0, 5.0) + pick + q * vec2(0.17, 0.12)) / vec2(9.0, 7.0), 1.0).r) * step(max(abs(q.x), abs(q.y)), 0.5));
+	// Meio: o circulo descentrado do astrolabio, com os ponteiros.
+	vec2 m = spun(w, turn.y);
+	float in_mid = step(r, 0.705);
+	float m1 = max(stroke(r - 0.705, 2.0 * k), stroke(r - 0.675, 1.0 * k));
+	float ec = length(m - vec2(0.0, 0.17));
+	m1 = max(m1, max(stroke(ec - 0.50, 1.8 * k), stroke(ec - 0.455, 1.0 * k)) * in_mid);
+	m1 = max(m1, ticks(m - vec2(0.0, 0.17), 36.0, 0.0, 0.455, 0.50, 0.9 * k) * in_mid);
+	for (int i = 0; i < 3; i++) {
+		vec2 n = spun(m, float(i) * TAU / 3.0);
+		m1 = max(m1, stroke(abs(n.x) - 0.045 * (1.0 - n.y / 0.70), 1.4 * k) * step(0.30, n.y) * step(n.y, 0.70));
+		m1 = max(m1, stroke(length(n - vec2(0.0, 0.40)) - 0.030, 1.2 * k));
+	}
+	// Dentro: aro denteado e seis laminas que se abrem.
+	float in_core = step(r, 0.30);
+	float m2 = max(stroke(r - 0.30, 2.6 * k), stroke(r - 0.262, 1.2 * k));
+	m2 = max(m2, ticks(w, 30.0, turn.z, 0.262, 0.30, 1.4 * k));
+	float gap = 0.225 * open;
+	float edge = -1.0;
+	float blades = 0.0;
+	for (int i = 0; i < 6; i++) {
+		vec2 n = spun(w, turn.z + float(i) * TAU / 6.0 + open * 0.9);
+		edge = max(edge, n.y);
+		blades = max(blades, stroke(n.y - gap, 1.5 * k) * step(-0.02 - gap * 0.6, n.x));
+	}
+	float core = step(r, 0.262);
+	m2 = max(m2, blades * core * step(gap - 0.004, edge));
+	float hole = core * step(edge, gap) * step(0.02, open);
+	vec2 s = abs(w) / max(gap * 0.95, 0.001);
+	float star = step(pow(s.x, 0.55) + pow(s.y, 0.55), 1.0) * hole;
+	float light = max(star, hole * step(0.5, hatch(p, 0.6, 0.022, 1.6, 4.0, 3.0, b, k)));
+	m0 *= step(0.705, r);
+	m1 *= step(0.30, r) * step(r, 0.72);
+	float mark = max(max(m0, m1), max(m2 * step(r, 0.32) * (1.0 - hole), light));
+	float order = fract(atan(p.y, p.x) / TAU + 0.25) * 0.7 + r * 0.3;
+	float keep = step(order + grain * 0.05, draw * 1.08) * step(gone * 1.02, grain * 0.7 + vnoise(p * 29.0) * 0.3 + 0.01);
+	float glow = r > 0.705 ? lit.x : (r > 0.31 ? lit.y : lit.z);
+	vec3 col = mix(ink.rgb, vec3(1.0), clamp(max(glow, light), 0.0, 1.0));
+	ALBEDO = mix(vec3(0.012, 0.014, 0.022), col, step(0.5, mark));
+	ALPHA = step(r, 0.975) * keep;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}

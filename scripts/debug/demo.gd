@@ -14,6 +14,18 @@ extends CanvasLayer
 ## demo=as json=<arquivo>         o As copia um 8 da mao, um 5 oculto na mesa, com reforco, e a Besta faz o dela
 ## demo=jota json=<arquivo>       o J do Mago revela uma carta da Besta, arrastado, e depois a descarta, com dois toques
 ## demo=jota_dela foe=mago json=   o mesmo, com o J do oponente contra a sua mao
+## demo=rei arrasta reage json=     o K do Mago no combate, por toque ou arrastado, com ou sem o contra-ataque
+## demo=rei_dela foe=mago reage     o mesmo, com o K do oponente contra o seu reforco
+## demo=ritmo                      os tres modos do icone flutuante, com uma carta so no campo
+## demo=numeral de=0 entrada=1     a Magia Numeral inteira, sua (0) ou do oponente (1, com foe=mago)
+## demo=visao de=0                 so o efeito da Visao Arcana
+## demo=efeitos                    a tela de efeitos antes da partida, tocada como um jogador faria
+## demo=efeitos modo=numeral       so as duas entradas da Magia Numeral, com o Mago e com a Besta
+## demo=efeitos modo=pressa        toques sem esperar nada, Jogar no meio, e a tela de novo depois da partida
+## demo=palavras json=             os selos das palavras-chave entram, e segurar uma carta explica cada um
+## demo=palavras modo=glossario    o Glossario abre, oculta as que nao estao a vista, dois selos saem, e ele fecha
+## demo=palavras modo=golpe        o combate com selos nas duas cartas
+## demo=palavras modo=pressa       toques longos em tudo e em qualquer hora, para achar travamentos
 ## demo=virada                     um combate curto e a Compra do turno seguinte
 ## demo=volta                      so uma carta do campo voltando para a mao
 ##
@@ -26,6 +38,7 @@ var args := {}
 var finger := Control.new()
 var _sheet: Image
 var _swaps := {}                 ## cada Redesenho que tocou: de quem e o Q, de que mao vem a carta, de quem e o slot
+var _swarms := [0, 0]            ## e cada Enxame, seu e do oponente
 var _countered := [0, 0]         ## na maratona: magias anuladas por voce e pelo oponente
 var _shots := -1                 ## quantas fotos ja foram; -1 = ainda nao comecou
 var _since := 0
@@ -40,7 +53,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "regras":
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
@@ -168,8 +181,8 @@ func turno() -> void:
 	mark("foe1")
 	await foe_plays(1, 0)
 	await wait(0.5)
-	game.pick_versions((game.launch + 1) % 3, game.landing)
-	game.pick_versions(game.launch, (game.landing + 1) % 3)
+	game.pick_versions((game.launch + 1) % 3, game.landing, true)
+	game.pick_versions(game.launch, (game.landing + 1) % 3, true)
 	await _tap(_hand_point(6))
 	await wait(0.15)
 	await _tap(_slot_point(1))
@@ -180,8 +193,8 @@ func turno() -> void:
 	await foe_plays(9, 1)
 	await wait(0.4)
 	game.next_view()
-	game.pick_versions((game.launch + 1) % 3, game.landing)
-	game.pick_versions(game.launch, (game.landing + 1) % 3)
+	game.pick_versions((game.launch + 1) % 3, game.landing, true)
+	game.pick_versions(game.launch, (game.landing + 1) % 3, true)
 	await wait(0.4)
 	mark("baixa")
 	await _drag(9, 2)
@@ -192,8 +205,8 @@ func turno() -> void:
 	await foe_plays(8, 2)
 	await wait(0.4)
 	game.next_view()
-	game.pick_versions(game.launch, (game.landing + 1) % 3)
-	game.pick_versions(game.launch, (game.landing + 1) % 3)
+	game.pick_versions(game.launch, (game.landing + 1) % 3, true)
+	game.pick_versions(game.launch, (game.landing + 1) % 3, true)
 	await wait(0.35)
 	mark("alta")
 	await _drag(9, 2)
@@ -655,19 +668,22 @@ func _orbiting(rows: Dictionary) -> void:
 
 
 ## Uma carta do baralho ja no slot, para as regras e para a tela.
-func _seat(rank: int, side: int, s: int, shown: bool) -> Card:
+func _seat(rank: int, side: int, s: int, shown: bool, sideways := false) -> Card:
 	var state: MatchState = game.engine.state
 	var card: CardData = state.deck.filter(func(c: CardData) -> bool: return Card.face_of(c.rank, c.suit)[0] == rank)[0]
 	state.deck.erase(card)
 	card.revealed = shown
-	state.players[side].field[s].main = card
-	_lay(rank, side, s, false)
-	var c: Card = game.field[side][s]
+	if sideways:
+		state.players[side].field[s].horizontals.append(card)
+	else:
+		state.players[side].field[s].main = card
+	_lay(rank, side, s, sideways)
+	var c: Card = (game.extra if sideways else game.field)[side][s]
 	c.id = card.id
 	c.become(card.label())
 	c.revealed = shown
 	c.conceal(not shown)
-	c.global_transform = game.slot_xf(side, s, false, shown)
+	c.global_transform = game.slot_xf(side, s, sideways, shown)
 	return c
 
 
@@ -777,6 +793,139 @@ func rainha_dela() -> void:
 	_store(rows)
 
 
+## Os dois prontos: o combate de verdade comeca, e "first" escolhe primeiro.
+func _to_combat(first: int) -> void:
+	game.engine.state.first_player = first
+	game.foe_ready()
+	await wait(0.2)
+	game.b_ready.press()
+
+
+func _until_pick() -> void:
+	while game.phase != game.Phase.PICK or game._spell != null:
+		await get_tree().process_frame
+
+
+## O 9 contra o 7 com reforco 4: sem o K, voce perde.
+func rei() -> void:
+	await _until_strategy()
+	refill(game, [2, 12, 6, 7, 1, 10, 4, 3])
+	rig(game.engine, 1, [5, 12, 2, 9, 3, 10, 4, 6])
+	_seat(8, 0, 1, false)
+	_seat(6, 1, 1, false)
+	_seat(4, 1, 0, false)
+	var extra := _seat(3, 1, 1, false, true)
+	var rows := {}
+	_orbiting(rows)
+	if args.has("reage"):
+		game.script_ranks["react"] = true
+	game.script_ranks["picks"] = [1, 0, 2]
+	await _to_combat(0)
+	await _until_pick()
+	mark("pausa")
+	await wait(0.9)
+	var at: Vector2 = game.rig.unproject_position(extra.global_position)
+	if args.has("arrasta"):
+		await _glide(_hand_point(12), 0.35)
+		game.press(finger.position)
+		await _glide(at, 0.55)
+		await wait(0.15)
+		_let_go()
+	else:
+		await _tap(_hand_point(12))
+		await wait(0.5)
+		await _tap(at)
+	mark("anuncio")
+	while not game._spell is Swarm and game.grave.size() < 2:
+		await get_tree().process_frame
+	mark("enxame")
+	await _until_pick()
+	if game.grave.size() != 2 or (game.extra[1][1] == null) == args.has("reage"):
+		push_error("o K deu errado")
+	check()
+	await wait(0.6)
+	mark("lutar")
+	await _push(game.b_ready)
+	await wait(4.0)
+	_store(rows)
+
+
+func rei_dela() -> void:
+	await _until_strategy()
+	refill(game, [2, 12, 6, 7, 1, 10, 4, 3])
+	rig(game.engine, 1, [5, 12, 2, 9, 3, 10, 4, 6])
+	_seat(6, 0, 1, false)
+	_seat(3, 0, 1, false, true)
+	_seat(8, 1, 1, false)
+	var rows := {}
+	_orbiting(rows)
+	await _to_combat(1)
+	while game._spell == null:
+		await get_tree().process_frame
+	mark("anuncio")
+	if args.has("reage"):
+		while not (game._spell is Voice and not game._spell.options.is_empty()):
+			await get_tree().process_frame
+		await wait(0.7)
+		await _tap(_hand_point(12))
+	while not game._spell is Swarm and game.grave.size() < 2:
+		await get_tree().process_frame
+	mark("enxame")
+	await _until_pick()
+	if game.grave.size() != 2 or (game.extra[0][1] == null) == args.has("reage"):
+		push_error("o K dela deu errado")
+	check()
+	await wait(0.8)
+	mark("lutar")
+	await _push(game.b_ready)
+	await wait(4.0)
+	_store(rows)
+
+
+## Tres combates com uma carta so: pausado, escolhendo o slot e pulando. As trocas sao feitas com o jogo parado.
+func ritmo() -> void:
+	await _until_strategy()
+	refill(game, [2, 12, 6, 7, 1, 10, 4, 3])
+	_seat(6, 0, 1, false)
+	for s in 3:
+		_seat(3 + s, 1, s, false)
+	game.script_ranks["picks"] = [0, 1, 2]
+	await _to_combat(0)
+	await _until_pick()
+	mark("pausa")
+	await wait(1.0)
+	for to in [Pace.CHOOSE, Pace.WAIT, Pace.CHOOSE]:
+		mark("troca%d" % to)
+		await _push_icon(game.pacer.mode)
+		await wait(0.6)
+		await _push_icon(to)
+		await wait(0.9)
+		print("MODO ", game.pace, " BOTAO ", game.b_ready.text, " ", game.b_ready.enabled)
+	await _tap(_slot_point(1))
+	await _until_pick()
+	mark("vazio")
+	await wait(0.8)
+	await _push_icon(game.pacer.mode)
+	await wait(0.6)
+	await _push_icon(Pace.SKIP)
+	while game.phase != game.Phase.STRATEGY:
+		await get_tree().process_frame
+	check()
+	print("FIM MODO ", game.pace)
+	get_tree().quit()
+
+
+## Toca num dos icones do ritmo, pelo caminho do toque de verdade.
+func _push_icon(i: int) -> void:
+	var icon: PaceIcon = game.pacer.icons[i]
+	await _glide(icon.get_global_transform() * (icon.size * 0.5), 0.32)
+	if icon.mouse_filter != Control.MOUSE_FILTER_STOP or not icon.is_visible_in_tree():
+		push_error("o icone %d nao aceita toque" % i)
+	icon.press()
+	await wait(0.10)
+	finger.visible = false
+
+
 func _store(rows: Dictionary) -> void:
 	mark("fim")
 	if args.has("json"):
@@ -784,6 +933,87 @@ func _store(rows: Dictionary) -> void:
 		f.store_string(JSON.stringify(rows))
 		f.close()
 	get_tree().quit()
+
+
+## MAGIA: a Magia Numeral pelas regras, do botao ao turno seguinte. de=0: voce toca no botao; de=1 (com foe=mago): o
+## oponente. entrada=1: por baixo da mesa. "espera": ate as cartas do turno seguinte chegarem reveladas.
+func numeral() -> void:
+	await _until_strategy()
+	var who := int(args.get("de", "0"))
+	game.numeral.entrance = int(args.get("entrada", "0"))
+	game.numeral.recording = args.has("json")
+	_table_for(who, [2, 6, 8, 4, 11, 8, 3, 8], [5, 11, 6, 4])
+	await wait(0.9 if who == 0 else 0.4)
+	mark("magia")
+	if who == 0:
+		if not game.numeral.on:
+			push_error("o botao nao apareceu")
+		await _tap(game.numeral.hot())
+	else:
+		game.foe_numeral()
+	while not game.numeral.busy:
+		await get_tree().process_frame
+	while game.numeral.busy:
+		await get_tree().process_frame
+	_store_numeral()
+	mark("fim")
+	if game.hand.size() + game.foe_hand.size() != 5 + 8 or game.grave.size() != 3:
+		push_error("cartas de menos: %s" % [[game.hand.size(), game.foe_hand.size(), game.grave.size()]])
+	if args.has("espera"):
+		await _until_strategy()
+		check()
+		var row: Array = game.foe_hand if who == 0 else game.hand
+		if not row.all(func(c: Card) -> bool: return c.revealed):
+			push_error("a mao do turno seguinte nao chegou revelada")
+		mark("turno")
+		await wait(0.6)
+	get_tree().quit()
+
+
+## EFEITO: so o Olho, com as tres ja no campo. de=0 ou 1.
+func visao() -> void:
+	await _until_strategy()
+	var who := int(args.get("de", "0"))
+	_table_for(who, [2, 6, 4, 11, 3], [5, 11, 6, 4])
+	var cards: Array[Card] = []
+	for i in 3:
+		_lay(8, who, i, false)
+		var c: Card = game.field[who][i]
+		c.become(["9♦", "9♠", "9♣"][i])
+		c.revealed = true
+		c.conceal(false)
+		c.global_transform = game.slot_xf(who, i, false, true)
+		cards.append(c)
+	game.numeral.recording = args.has("json")
+	if who == 0:
+		game._unmask_all()
+	await wait(0.4)
+	mark("efeito")
+	await game.numeral.only_effect(who, cards, "Visão Arcana")
+	_store_numeral()
+	mark("fim")
+	await wait(0.2)
+	get_tree().quit()
+
+
+## Quem ativa tem "active" na mao; o outro, "other" na mao e quatro cartas no campo, uma delas a mostra.
+func _table_for(who: int, active: Array, other: Array) -> void:
+	refill(game, active if who == 0 else other)
+	rig(game.engine, 1, other if who == 0 else active)
+	while game.foe_hand.size() > game.engine.state.players[1].hand.size():
+		game.foe_hand.pop_back().free()
+	_seat(5, 1 - who, 0, false)
+	_seat(2, 1 - who, 0, false, true)
+	_seat(9, 1 - who, 1, true)
+	_seat(4, 1 - who, 2, false)
+	game._sync()
+
+
+func _store_numeral() -> void:
+	if args.has("json"):
+		var f := FileAccess.open(args["json"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(game.numeral.rows))
+		f.close()
 
 
 func virada() -> void:
@@ -871,7 +1101,7 @@ func besta() -> void:
 			game.enemy.stay(step[0])
 		await wait(step[2])
 	for v in 3:
-		game.pick_versions(v, v)
+		game.pick_versions(v, v, true)
 		mark(Enemy.THROWS[v])
 		game.l_phase.text = "Besta: lança %d" % (v + 1)
 		await foe_plays(5, v)
@@ -961,23 +1191,44 @@ func maratona() -> void:
 	var turns := 0
 	var spells := 0
 	var queens := 0
+	var kings := 0
+	var numerals := [0, 0]
 	while turns < int(args.get("turns", 12)):
 		await get_tree().process_frame
 		if game.phase == game.Phase.PICK:
+			if game._spell != null or game._flying > 0:
+				continue
+			if game.glossary.visible or not game.holder.visible:
+				push_error("o glossario ficou aberto no combate")
 			check()  # aqui nada mais esta no ar: as duas mesas tem de bater
-			game.picked = int(me.decide().slot)
+			if randf() < 0.3:
+				game.pacer.touch(0)
+				game.pacer.touch(randi() % 3)
+			var pick := me.decide()
+			if pick.type == "magic":
+				var king: Card = game.hand.filter(func(c): return c.id == int(pick.card))[0]
+				kings += 1
+				await game._break_by_hand(king, int(pick.slot))
+			elif game._waiting():
+				game._update_ready()
+				game.b_ready.press()
+			else:
+				game.picked = int(pick.slot)
 			await get_tree().process_frame
 			continue
 		# Com os dois prontos as regras ja estao no combate, e a tela ainda mostra a Besta batendo na mesa.
 		if game.phase != game.Phase.STRATEGY or game.engine.state.phase != MatchState.Phase.STRATEGY or game.engine.state.players[0].ready:
 			continue
 		if me == null or me.engine != game.engine:
-			me = AiPlayer.new(game.engine, 0, {"numeral_reserve_at": 99})
+			me = AiPlayer.new(game.engine, 0, {"numeral_reserve_at": 99} if game.foe_mago else {})
 			matches += 1
+			me.engine.event_emitted.connect(func(e): if e.type == "numeral_cast": numerals[e.player] += 1)
 			me.engine.event_emitted.connect(func(e): if e.type == "magic_countered": _countered[e.player] += 1)
-		game.pick_versions(randi() % 3, randi() % 3)
+		game.pick_versions(randi() % 3, randi() % 3, true)
 		game.loss = randi() % 3
 		var state: MatchState = game.engine.state
+		if args.has("noves"):
+			_nines(1 if game.foe_mago else 0)
 		await _no_spell()
 		check()
 		for step in 8:
@@ -1014,6 +1265,12 @@ func maratona() -> void:
 				while game._spell != null:
 					await get_tree().process_frame
 				continue
+			if action.type == "numeral" and game.phase == game.Phase.STRATEGY:
+				if not game.numeral.on:
+					await get_tree().process_frame
+					continue
+				await game.numeral_by_hand()
+				continue
 			if action.type != "play" or game.phase != game.Phase.STRATEGY:
 				break
 			for c: Card in game.hand:
@@ -1043,10 +1300,26 @@ func maratona() -> void:
 			while not game.b_ready.enabled and game.phase == game.Phase.STRATEGY:
 				await get_tree().process_frame
 			if game.phase == game.Phase.STRATEGY:
+				if randf() < 0.5:
+					game.open_glossary(true)  # ele tem de se fechar sozinho quando o combate comeca
 				game.b_ready.press()
 		turns += 1
-		print("TURNO %d (partida %d, turno %d) vidas=%s magias=%d damas=%d trocas=%s anuladas=%s nos=%d" % [turns, matches, state.turn, game.lives, spells, queens, _swaps, _countered, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		print("TURNO %d (partida %d, turno %d) vidas=%s magias=%d damas=%d reis=%d numerais=%s enxames=%s trocas=%s anuladas=%s nos=%d" % [turns, matches, state.turn, game.lives, spells, queens, kings, numerals, _swarms, _swaps, _countered, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	get_tree().quit()
+
+
+## "noves" na maratona: sempre que o baralho deixa, o Mago comeca a Estrategia com tres 9.
+func _nines(p: int) -> void:
+	var state: MatchState = game.engine.state
+	if state.deck.filter(func(c: CardData) -> bool: return c.rank == 9).size() < 3 or state.players[p].hand.size() < 6:
+		return
+	var rest := state.players[p].hand.slice(3).map(func(c: CardData) -> int: return Card.face_of(c.rank, c.suit)[0])
+	if rest.has(8) or (p == 1 and game.foe_hand.any(func(c: Card) -> bool: return c.id >= 0)):
+		return
+	if p == 0:
+		refill(game, [8, 8, 8] + rest)
+	else:
+		rig(game.engine, 1, [8, 8, 8] + rest)
 
 
 ## Um minuto de jogo sem nada mudar nas regras e um travamento: conta onde parou.
@@ -1054,6 +1327,9 @@ func _stuck() -> void:
 	var had := -1
 	get_tree().process_frame.connect(func():
 		var q: Node = game._spell
+		if q is Swarm and not q.has_meta("contada"):
+			q.set_meta("contada", true)
+			_swarms[q._side] += 1
 		if q is Redraw and not q.has_meta("contada"):
 			q.set_meta("contada", true)
 			var kind := "%d%d%d" % [q._side, q._giver, q._own]
@@ -1166,3 +1442,289 @@ func leque() -> void:
 	await wait(0.9)
 	mark("volta")
 	await wait(0.2)
+
+
+## A tela de efeitos, por toque de verdade: toque e arraste na roda, abas, personagem e Jogar. No fim confere se
+## as escolhas chegaram a partida.
+func efeitos() -> void:
+	while game.find_children("*", "Gear", false, false).is_empty():
+		await get_tree().process_frame
+	var g: Gear = game.find_children("*", "Gear", false, false)[0]
+	game.gear = [[1, 1], [1, 1]]
+	game.entrance = 0
+	game.wear_font(0)
+	g.open(0, false)
+	await wait(0.3)
+	mark("tela")
+	if args.get("modo", "") == "numeral":
+		await _gear_numeral(g)
+		return
+	if args.get("modo", "") == "pressa":
+		await _gear_rush(g)
+		return
+	await _click(g.tile_px(2))
+	await _shown(g)
+	await _click(_mid(g._low, g.tabs[1]))
+	await wait(0.3)
+	await _swipe(g._low.position + Vector2(620, 1720), g._low.position + Vector2(360, 1740))
+	await _shown(g)
+	await _click(_mid(g._low, g.tabs[3]))
+	await wait(0.3)
+	await _click(g.tile_px(2))
+	await wait(0.35)
+	await _click(_mid(g._top, g.faces[1]))
+	await wait(0.35)
+	await _click(g.tile_px(0))
+	await _shown(g)
+	var want := [[[2, 2], [0, 1]], 0, 2]
+	if [game.gear, game.entrance, game.font] != want:
+		push_error("a tela nao equipou o que foi tocado: %s" % [[game.gear, game.entrance, game.font]])
+	await _click(_mid(g._top, g.go))
+	mark("jogar")
+	await _until_strategy()
+	check()
+	if [game.launch, game.landing] != [2, 2] or not game.ui.visible or game.numeral.busy:
+		push_error("a partida nao recebeu os efeitos")
+	mark("fim")
+	await wait(0.4)
+	get_tree().quit()
+
+
+func _gear_numeral(g: Gear) -> void:
+	await _click(_mid(g._low, g.tabs[2]))
+	await wait(0.3)
+	await _click(g.tile_px(1))
+	await _shown(g)
+	await _click(_mid(g._top, g.faces[1]))
+	await wait(0.3)
+	await _click(_mid(g._low, g.tabs[2]))
+	await wait(0.3)
+	await _click(g.tile_px(0))
+	await _shown(g)
+	mark("fim")
+	await wait(0.3)
+	get_tree().quit()
+
+
+func _gear_rush(g: Gear) -> void:
+	var fixed: int = get_tree().get_nodes_in_group("cards").size() - game.hand.size() - game.foe_hand.size()  # as que o jogo guarda de reserva
+	for round in 3:
+		for i in 25:
+			match randi() % 5:
+				0: await _click(_mid(g._low, g.tabs[randi() % 4]))
+				1: await _click(_mid(g._top, g.faces[randi() % 2]))
+				2: await _swipe(g._low.position + Vector2(620, 1720), g._low.position + Vector2(620 + randf_range(-500, 400), 1740))
+				_: await _click(g.tile_px(randi() % g.tiles.size()))
+			await wait(randf_range(0.0, 0.5))
+		await _click(_mid(g._top, g.go))
+		await _until_strategy()
+		check()
+		await wait(0.5)
+		if not game.find_children("*", "Gear", false, false).is_empty() or Kit.swapped or not game.ui.visible or game.numeral.busy:
+			push_error("sobrou algo da tela de efeitos")
+		var spare: int = get_tree().get_nodes_in_group("cards").size() - game.hand.size() - game.foe_hand.size() - fixed
+		if spare != 0:
+			push_error("sobraram %d cartas da demonstracao" % spare)
+		for side in 2:
+			if game.arena._mat.get_shader_parameter(["ink_near", "ink_far"][side]) != Kit.PRIMARY[side]:
+				push_error("a mesa ficou com a cor trocada")
+		mark("partida %d" % round)
+		game.phase = game.Phase.BUSY
+		game.engine.state.winner = round % 2
+		game._end_turn()
+		while game.find_children("*", "Gear", false, false).is_empty():
+			await get_tree().process_frame
+		g = game.find_children("*", "Gear", false, false)[0]
+		await wait(0.3)
+	mark("fim")
+	get_tree().quit()
+
+
+func _mid(on: Control, b: Control) -> Vector2:
+	return on.position + b.position + b.size * 0.5
+
+
+func _shown(g: Gear) -> void:
+	await wait(0.1)
+	while g.showing:
+		await get_tree().process_frame
+
+
+## Toque que passa pela interface, como o do jogador.
+func _click(at: Vector2) -> void:
+	await _glide(at, 0.22)
+	_mouse(at, true)
+	await wait(0.06)
+	_mouse(at, false)
+
+
+func _swipe(a: Vector2, b: Vector2) -> void:
+	await _glide(a, 0.22)
+	_mouse(a, true)
+	for i in 12:
+		await get_tree().process_frame
+		var move := InputEventMouseMotion.new()
+		move.position = game.get_viewport().get_final_transform() * a.lerp(b, (i + 1) / 12.0)
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		finger.position = a.lerp(b, (i + 1) / 12.0)
+		Input.parse_input_event(move)
+	_mouse(b, false)
+
+
+func _mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = game.get_viewport().get_final_transform() * at
+	e.global_position = e.position
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+## PALAVRAS-CHAVE: estados de verdade nas regras, nas suas cartas e nas do oponente, e o toque longo em duas.
+func palavras() -> void:
+	await _until_strategy()
+	refill(game, [5, 8, 11, 0, 3, 2])
+	rig(game.engine, 1, [5, 11, 6, 4])
+	while game.foe_hand.size() > 4:
+		game.foe_hand.pop_back().free()
+	for seat: Array in [[7, 0, 0, false], [9, 0, 1, true], [4, 0, 2, false], [3, 1, 0, false], [9, 1, 1, true], [6, 1, 2, false]]:
+		_seat(seat[0], seat[1], seat[2], false)
+	game._sync()
+	await wait(0.5)
+	mark("selos")
+	var players: Array = game.engine.state.players
+	await wait(0.10)
+	var queen: Card = game.hand[2]
+	players[0].hand[2].locked = true
+	var ace: Card = game.hand[3]
+	players[0].hand[3].transformed = 8
+	ace.copied = 8
+	ace.imprint()
+	for i in [0, 2, 3]:
+		players[0].hand[i].revealed = true
+		game.hand[i].revealed = true
+	_expose(1)
+	await wait(0.40)
+	for side in 2:
+		players[side].protected_slots.append(0)
+		var c: Card = game.field[side][1]
+		players[side].field[1].main.modifiers.append({"source": "besta", "mode": "mul", "amount": 2})
+		players[side].field[1].main.revealed = true
+		c.revealed = true
+		c.conceal(false)
+		c.global_transform = game.slot_xf(side, 1, false, true)
+	if args.get("modo", "") == "pressa":
+		await _any_hold()
+		return
+	await wait(0.7)
+	if args.get("modo", "") == "golpe":
+		finger.visible = false
+		game.script_ranks["picks"] = [1, 0, 2]
+		await _to_combat(0)
+		await _until_pick()
+		mark("golpe")
+		await _tap(_slot_point(1))
+		await _until_pick()
+		await _tap(_slot_point(0))
+		await _until_pick()
+		await wait(0.6)
+		get_tree().quit()
+		return
+	if args.get("modo", "") == "glossario":
+		await _look_up(players)
+		return
+	game.keywords.recording = args.has("json")
+	for c: Card in [queen, game.field[0][1], game.field[1][0]]:
+		await _glide(game.rig.unproject_position(c.global_transform * Vector3(-0.15 if c == queen else 0.0, 0.1, 0)), 0.30)
+		if c.side == 1:
+			mark("dela")
+		game.press(finger.position)
+		await wait(1.45)
+		game.release(finger.position)
+		await wait(0.40)
+	finger.visible = false
+	if args.has("json"):
+		var rows := {}
+		for leg: String in game.keywords.rows:
+			rows[leg] = []
+			for x: Transform3D in game.keywords.rows[leg]:
+				rows[leg].append(_row(rows[leg].size() / 60.0, x, 0.0))
+		_store(rows)
+		return
+	mark("fim")
+	get_tree().quit()
+
+
+func _look_up(players: Array) -> void:
+	await _push(game.b_glossary)
+	await wait(0.6)
+	mark("glossario")
+	await _filter()
+	await wait(1.3)
+	for side in 2:  # o x2 sai da mesa, e a Rainha da mao e destrancada
+		players[side].field[1].main.modifiers.clear()
+	players[0].hand[2].locked = false
+	await wait(1.3)
+	await _filter()
+	await wait(1.0)
+	mark("volta")
+	await _push(game.b_options)
+	await wait(0.4)
+	await _push(game.b_glossary)
+	await _filter()
+	for row: Array in [game.hand, game.foe_hand, game.field[0], game.field[1]]:  # nada mais a vista
+		for c: Card in row:
+			c.revealed = false
+			c.copied = 0
+	for side in 2:
+		players[side].protected_slots.clear()
+	await wait(0.8)
+	if not game.glossary._shown.is_empty() or not game.glossary._none.visible:
+		push_error("sobrou palavra no glossario: %s" % [game.glossary._shown])
+	await _tap(Vector2(540, 1050))
+	await wait(0.3)
+	if game.glossary.visible or game.menu.visible or not game.holder.visible or not game.b_ready.visible:
+		push_error("o glossario nao fechou")
+	mark("fim")
+	get_tree().quit()
+
+
+func _filter() -> void:
+	var b: Plate = game.glossary.b_filter
+	await _glide(b.global_position + b.size * 0.5, 0.32)
+	game.pointer_down = true
+	b.press()
+	await wait(0.10)
+	game.pointer_down = false
+	finger.visible = false
+
+
+## Toques de qualquer duracao em qualquer lugar, com a Besta jogando, ate dois turnos passarem.
+func _any_hold() -> void:
+	finger.visible = false
+	game.script_ranks.erase("hold")
+	game._opponent()
+	var opened := 0
+	var turns := 0
+	var last: int = game.engine.state.turn
+	for n in 260:
+		var row: Array = (game.hand + game.foe_hand + game.field[0] + game.field[1]).filter(func(c: Card) -> bool: return c != null)
+		var at: Vector2 = game.rig.unproject_position(row.pick_random().global_position) if randf() < 0.8 and not row.is_empty() else Vector2(randf() * 1080.0, 500.0 + randf() * 1400.0)
+		game.press(at)
+		await wait([0.05, 0.31, 0.45, 0.8].pick_random())
+		opened += int(game.keywords._open != null)
+		if randf() < 0.2:
+			game.drag(at + Vector2(0, -300))
+			await wait(0.05)
+		game.release(game.drag_pos)
+		await wait([0.02, 0.1, 0.4].pick_random())
+		if n % 9 == 8 and game.b_ready.enabled:
+			game.b_ready.press()
+		if game.engine.state.turn != last:
+			last = game.engine.state.turn
+			turns += 1
+	await wait(1.0)
+	if game.keywords._open != null or game.keywords._shade.visible or not game.keywords._notes.is_empty():
+		push_error("a explicacao ficou aberta")
+	print("PALAVRAS abertas=%d turnos=%d fase=%d presas=%d" % [opened, turns, game.phase, game._held.size()])
+	get_tree().quit()

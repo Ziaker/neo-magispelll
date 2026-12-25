@@ -9,9 +9,13 @@ const VOID := Color("08090B")
 const CREAM := Color("EFE7D6")
 const PRIMARY := [Color("4A90E2"), Color("E24A4A")]
 const ACCENT := [Color("6BB6FF"), Color("FF6B6B")]
-const FONT := preload("res://assets/fonts/Giz.ttf")
-const ATLAS := preload("res://assets/cards/cards.png")
+const FONTS := ["Giz", "barlow", "fredoka", "playfair"]
+const SHEETS := ["cards", "cards_barlow", "cards_fredoka", "cards_playfair"]  ## a mesma folha, com os numeros em cada fonte
 const ATLAS_COLS := 9
+const ATLAS_ROWS := 8
+static var FONT: Font = preload("res://assets/fonts/Giz.ttf")
+static var ATLAS: Texture2D = preload("res://assets/cards/cards.png")
+static var swapped := false      ## so na tela de efeitos: a Besta demonstra do lado de ca
 
 const SHADERS := {
 	"table": preload("res://shaders/table.gdshader"), "pile": preload("res://shaders/pile.gdshader"),
@@ -26,7 +30,27 @@ const SHADERS := {
 	"plate": preload("res://shaders/plate.gdshader"),
 	"dim": preload("res://shaders/dim.gdshader"),
 	"rune": preload("res://shaders/rune.gdshader"),
+	"tira": preload("res://shaders/tira.gdshader"),
+	"orbe": preload("res://shaders/orbe.gdshader"),
+	"cauda": preload("res://shaders/cauda.gdshader"),
+	"folha": preload("res://shaders/folha.gdshader"),
+	"selo": preload("res://shaders/selo.gdshader"),
+	"selo2d": preload("res://shaders/selo2d.gdshader"),
+	"rabisco": preload("res://shaders/rabisco.gdshader"),
+	"laje": preload("res://shaders/laje.gdshader"),
+	"olho": preload("res://shaders/olho.gdshader"),
 }
+
+
+## A fonte equipada vale para os textos e para os numeros das cartas.
+static func use_font(i: int) -> void:
+	FONT = load("res://assets/fonts/%s.ttf" % FONTS[i])
+	if i > 0:
+		var bold := FontVariation.new()
+		bold.base_font = FONT
+		bold.variation_opentype = {"wght": 650}
+		FONT = bold
+	ATLAS = load("res://assets/cards/%s.png" % SHEETS[i])
 
 
 static func material(shader: String, params := {}) -> ShaderMaterial:
@@ -47,7 +71,7 @@ static func flat(col: Color) -> StandardMaterial3D:
 
 ## Cor do lado puxada para o branco: 0 = cor cheia, 1 = giz branco.
 static func hot(side: int, white: float) -> Color:
-	return ACCENT[side].lerp(Color.WHITE, white)
+	return ACCENT[1 - side if swapped else side].lerp(Color.WHITE, white)
 
 
 ## Face (naipe * 13 + valor) ou verso (52 = Mago, 53 = Besta).
