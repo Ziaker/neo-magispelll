@@ -6,6 +6,7 @@ extends CanvasLayer
 ## demo=giro                       o Giro nos tres slots com tres forcas, e revelado com 5, 8 e 10
 ## demo=partida                    um turno inteiro com a carta presa e o combate
 ## demo=regras                     dois turnos contra a IA, com devolver, trocar, reforco e Pronto
+## demo=regras opcao=1             prototipo da tela de opcoes de regra, 1 a 3; as opcoes estao em regras/ensaio_regras.gd
 ## demo=par launch=0 landing=2     voce e a Besta lancam uma carta com essa combinacao
 ## demo=golpe a=10+10 b=9          so o golpe, com os valores dados (1 = slot vazio)
 ## demo=besta rival=2 so=attack+hurt  todas as acoes da Besta (1) ou do Anjo (2), ou so estas
@@ -117,7 +118,9 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 				p.color = Kit.ACCENT[0]
 		for c: Card in main.get_tree().get_nodes_in_group("cards"):
 			c.param("ink", Kit.ACCENT[c.side])
-	if args["demo"] == "regras":
+	if args["demo"] == "regras" and args.has("opcao"):  # a partida de tras fica parada na Compra
+		game.by_hand = true
+	elif args["demo"] == "regras":
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
 	if args["demo"] == "golpe":
 		game.script_ranks["fight"] = true
@@ -407,6 +410,11 @@ func partida() -> void:
 
 
 func regras() -> void:
+	if args.has("opcao"):
+		var draft: Node = load("res://scripts/debug/regras/ensaio_regras.gd").new()
+		add_child(draft)
+		await draft.run(self)
+		return
 	await _until_strategy()
 	await _flick(2, 0, 1900.0)
 	await wait(0.8)
