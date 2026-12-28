@@ -123,7 +123,7 @@ func _arm() -> void:
 			lay(spell)
 		return
 	if not _done.has("deita"):
-		var v := piece("J")
+		var v := piece("J") if count > 0 else piece_at("J", minf(t, _shot - 0.15))  # sem tiro, sem coice
 		var down := smoothstep(0.0, 0.36, t)
 		var here := px(home_spell.origin).lerp(STAND, down)
 		var a := (px(home_prey.origin) - here).normalized()
