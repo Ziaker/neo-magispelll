@@ -3140,7 +3140,7 @@ func efeitos() -> void:
 	var g: Gear = game.find_children("*", "Gear", false, false)[0]
 	game.gear = [[1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0]]
 	game.entrance = 0
-	game.wear_font(0)
+	game.wear_font(int(args.get("fonte", "0")))
 	g.open(0, false)
 	await wait(0.3)
 	mark("tela")

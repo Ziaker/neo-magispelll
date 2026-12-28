@@ -286,6 +286,8 @@ Já funcionam no original. Documentados para quando entrarem no Neo.
 
 ### 9.1 Mosqueteiro: descarte e precisão
 
+"Pistoleiro", nome usado nas anotações da Expedição, é o próprio Mosqueteiro (resposta do criador, 28/12/2026).
+
 **Contador:** quantas cartas o Valete e a Rainha dele descartaram, sem contar a própria magia. Guarda os últimos 3 turnos. Na tela, é um tambor pequeno ao lado do baralho, com a soma dos 3 turnos.
 
 | Carta | Fase | Efeito |
@@ -455,6 +457,10 @@ Na Compra, junte 2 numerais (2 a 10) da mão em uma carta nova. Ases transformad
 
 - **Contra a IA** (padrão), **Hotseat** (2 pessoas no mesmo aparelho) e **Espectador** (IA contra IA).
 - Online nunca foi implementado no original.
+- **Expedição** (modo novo do Neo, ainda não construído): começa com Mago, Anjo e Mosqueteiro liberados e segue até a pessoa perder, sem um fim (respostas do criador, 28/12/2026).
+  - **Recordes:** pontuação, número de batalhas vencidas e o maior valor que uma carta alcançou, contando [Torre](#112-towers) e [Spotlight](#113-spotlight).
+  - **Pontuação:** dão pontos vencer combates, tirar vidas e terminar a batalha sem perder vida. Os valores ainda não foram definidos.
+- **Conquistas** (ainda não construídas): 80 no total, por ora (resposta do criador, 28/12/2026). A lista ainda não foi definida.
 
 ### 12.2 Opções da partida
 
@@ -597,7 +603,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 28/12/2026 | **Monstro da Besta (Fúria Selvagem) = Cisão é o padrão.** O Rugido fica como efeito alternativo na aba **Magia** dos equipamentos dela. |
 | 28/12/2026 | **Tela do Coringa:** ele vai para a Zona Monstro por dois toques ou arrastando. Para usar o efeito, toca-se nele na zona. Na Ilusão Arcana, primeiro se escolhe a carta copiada e depois a sua numeral. É 1 uso por turno e 3 no total; no fim do turno do terceiro uso ele vai para o Cemitério. Vale nas duas direções. |
 | 28/12/2026 | **O Coringa na Zona Monstro:** do seu lado a figura some da carta e dá lugar à contagem dos usos; o do oponente mantém a figura, com a contagem ao lado. |
-| 28/12/2026 | **Contagem dos usos do Coringa = Número que desce** (padrão). **Fichas 3D**, empilhadas uma em cima da outra, e **Vela** são as alternativas. Escolhe-se na aba nova **Coringa** da Roda, para cada personagem. Os guizos foram descartados. |
+| 28/12/2026 | **Contagem dos usos do Coringa = Número que desce** (padrão). **Fichas 3D**, empilhadas uma em cima da outra, e **Vela** são as alternativas. Escolhe-se na aba nova **Coringa** da Roda, para cada personagem. Os guizos foram descartados. Aprovado no jogo. |
 | 28/12/2026 | **Páginas de revisão não vão para o repositório:** vídeos e imagens de protótipo ficam só em `docs/art-previews/`, fora do Git, e são apagados depois de decididos. |
 | 28/12/2026 | **Trabalho na nuvem** (Claude Code na web): o próprio agente escreve também o código não visual. Os gestos podem ser feitos lá com o Blender sem janela, sem Blender MCP nem Motion Lens; se não funcionar, ficam só para o PC. |
 | 28/12/2026 | **Descarte da Compra:** funciona por toque ou arrastando, com a compra automática ou manual em Opções (4.1). A animação é equipada na aba nova **Descarte**, igual para todos os personagens; cada um usa a sua. **Arremesso** é o padrão: a carta é jogada no Cemitério, sem enfeite. **Bolinha**, **Aviãozinho** e **Apagador** são as alternativas. As quatro foram **aprovadas pelo criador** e estão no jogo. |

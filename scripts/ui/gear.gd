@@ -25,11 +25,13 @@ const TOSSES := preload("res://assets/cards/descartes.png")  ## e os dos descart
 const COUNTS := preload("res://assets/cards/contagem.png")  ## e os da contagem do Coringa, na ordem de Uses
 const RAGES := ["Cisão", "Rugido"]   ## o Monstro da Besta divide a aba Magia com o Q dela: um de cada fica equipado
 const RAGE := 6                       ## o lugar dele em game.gear
-const PITCH := 1046.0 / 8.0           ## de uma aba a outra
-const HUB := Vector2(540, 2350)       ## centro da roda, abaixo do pe da tela
-const RADIUS := 640.0
-const STEP := 0.40                    ## de uma opcao a outra, em radianos
-const WHEEL_TOP := 1526.0
+const TAB := Vector2(1046.0 / 4.0, 88.0)  ## de uma aba a outra: duas fileiras de quatro, para os nomes caberem grandes
+const TABS_TOP := 1406.0              ## logo abaixo da borda da mesa
+const HUB := Vector2(540, 2645)       ## centro da roda, abaixo do pe da tela
+const RADIUS := 900.0
+const STEP := 0.277                   ## de uma opcao a outra, em radianos
+const SIDE := 216.0                   ## largura de uma opcao
+const WHEEL_TOP := 1582.0
 const TAP := 24.0                     ## menos que isso de arraste e um toque
 
 var game: Node3D
@@ -141,12 +143,13 @@ func _ready() -> void:
 	go = _plate(_top, "Jogar", Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
 	go.pressed.connect(leave)
 	for c in CATS.size():
-		tabs.append(_plate(_low, "", Rect2(20 + PITCH * c, 1410, PITCH - 6.0, 112), 34, ink(c)))
+		var at := Vector2(20, TABS_TOP) + TAB * Vector2(c % 4, c / 4)
+		tabs.append(_plate(_low, "", Rect2(at, TAB - Vector2(6, 6)), 34, ink(c)))
 		tabs[c].pressed.connect(func() -> void: open(c))
-		_tab_names.append(_word(_low, CATS[c][0], Vector2(17 + PITCH * (c + 0.5), 1440), 30, ink(c)))
-		_worn.append(_word(_low, "", Vector2(17 + PITCH * (c + 0.5), 1487), 42, Kit.CREAM))
-		_tab_names[c].room = PITCH - 26.0
-		_worn[c].room = PITCH - 26.0
+		_tab_names.append(_word(_low, CATS[c][0], at + Vector2(TAB.x * 0.5 - 3.0, 18), 30, ink(c)))
+		_worn.append(_word(_low, "", at + Vector2(TAB.x * 0.5 - 3.0, 56), 40, Kit.CREAM))
+		_tab_names[c].room = TAB.x - 26.0
+		_worn[c].room = TAB.x - 26.0
 	get_viewport().size_changed.connect(_place)
 	_place()
 	_turn_table(hero)
@@ -229,7 +232,7 @@ func ink(c: int) -> Color:
 func _draw_rim() -> void:
 	var b := floorf(game._time * 7.0)
 	_rim.draw_rect(Rect2(-2000, 1404, 5080, 600), Kit.VOID)  # as cartas da demonstracao saem de tras da roda
-	for r: float in [RADIUS + 168.0, RADIUS - 168.0]:
+	for r: float in [RADIUS + 161.0, RADIUS - 161.0]:
 		for k in 60:
 			var a := -PI * 0.5 + (k - 30) * 0.045 - fposmod(turn * STEP, 0.045)
 			_rim.draw_line(HUB + Vector2.from_angle(a) * (r + sin(k + b) * 1.5), HUB + Vector2.from_angle(a + 0.028) * (r + cos(k + b) * 1.5), Color(ink(cat), 0.55), 4.0, true)
@@ -252,7 +255,7 @@ func open(c: int, anim := true) -> void:
 	tiles.clear()
 	var all := choices(c)
 	for i in all.size():
-		var t := Tile.new().make(all[i][1], 226, ink(c), on(c, i), {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}.get(c))
+		var t := Tile.new().make(all[i][1], SIDE, ink(c), on(c, i), {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}.get(c))
 		_low.add_child(t)
 		tiles.append(t)
 	_tell()
