@@ -481,7 +481,10 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - **Tela de título (Mesa, escolhida em 2026-12-25):** um oponente sorteado a cada abertura, entre todos os que existem, aparece no escuro; a mesa se desenha, o nome é escrito e os dois botões são cartas na mão: Novo Jogo e Partida Rápida, só esses por enquanto. A carta tocada voa para a mesa com o Giro. O sorteio vale só para esta tela: quem se enfrenta continua sendo o escolhido na tela de efeitos. O nome tem um L por personagem, na cor dele, e se ajusta sozinho a cada personagem novo. Até as próximas telas existirem, os dois botões levam à tela de efeitos. Código em `scripts/ui/title.gd`.
 - Do Início também se acessa Regras (com busca), Personagens (fichas), Configurações e Estatísticas.
 - **Fim de partida:** vitória, depois *Revanche* ou *Escolher Personagens*.
-- **Estatísticas:** vitórias e derrotas por personagem, só de partidas contra a IA que chegaram ao fim. Sair no meio não registra nada.
+- **Estatísticas:** vitórias e derrotas por personagem, só de partidas contra a IA que chegaram ao fim. Sair no meio não registra nada. Decisões do criador (28/12/2026):
+  - Cada vitória e cada derrota guarda também contra qual personagem foi.
+  - Só conta o personagem de quem joga. O personagem usado pela IA não ganha vitória nem derrota própria.
+  - Partida já decidida pelas regras conta, mesmo que a pessoa feche o jogo durante a animação final.
 
 ### 12.4 O que a partida precisa mostrar
 
