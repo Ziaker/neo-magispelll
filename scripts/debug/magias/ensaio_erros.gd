@@ -84,7 +84,8 @@ func fight_on() -> void:
 	var now: int = game.turn
 	await until("o turno nao acabou", func() -> bool:
 		if game.phase == game.Phase.PICK and game._spell == null and game.picked < 0:
-			game.picked = range(3).filter(func(s: int) -> bool: return game.field[0][s] != null)[0]
+			var left := range(3).filter(func(s: int) -> bool: return game.field[0][s] != null)
+			game.picked = 0 if left.is_empty() else left[0]
 		return game.turn != now)
 	await until("a Estrategia seguinte nao comecou", func() -> bool: return game.phase == game.Phase.STRATEGY)
 
@@ -120,12 +121,16 @@ func touch(who: String) -> void:
 	demo.mark("toca")
 	await demo._tap(zone)
 	await demo.wait(0.5)
-	need(game._lit.is_empty() == (who != "mago"), "cartas acesas: %d" % game._lit.size())
+	if who == "mosqueteiro":  # a Recarga Rapida nao escolhe nada: o toque ja a usa, uma vez por turno
+		await until("a Recarga Rapida nao terminou", quiet)
+		need(state.players[0].monster.monster_uses == 1 and game.summon == null, "o toque nao usou a Recarga Rapida")
+		return
+	need(not game._lit.is_empty() or not game._spots.is_empty(), "nada se acendeu")
 	await demo._tap(zone)
 	await demo.wait(0.4)
 	need(game.summon == null and game.monsters[0].is_in_group("field"), "o Coringa nao voltou para a zona")
 	await demo._tap(zone)
-	await demo._tap(demo._slot_point(0) + Vector2(0, 10))
+	await demo._tap(demo._slot_point(0) + Vector2(0, 10) if who == "mago" else Vector2(540, 1330))  # nos outros, o slot 0 vale
 	await demo.wait(0.2)
 	if game.summon != null:  # no Mago, o slot 0 oculto nao e copiavel e o toque tambem o devolve
 		await demo._tap(zone)
