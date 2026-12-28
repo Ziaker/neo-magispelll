@@ -1,5 +1,5 @@
 extends Node3D
-## A tela da partida, em rabisco: voce e o Mago, em primeira pessoa, contra a Besta, o Anjo ou o Mosqueteiro.
+## A tela da partida, em rabisco: voce, em primeira pessoa, contra a Besta, o Anjo ou o Mosqueteiro.
 ##
 ## Quem manda e o motor de regras (scripts/core): a tela pede cada jogada a ele e mostra o que aconteceu. O oponente
 ## joga pela IA. Por enquanto so se usa o que ja tem visual (drawn_magic e drawn_numeral de cada personagem), nao ha
@@ -33,6 +33,7 @@ const SAVE := "user://opcoes.cfg"
 
 var view := View.TILTED
 var gear := [[1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0]]  ## na ordem de Kit.HEROES: lancamento, chegada, golpe, magia (o Monstro do Mago e o Q da Besta), descarte, contagem do Coringa e o Monstro da Besta
+var me := 0                      ## quem voce e, na ordem de Kit.HEROES: o Mago, ate a tela de escolha existir. So o debug voce= muda
 var foe := 1                     ## quem voce enfrenta, na ordem de Kit.HEROES: 1 = Besta, 2 = Anjo, 3 = Mosqueteiro
 var entrance := 0                ## e os universais: entrada da Magia Numeral
 var font := 0                    ## e fonte
@@ -176,6 +177,13 @@ func _ready() -> void:
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
 	foe = int(args.get("rival", 1 if foe_mago else foe))
+	me = foe if foe_mago else clampi(int(args.get("voce", 0)), 0, Kit.HEROES.size() - 1)
+	if not foe_mago:
+		if me == foe:  # os dois precisam ser diferentes
+			foe = 2 if me == 1 else 1
+		Kit.sit(0, me)
+	if args.has("voce"):
+		_saves = false  # e so debug: nao mexe nas opcoes nem nas estatisticas do jogador
 	Kit.face(foe)
 	reactions = int(args.get("reactions", reactions))
 	pause = int(args.get("pause", pause))
@@ -629,7 +637,7 @@ func _stack(i: int) -> float:
 
 func _new_match() -> void:
 	var config := MatchConfig.new()
-	config.characters.assign(["besta", "mago"] if foe_mago else ["mago", Characters.IDS[foe]])
+	config.characters.assign(["besta", "mago"] if foe_mago else [Characters.IDS[me], Characters.IDS[foe]])
 	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
@@ -658,7 +666,7 @@ func _dress() -> void:
 
 ## Quem joga daquele lado, na ordem de Kit.HEROES.
 func role(side: int) -> int:
-	return foe if (side == 0) == foe_mago else 0
+	return me if side == 0 else 0 if foe_mago else foe
 
 
 ## Poe do outro lado da mesa quem voce vai enfrentar.
@@ -674,6 +682,8 @@ func meet(who: int) -> void:
 	if who == foe:
 		return
 	foe = who
+	if foe_mago:
+		me = who
 	Kit.face(who)
 	enemy.queue_free()
 	_seat_foe()

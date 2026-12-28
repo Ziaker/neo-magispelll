@@ -90,4 +90,10 @@ bash tools/nuvem/deepseek.sh
 deepseek-cmd -p "escreva os testes para ..."
 ```
 
+Para jogar de outro personagem, só por debug: `voce=0` (Mago), `1` (Besta), `2` (Anjo) ou `3` (Mosqueteiro), junto com `rival=`. Vale no jogo aberto e em qualquer cena, e não grava opções nem estatísticas:
+
+```bash
+godot --path . -- voce=2 rival=3
+```
+
 As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.
