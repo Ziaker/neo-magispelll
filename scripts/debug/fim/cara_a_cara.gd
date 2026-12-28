@@ -40,11 +40,11 @@ func build() -> void:
 		l.position.x = x + (l.wide + 0.17) * 0.5   # por ora so o lugar na fila; a curva vem em frame()
 		x += l.wide + 0.17
 	var on: Node3D = game.arena
-	var z := -0.95 if won else -0.86
+	var z := -0.95 if won else -1.02
 	_number = _lay(word(str(turns), 1.10 if won else 1.40, Kit.CREAM, on, 0.84, 0.012), -1.80, z)
 	_unit = _lay(word(turn_word(), 0.48 if won else 0.60, Kit.CREAM, on, 1.05), 0.0, z + 0.05)
 	line_up(_number, _unit, -2.04)
-	_whose = _lay(word(whose(), 0.40 if won else 0.56, Kit.CREAM, on, 1.80), 1.20, z + (0.42 if won else 0.50))
+	_whose = _lay(word(whose(), 0.40 if won else 0.44, Kit.CREAM, on, 1.80), 1.20, z + (0.42 if won else 0.57))
 	for w: MeshInstance3D in [_number, _unit, _whose]:
 		w.scale.y = 1.0 if won else 1.3
 	var boxes := PackedVector4Array()
