@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 336, 480
 S = 4.5  # as medidas foram pensadas para uma carta de 224 x 320
 CW, CH = 224, 320
-NOMES = ["Garra", "Auréola", "Coluna de luz", "Penas", "Círculo arcano", "Estrela", "Raio"]
+NOMES = ["Garra", "Auréola", "Coluna de luz", "Penas", "Círculo arcano", "Estrela", "Raio", "Chumbo", "Corrente", "Picote"]
 rng = random.Random(12)
 
 
@@ -188,9 +188,55 @@ def raio(c):
         c.risco([(88 + math.cos(a) * 9, 242 + math.sin(a) * 6), (88 + math.cos(a) * 24, 242 + math.sin(a) * 14)], 3.0, 0.3)
 
 
+def chumbo(c):
+    """A bala achatada no meio do amassado, com o que escorreu."""
+    for i in range(10):
+        a = math.tau * i / 10
+        c.risco(oval(112, 128, 88, 84, 0, math.degrees(a), math.degrees(a) + 22), 4.0, 0.3)
+    for x, y in ((74, 236), (98, 250), (124, 242), (148, 252)):
+        c.risco([(x, 176), (x + 1, y)], 3.4, 0.4)
+    borda = []
+    for i in range(72):
+        a = math.tau * i / 72
+        k = 1 + 0.085 * math.sin(a * 7 + 1) + 0.07 * math.sin(a * 4 + 2.2) + 0.05 * math.sin(a * 2 + 0.7)
+        borda.append((112 + math.cos(a) * 64 * k, 134 + math.sin(a) * 60 * k))
+    c.forma(borda, 5.4, 11, -0.8)
+
+
+def corrente(c):
+    """Tres voltas de corrente e as duas balas encostadas na frente."""
+    for y, b in ((88, 6), (140, 8), (192, 12)):
+        for i in range(9):
+            t = (i - 4) / 4
+            x, yy = 112 + t * 78, y + b * (1 - t * t)
+            if i % 2:
+                c.risco([(x - 11, yy), (x + 11, yy)], 5.0, 0.3)
+            else:
+                c.risco(oval(x, yy, 13, 7.5), 3.6, 0.2)
+    for x in (80, 144):
+        c.forma(oval(x, 146, 30, 30), 5.0, 9, 0.35 if x < 112 else -0.35)
+
+
+def picote(c):
+    """A carta picotada pelos furos, tombando de dentro do contorno."""
+    x0, y0, x1, y1 = 48, 44, 176, 226
+    furos = [(x0 + (x1 - x0) * i / 3, y) for y in (y0, y1) for i in range(4)] + [(x, y0 + (y1 - y0) * i / 4) for x in (x0, x1) for i in range(1, 4)]
+    c.risco([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], 2.4, 0.4)
+    c.forma([(66, 96), (158, 96), (170, 222), (54, 222)], 4.6, 11, -0.8)
+    coracao = [(112 + 1.75 * 16 * math.sin(t) ** 3, 160 - 1.6 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))) for t in (math.tau * i / 40 for i in range(41))]
+    c.d.polygon([(x * S, y * S) for x, y in coracao], fill=0)
+    c.risco(coracao, 5.0, 0.2)
+    for x, y in furos:
+        for i in range(7):
+            a = math.tau * i / 7 + x
+            c.lamina((x + math.cos(a) * 5, y + math.sin(a) * 5), (x + math.cos(a) * 15, y + math.sin(a) * 15), 3.6)
+        c.d.ellipse(((x - 5.5) * S, (y - 5.5) * S, (x + 5.5) * S, (y + 5.5) * S), fill=0)
+        c.risco(oval(x, y, 6, 6), 2.6, 0.5)
+
+
 if __name__ == "__main__":
     folha = Image.new("RGB", (W * len(NOMES), H))
-    for i, (nome, desenho) in enumerate(zip(NOMES, (garra, aureola, coluna, penas, circulo, estrelas, raio))):
+    for i, (nome, desenho) in enumerate(zip(NOMES, (garra, aureola, coluna, penas, circulo, estrelas, raio, chumbo, corrente, picote))):
         carta = Carta(nome)
         desenho(carta)
         um = carta.img.resize((W, H), Image.LANCZOS)

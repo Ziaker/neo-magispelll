@@ -1806,7 +1806,7 @@ func bordas() -> void:
 		game._opponent()
 		if not await _bordas_until(which, func() -> bool: return game.enemy.throwing()):
 			return
-		game._windup(0, game._loss(0, 0))
+		game._windup(0, 0)
 		var held_flagged := false
 		var clip_over := false
 		var over_ms := 0
@@ -3432,10 +3432,13 @@ func _gear_musketeer(g: Gear) -> void:
 	await wait(0.6)
 	await _click(_mid(g._top, g.faces[1]))
 	await wait(0.4)
-	await _click(_mid(g._low, g.tabs[Gear.STRIKE]))  # ele ainda nao tem golpe proprio: a aba nao abre
-	await wait(0.3)
-	if g.cat == Gear.STRIKE or g.tabs[Gear.STRIKE].enabled:
-		push_error("a aba Golpe abriu para quem nao tem golpe")
+	await _click(_mid(g._low, g.tabs[Gear.STRIKE]))
+	await wait(0.4)
+	for i: int in [1, 2, 0, 1]:
+		await _click(g.tile_px(i))
+		await _shown(g)
+	if g.cat != Gear.STRIKE or g.tiles.size() != 3 or game.gear[3][2] != 1:
+		push_error("a aba Golpe nao equipou o do Mosqueteiro: %s" % [game.gear])
 	await _click(_mid(g._top, g.go))
 	mark("jogar")
 	await _until_strategy()

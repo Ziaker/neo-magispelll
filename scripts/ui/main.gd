@@ -139,7 +139,7 @@ var b_options: Plate
 var menu: Options
 var b_glossary: Plate
 var glossary: Glossary
-var wound := Strikes.new()
+var wound := Shots.new()
 var _samples := 0                ## conta as amostras de perder vida: so a ultima continua
 var _real_loss := false          ## falso quando e so amostra
 var b_ready: Plate
@@ -416,6 +416,8 @@ func _interface(playable: bool) -> void:
 	wound.setup(Rect2())
 	wound.visible = false
 	wound.rig = rig
+	wound.fx = fx
+	wound.arena = arena
 	wound.hit.connect(_on_wound)
 	over.add_child(wound)
 	_show_options()
@@ -529,14 +531,13 @@ func rehearse(version: int, sides: Array) -> void:
 	var mine := _samples
 	_real_loss = false
 	for side: int in sides:
-		var kind := _loss(side, version)
-		await _windup(side, kind)
+		await _windup(side, version)
 		if mine != _samples:
 			return
-		await wound.play(kind, side, false, _strike(side))
+		await wound.play(version, side, false, _strike(side))
 		if mine != _samples:
 			return
-		if side == 1 and kind == 1:
+		if side == 1 and version == 1:
 			enemy.mended()
 		_face(true)
 		await fx.wait(0.25)
@@ -3507,10 +3508,9 @@ func _lose_life(side: int) -> void:
 		await fx.wait(0.14)  # o rosto dela volta antes de apanhar ou de bater
 	_real_loss = true
 	var last: bool = lives[side] == 1
-	var version := _loss(side, loss)
-	await _windup(side, version)
-	await wound.play(version, side, last, _strike(side))
-	if side == 1 and version == 1 and not last:
+	await _windup(side, loss)
+	await wound.play(loss, side, last, _strike(side))
+	if side == 1 and loss == 1 and not last:
 		enemy.mended()
 	_face(true)
 	if not (last and await enemy.finale(side)):
@@ -3520,12 +3520,7 @@ func _lose_life(side: int) -> void:
 ## O golpe equipado por quem tira a vida deste lado.
 func _strike(side: int) -> String:
 	var who := role(1 - side)
-	return "" if Strikes.OWN[who].is_empty() else Strikes.OWN[who][gear[who][2]]
-
-
-## O Mosqueteiro ainda nao tem golpe proprio: ate la, a vida que ele tira se parte como Coracao.
-func _loss(side: int, version: int) -> int:
-	return 2 if version == 0 and _strike(side) == "" else version
+	return Strikes.OWN[who][gear[who][2]]
 
 
 ## Quem tem um gesto de bater comeca antes, para o golpe cair em voce no instante certo dele.

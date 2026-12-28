@@ -81,7 +81,6 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 
 - O Cemitério não é limpo entre partidas: a segunda começa com 12 cartas da anterior na mesa.
 - O Glossário explica Fusão e Spotlight, que não existem no Neo.
-- O Mosqueteiro ainda não tem golpe próprio e usa o Coração.
 - O GDD ainda diz que o Mosqueteiro está sem magias; as 5 já funcionam.
 
 ## O que falta para ser arcade
