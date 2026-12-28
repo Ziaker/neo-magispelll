@@ -62,7 +62,11 @@ extends CanvasLayer
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
 ## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
+## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
+##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
+
+const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
 var game: Node3D                 ## main.gd
 var args := {}
@@ -85,7 +89,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "erros"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "erros", "toque"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2636,6 +2640,14 @@ func revanche() -> void:
 	await rehearsal.run(self)
 
 
+func toque() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_toque.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
 func erros() -> void:
 	finger.visible = false
 	await _until_strategy()
@@ -2763,15 +2775,14 @@ func maratona() -> void:
 				game.pacer.touch(0)
 				game.pacer.touch(randi() % 3)
 			var pick := me.decide()
-			if pick.type == "monster":
+			if pick.type in ["magic", "monster"] and game.engine.state.players[0].character != "mago":
+				await TOUCHES.use(self, pick)
+			elif pick.type == "monster":
 				await _illude(pick)
 			elif pick.type == "magic":
 				var king: Card = game.hand.filter(func(c): return c.id == int(pick.card))[0]
 				kings += 1
-				if pick.has("target_slot"):
-					await game._rob(pick.merged({"player": 0}), king)
-				else:
-					await game._break_by_hand(king, int(pick.slot))
+				await game._break_by_hand(king, int(pick.slot))
 			elif game._waiting():
 				game._update_ready()
 				game.b_ready.press()
@@ -2823,6 +2834,10 @@ func maratona() -> void:
 				game._place_joker(game.hand.filter(func(c: Card) -> bool: return c.id == int(action.card))[0], Vector2.from_angle(randf_range(-PI, 0.0)) * randf())
 				while game._flying > 0:
 					await get_tree().process_frame
+				check(1)
+				continue
+			if action.type in ["magic", "monster"] and game.engine.state.players[0].character != "mago" and game.phase == game.Phase.STRATEGY:
+				await TOUCHES.use(self, action)
 				check(1)
 				continue
 			if action.type == "monster" and game.phase == game.Phase.STRATEGY:
@@ -2893,9 +2908,6 @@ func maratona() -> void:
 
 ## A Ilusao Arcana na maratona, com os mesmos toques de quem joga.
 func _illude(action: Dictionary) -> void:
-	if not action.has("source_player"):  # so o debug foe=mago poe voce de Besta, sem tela para o Monstro dela
-		game.engine.state.players[0].monster.monster_used = true
-		return
 	var at := func(side: int, s: int) -> Vector2: return game.rig.unproject_position(Arena.slot_pos(side, s))
 	for c: Card in [game.field[int(action.source_player)][int(action.source_slot)], game.field[0][int(action.slot)]]:
 		if game._spell != null or c == null or not c.is_in_group("field"):
@@ -3022,6 +3034,8 @@ func _answering() -> void:
 		seen = voice
 		if randf() < 0.5:
 			await wait(randf_range(0.1, 2.5))
+			if not is_instance_valid(voice) or voice.options.is_empty():
+				continue  # com mao=1, um toque ao acaso da Compra ja respondeu
 			var c: Card = voice.options.pick_random()
 			game.press(game.rig.unproject_position(c.global_transform * Vector3(-0.22, 0.25, 0)))
 			game.release(game.press_pos)
