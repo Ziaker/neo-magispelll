@@ -2,12 +2,13 @@ class_name Strikes
 extends Wound
 ## O golpe proprio de cada personagem ao tirar uma vida. O primeiro de cada um e a base e os outros sao extras, escolhidos
 ## na tela de efeitos. A Garra e so da Besta e fica em Wound. O movimento dos outros vem do Blender
-## (prototypes/visual_base/tools/golpes_blender); o giz e daqui.
+## (prototypes/visual_base/tools/golpes_blender); o giz e daqui, e o do Mosqueteiro fica em Shots.
 
 const PLANS: JSON = preload("res://assets/models/golpes.json")
-const OWN := [["circulo", "estrela", "raio"], ["garra"], ["aureola", "coluna", "penas"], []]  ## na ordem de Kit.HEROES; o do Mosqueteiro ainda nao foi escolhido
+const OWN := [["circulo", "estrela", "raio"], ["garra"], ["aureola", "coluna", "penas"], ["chumbo", "corrente", "picote"]]  ## na ordem de Kit.HEROES
 const TITLE := {"garra": "Garra", "aureola": "Auréola", "coluna": "Coluna de luz", "penas": "Penas",
-		"circulo": "Círculo arcano", "estrela": "Estrela", "raio": "Raio"}  ## e a ordem dos desenhos em golpes.png
+		"circulo": "Círculo arcano", "estrela": "Estrela", "raio": "Raio",
+		"chumbo": "Chumbo", "corrente": "Corrente", "picote": "Picote"}  ## e a ordem dos desenhos em golpes.png
 const RUNES := [[[-0.35, 1.0, -0.35, -1.0, 0.35, -0.55, -0.35, -0.05, 0.40, 1.0]],
 		[[-0.45, 1.0, 0.45, -0.25, 0.0, -1.0, -0.45, -0.25, 0.45, 1.0]],
 		[[-0.40, 1.0, -0.40, -1.0], [0.40, 1.0, 0.40, -1.0], [-0.40, -0.25, 0.40, 0.25]],
@@ -18,9 +19,9 @@ var _plan := {}
 var _halo: Variant                     ## a aureola que o rosto do Anjo emprestou
 
 
-## Quanto tempo o golpe leva para cair.
+## Quanto tempo o golpe leva ate o instante que cai junto com o gesto de quem bate: a pancada ou, nos do Mosqueteiro, o tiro.
 static func delay(version: int, which: String) -> float:
-	return PLANS.data[which].hit if version == 0 and which in PLANS.data else HIT[version]
+	return PLANS.data[which].get("tiro", PLANS.data[which].hit) if version == 0 and which in PLANS.data else HIT[version]
 
 
 ## "which" so vale na versao 0, a do golpe proprio.

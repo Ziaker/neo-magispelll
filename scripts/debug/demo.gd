@@ -12,7 +12,6 @@ extends CanvasLayer
 ## demo=vida de=0 rival=2 perda=0 golpe=1 ultima=1  uma vida sua (0) ou do oponente (1) sai, nas 3 versoes; golpe= qual
 ##                                 dos golpes proprios de quem bate; ultima= fim da partida
 ## demo=golpes rival=2 so=raio     os golpes proprios do oponente e do Mago, ou so estes; volta=1 inverte quem apanha
-## demo=mosqueteiro golpe=chumbo rival=3 ultima=1  prototipo do golpe do Mosqueteiro: chumbo, corrente ou picote; de=0 rival=1: voce usa
 ## demo=pronta antes=1             a Besta fica pronta, com voce ainda jogando ou ja esperando (antes=1)
 ##                                 em=carta2 mostra ela lancando duas seguidas do mesmo jeito
 ## demo=compra json=<arquivo>      a mao cheia e a reposicao de 3 cartas; o json vai para o Motion Lens
@@ -96,7 +95,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 				p.color = Kit.ACCENT[0]
 		for c: Card in main.get_tree().get_nodes_in_group("cards"):
 			c.param("ink", Kit.ACCENT[c.side])
-	if args["demo"] in ["tiros", "municao", "contador", "mosqueteiro"]:  # so nos debugs voce e o Mosqueteiro
+	if args["demo"] in ["tiros", "municao", "contador"]:  # so nos debugs voce e o Mosqueteiro
 		if args.get("de", "1") == "0":
 			Kit.NAMES[0] = "MOSQUETEIRO"
 			Kit.PRIMARY[0] = Kit.TONES[3][0]
@@ -1805,7 +1804,7 @@ func bordas() -> void:
 		game._opponent()
 		if not await _bordas_until(which, func() -> bool: return game.enemy.throwing()):
 			return
-		game._windup(0, game._loss(0, 0))
+		game._windup(0, 0)
 		var held_flagged := false
 		var clip_over := false
 		var over_ms := 0
@@ -2485,13 +2484,6 @@ func tiros() -> void:
 	finger.visible = false
 	await _until_strategy()
 	await load("res://scripts/debug/tiros/ensaio.gd").new().run(self)
-
-
-## Prototipo: as tres ideias para o golpe do Mosqueteiro, uma por vez.
-func mosqueteiro() -> void:
-	finger.visible = false
-	await _until_strategy()
-	await load("res://scripts/debug/golpes_mosqueteiro/ensaio.gd").new().run(self)
 
 
 ## A Recuperacao Selvagem com a partida andando. Na dela quem escolhe as cartas e a IA, e depois ela joga uma das duas.
@@ -3422,10 +3414,13 @@ func _gear_musketeer(g: Gear) -> void:
 	await wait(0.6)
 	await _click(_mid(g._top, g.faces[1]))
 	await wait(0.4)
-	await _click(_mid(g._low, g.tabs[Gear.STRIKE]))  # ele ainda nao tem golpe proprio: a aba nao abre
-	await wait(0.3)
-	if g.cat == Gear.STRIKE or g.tabs[Gear.STRIKE].enabled:
-		push_error("a aba Golpe abriu para quem nao tem golpe")
+	await _click(_mid(g._low, g.tabs[Gear.STRIKE]))
+	await wait(0.4)
+	for i: int in [1, 2, 0, 1]:
+		await _click(g.tile_px(i))
+		await _shown(g)
+	if g.cat != Gear.STRIKE or g.tiles.size() != 3 or game.gear[3][2] != 1:
+		push_error("a aba Golpe nao equipou o do Mosqueteiro: %s" % [game.gear])
 	await _click(_mid(g._top, g.go))
 	mark("jogar")
 	await _until_strategy()

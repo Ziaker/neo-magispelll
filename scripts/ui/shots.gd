@@ -1,12 +1,10 @@
+class_name Shots
 extends Strikes
-## PROTOTIPO, fora da partida: tres ideias para o golpe do Mosqueteiro. O movimento vem do Blender (golpes_mosqueteiro.py) e o
-## giz e daqui. O instante 0 e o clarao do mosquete dele; do seu lado, o tiro sai de baixo da tela.
+## Os golpes do Mosqueteiro. O instante 0 e o clarao do mosquete dele; do seu lado, o tiro sai de baixo da tela.
 ##   chumbo    uma bala enorme se achata no alvo, escorre e cai
 ##   corrente  duas balas presas por uma corrente dao a volta no alvo, apertam e a corrente arrebenta
 ##   picote    a carga fura o contorno de uma carta em volta do alvo, e ela tomba na mesa
 
-const IDEAS: JSON = preload("res://scripts/debug/golpes_mosqueteiro/golpes.json")
-const NAMED := {"chumbo": "Chumbo", "corrente": "Corrente", "picote": "Picote"}
 const BEATS := {"chumbo": [[[0.70, "card-play", 0.7, -6.0]], [[0.72, "card-play", 0.7, -5.0], [0.94, "card-play", 0.95, -10.0]]],
 		"corrente": [[[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]], [[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]]],
 		"picote": [[[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.6, -2.0]], [[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.7, -3.0]]]}  ## os outros sons, por lado de quem apanha
@@ -15,7 +13,7 @@ const ROWS := 6
 const TALL := 1.4                      ## altura da carta, em larguras
 const BITE := 0.036
 
-var fx: Node                           ## para os sons
+var fx: Fx                           ## para os sons
 var arena: Arena                       ## e a onda da mesa
 var _beats := []
 var _holes := PackedVector2Array()     ## os furos, no plano da carta: x de -0,5 a 0,5 e y para baixo
@@ -24,15 +22,14 @@ var _paper_idx := PackedInt32Array()
 var _inks := []                        ## o que ha na carta: linha e grossura
 
 
-func play(_version: int, side: int, last: bool, which := "chumbo") -> void:
-	super(0, side, last, "garra")  # so prepara: o desenho daqui entra antes do primeiro quadro
-	strike = which
-	_plan = IDEAS.data[which]
-	_beats = BEATS[which][side].duplicate()
-	if which == "picote":
-		_cut_paper()
-	fx.sfx("combat-tie", 1.25, -3.0)
-	fx.sfx("card-shatter", 1.9, -13.0)
+func play(version: int, side: int, last: bool, which := "garra") -> void:
+	super(version, side, last, which)  # so prepara: o que falta entra antes do primeiro quadro
+	_beats = BEATS[strike][side].duplicate() if strike in BEATS else []
+	if strike in BEATS:
+		if strike == "picote":
+			_cut_paper()
+		fx.sfx("combat-tie", 1.25, -3.0)
+		fx.sfx("card-shatter", 1.9, -13.0)
 	await done
 
 
@@ -47,6 +44,8 @@ func _process(delta: float) -> void:
 
 ## Da boca do mosquete dele, ou de baixo da sua tela.
 func _origin() -> Vector2:
+	if not strike in BEATS:
+		return super()
 	return _face().get_center() + Vector2(0, _face().size.y * 0.24) if _side == 0 else Vector2(size.x * 0.5, size.y * 0.76)
 
 
