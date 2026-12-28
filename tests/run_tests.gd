@@ -1453,9 +1453,10 @@ func finished_match(stats: MatchStats, mine: String, foe: String, winner: int) -
 	var sides := [{"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}, {"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}]
 	sides[winner].field = [{"main": "9"}, {"main": "10"}]
 	var e := setup(mine, foe, {"phase": "combat", "players": sides})
+	var before := stats.wins(mine) + stats.losses(mine)
 	stats.follow(e)
 	fight(e, 0, 0)
-	ok(stats.wins(mine) + stats.losses(mine) == 0, "nothing is recorded before the end")
+	ok(stats.wins(mine) + stats.losses(mine) == before, "nothing is recorded before the end")
 	fight(e, 1, 1)
 	ok(e.state.winner == winner, "the match ended", e.state.winner)
 	return e
@@ -1476,13 +1477,77 @@ func test_stats_win_and_loss() -> void:
 
 func test_stats_two_characters_and_reload() -> void:
 	var stats := fresh_stats()
-	stats.record("mago", true)
-	stats.record("mago", true)
-	stats.record("anjo", false)
-	stats.record("mago", false)
+	stats.record("mago", "besta", true)
+	stats.record("mago", "anjo", true)
+	stats.record("anjo", "mago", false)
+	stats.record("mago", "besta", false)
 	var again := MatchStats.new(STATS_FILE)
 	ok(again.wins("mago") == 2 and again.losses("mago") == 1, "the Mago's numbers survive a reload")
 	ok(again.wins("anjo") == 0 and again.losses("anjo") == 1, "the Anjo has numbers of his own")
+	fresh_stats()
+
+
+func test_stats_by_opponent() -> void:
+	var stats := fresh_stats()
+	for match_played: Array in [["besta", 0], ["besta", 0], ["besta", 1], ["anjo", 1], ["mosqueteiro", 0]]:
+		finished_match(stats, "mago", match_played[0], match_played[1])
+	stats = MatchStats.new(STATS_FILE)
+	ok(stats.wins("mago", "besta") == 2 and stats.losses("mago", "besta") == 1, "2 wins and 1 loss against the Besta")
+	ok(stats.wins("mago", "anjo") == 0 and stats.losses("mago", "anjo") == 1, "1 loss against the Anjo")
+	ok(stats.wins("mago", "mosqueteiro") == 1 and stats.losses("mago", "mosqueteiro") == 0, "1 win against the Mosqueteiro")
+	var won := 0
+	var lost := 0
+	for foe: String in Characters.IDS:
+		won += stats.wins("mago", foe)
+		lost += stats.losses("mago", foe)
+		if foe != "mago":
+			ok(stats.wins(foe) + stats.losses(foe) + stats.wins(foe, "mago") + stats.losses(foe, "mago") == 0, "the AI's character has no record", foe)
+	ok(won == 3 and won == stats.wins("mago"), "the wins add up to the total", won)
+	ok(lost == 2 and lost == stats.losses("mago"), "the losses add up to the total", lost)
+	var file := ConfigFile.new()
+	ok(file.load(STATS_FILE) == OK and Array(file.get_sections()) == ["mago"], "only the player's character is in the file", file.get_sections())
+	fresh_stats()
+
+
+func test_stats_player_on_the_other_side() -> void:
+	var stats := fresh_stats()
+	var e := setup("besta", "anjo", {"phase": "combat", "players": [
+		{"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}, {"field": [{"main": "9"}, {"main": "10"}]}]})
+	stats.follow(e, 1)
+	fight(e, 0, 0)
+	fight(e, 1, 1)
+	ok(stats.wins("anjo", "besta") == 1 and stats.losses("anjo") == 0, "the opponent is the other side, whichever side you are")
+	ok(stats.wins("besta") + stats.losses("besta") == 0, "and it has no record")
+	fresh_stats()
+
+
+func test_stats_file_without_opponents() -> void:
+	var stats := fresh_stats()
+	var file := FileAccess.open(STATS_FILE, FileAccess.WRITE)
+	file.store_string("[mago]\n\nvitorias=5\nderrotas=3\n\n[anjo]\n\nderrotas=2\n")
+	file.close()
+	ok(stats.wins("mago") == 5 and stats.losses("mago") == 3 and stats.losses("anjo") == 2, "the old totals are kept")
+	for foe: String in Characters.IDS:
+		ok(stats.wins("mago", foe) + stats.losses("mago", foe) == 0, "the old matches get no opponent", foe)
+	finished_match(stats, "mago", "besta", 0)
+	ok(stats.wins("mago") == 6 and stats.losses("mago") == 3 and stats.losses("anjo") == 2, "a new match adds to the old total")
+	ok(stats.wins("mago", "besta") == 1 and stats.losses("mago", "besta") == 0, "and only it has an opponent")
+	fresh_stats()
+
+
+## The rules record the match inside the action that ends it, so the final animation has not even started.
+func test_stats_saved_before_the_ending() -> void:
+	var stats := fresh_stats()
+	var e := setup("mago", "anjo", {"phase": "combat", "players": [
+		{"field": [{"main": "9"}, {"main": "10"}]}, {"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}]})
+	stats.follow(e)
+	var saved: Array[int] = []
+	e.event_emitted.connect(func(event: Dictionary) -> void:
+		if event.type == "match_ended":
+			saved.append(MatchStats.new(STATS_FILE).wins("mago", "anjo")))
+	fight(e, 0, 0)
+	fight(e, 1, 1)
+	ok(saved == [1], "already in the file when the end is announced", saved)
 	fresh_stats()
 
 
@@ -1509,6 +1574,7 @@ func test_stats_count_once() -> void:
 	ok(act(e, 0, "select", {"slot": 2}) != "", "no action is accepted after the end")
 	ok(act(e, 0, "ready") != "", "not even ready")
 	ok(stats.wins("mago") == 1 and stats.losses("mago") == 0, "followed twice, counted once", stats.wins("mago"))
+	ok(stats.wins("mago", "besta") == 1, "once against the opponent too", stats.wins("mago", "besta"))
 	fresh_stats()
 
 
@@ -1519,6 +1585,7 @@ func test_stats_broken_file() -> void:
 		file.store_string(text)
 		file.close()
 		ok(stats.wins("mago") == 0 and stats.losses("mago") == 0, "a broken file reads as zero", text)
-		stats.record("mago", true)
+		stats.record("mago", "besta", true)
 		ok(stats.wins("mago") == 1 and stats.losses("mago") == 0, "and the next match is recorded", text)
+		ok(stats.wins("mago", "besta") == 1, "with its opponent", text)
 	fresh_stats()

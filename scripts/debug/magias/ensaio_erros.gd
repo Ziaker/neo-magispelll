@@ -3,7 +3,8 @@ extends Node
 ##   coringa    quem=besta, anjo, mosqueteiro ou mago toca no seu Coringa, na Estrategia e no Combate, e o turno segue
 ##   certeiro   o K do Mosqueteiro com cartas=0, 1 ou 3 contadas (de=0: voce usa, com rival=1; de=1: ele, com rival=3)
 ##   rajada     o Q do Mosqueteiro com alvos=0 a 3 (de= como acima; descartes=1 a 3; modo=reage: anulada)
-##   final      a ultima vida cai com duas cartas ocultas dele ainda na mesa: vence=0 voce, vence=1 ele
+##   final      a ultima vida cai com duas cartas ocultas dele ainda na mesa: vence=0 voce, vence=1 ele;
+##              modo=turno: ninguem morre, e os Coringas gastos dos dois saem junto com as ocultas
 
 const LIMIT := 20.0              ## segundos de jogo para cada espera: passou disso, a tela travou
 
@@ -268,8 +269,13 @@ func final() -> void:
 		game.foe_hand.pop_back().queue_free()
 	for s in 3:
 		demo._seat(([9, 8, 6] if win == 0 else [3, 4, 6])[s], 0, s, false)
-	state.players[1 - win].lives = 1
-	game.lives[1 - win] = 1
+	var goes_on: bool = demo.args.get("modo", "") == "turno"
+	if goes_on:
+		for side in 2:
+			spent_joker(side)
+	else:
+		state.players[1 - win].lives = 1
+		game.lives[1 - win] = 1
 	game._sync()
 	await demo.wait(0.5)
 	var his := state.players[1].hand.duplicate()
@@ -284,9 +290,9 @@ func final() -> void:
 	await until("a partida nao acabou", func() -> bool:
 		if game.phase == game.Phase.PICK and game.picked < 0:
 			game.picked = range(3).filter(func(s: int) -> bool: return game.field[0][s] != null)[0]
-		return state.winner >= 0 and left[0] in game.grave and left[1] in game.grave)
+		return (goes_on or state.winner >= 0) and left[0] in game.grave and left[1] in game.grave)
 	demo.mark("sobraram")
-	need(state.winner == win, "quem devia vencer nao venceu")
+	need(state.winner == (-1 if goes_on else win), "quem devia vencer nao venceu")
 	await demo.wait(0.45)
 	for i in 2:
 		var c := left[i]
@@ -296,6 +302,22 @@ func final() -> void:
 		need(c.label == real[i] and c.id == his[2 + i].id, "a carta que era %s foi ao Cemiterio como \"%s\"" % [real[i], c.label])
 		need(not c.concealed and c._mats[0].get_shader_parameter("cell") == cell, "o desenho da carta nao e o de %s" % real[i])
 	await demo.wait(0.25)
+
+
+## Um Coringa na Zona Monstro com os 3 usos gastos.
+func spent_joker(side: int) -> void:
+	var data: CardData = state.deck.filter(func(c: CardData) -> bool: return c.is_joker())[0]
+	state.deck.erase(data)
+	data.monster_uses = 3
+	state.players[side].monster = data
+	var joker := Card.new().setup(54, 0, side)
+	joker.id = data.id
+	game.add_child(joker)
+	joker.spot = Arena.monster_pos(side)
+	joker.global_transform = game.monster_home(side)
+	joker.lie_down(joker.spot.y)
+	game.monsters[side] = joker
+	game._count(joker)
 
 
 ## Como fica na tela uma carta oculta dele, que ela nao sabe qual e.

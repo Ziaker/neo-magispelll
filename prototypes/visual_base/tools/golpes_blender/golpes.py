@@ -1,4 +1,4 @@
-"""Os golpes que tiram uma vida, um por personagem: tres ideias do Anjo e tres do Mago.
+"""Os golpes que tiram uma vida: tres do Anjo, tres do Mago e tres do Mosqueteiro.
 Cada peca e um osso. Lugar: x para o lado, y para cima, em volta do alvo, e z o caminho de quem bate (0) ao alvo (1).
 Tamanho e lugar sao em fracoes do alcance do golpe, para o mesmo movimento servir no rosto do oponente e na sua tela.
 exporta() grava as curvas em assets/models/golpes.json, a 60 quadros por segundo; o traco de giz e do jogo."""
@@ -65,7 +65,42 @@ def raio():
     return .07, .75, k
 
 
-GOLPES = {f.__name__: f for f in (aureola, coluna, penas, estrela, circulo, raio)}
+def chumbo():
+    """Uma bala enorme vem girando, se achata no alvo, escorre e cai. A na sua tela; P1 no rosto do oponente, onde ela cai na mesa
+    e quica. P2: sx e o quanto esta achatada, sy o quanto o amassado ainda se ve."""
+    vem = [(0, dict(z=0, x=0, y=0, sx=.05, sy=.05, r=0), "quad"), (.10, dict(z=1, sx=.60, sy=.60, r=150), "sai")]
+    k = {"A": vem + [(.14, dict(sx=1.02, sy=.90, r=156), "vai"), (.22, dict(sx=.84, sy=.80, r=156), "vai"), (.32, dict(z=1, x=0, y=0, sx=.84, sy=.82, r=156), "vai"),
+                     (.60, dict(x=.02, y=-.42, sx=.70, sy=.86, r=158), "quad"), (.92, dict(z=1, x=.06, y=-2.3, sx=.60, sy=.66, r=200), "lin")],
+         "P1": vem + [(.14, dict(sx=1.02, sy=.90, r=156), "vai"), (.22, dict(sx=.84, sy=.80, r=156), "vai"), (.32, dict(z=1, x=0, y=0, sx=.84, sy=.80, r=156), "vai"),
+                      (.54, dict(x=.02, y=-.40, sx=.62, sy=.74, r=160), "quad"), (.72, dict(x=.10, y=-2.88, sx=.40, sy=.46, r=250), "lin"), (.745, dict(y=-2.94, sx=.50, sy=.32), "sai"),
+                      (.84, dict(x=.42, y=-2.42, sx=.40, sy=.42), "entra"), (.94, dict(x=.72, y=-2.92, sx=.43, sy=.37), "sai"), (1.12, dict(z=1, x=1.15, y=-2.92, sx=.40, sy=.40, r=560), "lin")],
+         "P2": [(0, dict(z=1, sx=0, sy=0), "lin"), (.095, dict(sx=0, sy=0), "sai"), (.13, dict(sx=1, sy=1), "lin"), (.60, dict(sx=1), "vai"), (.72, dict(sx=.35, sy=1), "vai"), (1.12, dict(sx=0, sy=0), "lin")]}
+    return .10, 1.14, k
+
+
+def corrente():
+    """Duas balas presas por uma corrente vem girando; ela pega o alvo pelo meio e as balas dao a volta por tras, cada uma por
+    um lado, ate se chocarem na frente. Aperta, e arrebenta. A: o voo. P1: r e o angulo da volta. P2: sx e o quanto apertou.
+    P3: sx e o quanto ja arrebentou."""
+    k = {"A": [(0, dict(z=0, x=0, y=0, sx=.06, sy=.06, r=0), "quad"), (.10, dict(z=1, sx=1, sy=1, r=360), "lin"), (.12, dict(z=1, sx=1, sy=1, r=360), "lin")],
+         "P1": [(0, dict(z=1, r=90, sx=1), "lin"), (.10, dict(r=90), "vai"), (.44, dict(r=712, sx=1), "lin"), (.62, dict(z=1, r=712, sx=1), "lin")],
+         "P2": [(0, dict(z=1, sx=0), "lin"), (.40, dict(sx=0), "entra"), (.47, dict(sx=1), "sai"), (.51, dict(sx=.72), "vai"), (.60, dict(sx=.92), "entra"), (.64, dict(z=1, sx=1.12), "lin")],
+         "P3": [(0, dict(z=1, sx=0), "lin"), (.64, dict(sx=0), "sai"), (1.10, dict(z=1, sx=1), "lin")]}
+    return .10, 1.12, k
+
+
+def picote():
+    """Uma carga de chumbo fura o contorno de uma carta em volta do alvo; o rasgo liga os furos e a carta tomba deitada na mesa.
+    A: a carga no ar. P1: sx e o rasgo. P2: r e o tombo (0 de pe, 90 deitada), sy o quanto ela ja caiu, sx o sumico."""
+    k = {"A": [(0, dict(z=0, x=0, y=0, sx=.02, sy=.02, r=0), "lin"), (.08, dict(z=1, sx=1, sy=1), "lin")],
+         "P1": [(0, dict(z=1, sx=0), "lin"), (.13, dict(sx=0), "entra"), (.30, dict(z=1, sx=1), "lin")],
+         "P2": [(0, dict(z=1, r=0, sy=0, sx=0), "lin"), (.26, dict(r=0, sy=0), "vai"), (.33, dict(r=-7, sy=-.02), "entra"), (.60, dict(r=90, sy=1), "sai"), (.67, dict(r=80, sy=1), "entra"),
+                (.74, dict(r=90, sy=1), "lin"), (.94, dict(sx=0, r=90, sy=1), "vai"), (1.18, dict(z=1, sx=1), "lin")]}
+    return .08, 1.20, k
+
+
+GOLPES = {f.__name__: f for f in (aureola, coluna, penas, estrela, circulo, raio, chumbo, corrente, picote)}
+TIRO = {"chumbo": 0, "corrente": 0, "picote": 0}  # estes comecam no clarao do mosquete, e e ele que cai junto com o gesto Atacar
 
 
 def cena():
@@ -166,6 +201,8 @@ def lente(nome):
 
 def exporta():
     tudo = {n: anima(n) for n in GOLPES}
+    for n, t in TIRO.items():
+        tudo[n]["tiro"] = t
     with open(os.path.join(AQUI, *[".."] * 4, "assets", "models", "golpes.json"), "w", encoding="utf-8") as h:
         json.dump(tudo, h, separators=(",", ":"))
     return {n: (d["hit"], len(next(iter(d["pecas"].values())))) for n, d in tudo.items()}
