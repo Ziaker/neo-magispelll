@@ -8,6 +8,9 @@ extends CharacterRules
 
 func _init() -> void:
 	id = "mago"
+	drawn_magic = [CardData.JACK, CardData.QUEEN, CardData.KING]
+	drawn_monster = true
+	drawn_numeral = true
 	display_name = "MAGO"
 	color = Color("4a90e2")
 	magic_phase = {CardData.JACK: Phase.STRATEGY, CardData.QUEEN: Phase.STRATEGY, CardData.KING: Phase.COMBAT}

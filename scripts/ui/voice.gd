@@ -19,6 +19,7 @@ var aside := false               ## o alvo esta na mesa
 var spell: Card
 var answer: Card                   ## a carta de quem reage
 var prey: Card                     ## a carta alvo, destacada ate o efeito ou a anulacao
+var also: Array[Card] = []           ## os outros alvos, so marcados
 var prey_front := 0.0
 var loose := false                 ## a magia saiu do lugar: quem a leva agora e o contra-ataque
 var blown := 0.0                   ## as letras do nome voam para longe da pancada
@@ -47,6 +48,9 @@ var aim := 0.0
 var mid_y := 820.0              ## altura do nome quando ele e dito no meio da tela
 var was := Vector2(540, 900)      ## ultimo lugar da carta, para o texto se apagar onde estava
 var ticking: Tween
+var _aimed: Array = []              ## a mira como foi desenhada: centro, largura e as pontas da linha
+var _ghost: Array = []              ## a mira de um alvo ja solto, que se apaga onde estava
+var _fade := 0.0
 
 
 func _ready() -> void:
@@ -131,7 +135,7 @@ func announce(who: int, magic: Card, name_: String, text: Array) -> void:
 	title = name_
 	about = text
 	from = eye(magic.global_transform)
-	if who == 1:
+	if who == 1 and magic.concealed:  # a que voce ja conhecia vem de frente mesmo
 		magic.conceal(false)
 		from[3] = (from[3] as Quaternion) * Stamp.TURNED
 	(game.hand if who == 0 else game.foe_hand).erase(magic)
@@ -184,6 +188,18 @@ func pick(c: Card) -> void:
 	await wait(0.50)
 
 
+## Varios alvos, um depois do outro: os ja escolhidos continuam marcados.
+func pick_each(cards: Array[Card]) -> void:
+	for i in cards.size():
+		if i > 0:
+			drop_prey()
+			aim = 0.0
+			for c: Card in cards.slice(0, i):
+				c.param("prey", Color(Kit.hot(side, 0.15), 1.0))
+				also.append(c)
+		await pick(cards[i])
+
+
 ## 3. Aviso com timer, so com a opcao ligada.
 func pause(seconds: float) -> void:
 	hinted = 0.0
@@ -232,10 +248,12 @@ func react(c: Card) -> void:
 		part = "volta"
 		await go("dock", 0.0, 0.24).finished
 		aside = false
+	if c == prey:  # voce reagiu com a propria carta que era o alvo
+		drop_prey()
 	answer = c
 	c.param("glow", 0.0)
 	back = eye(c.global_transform)
-	if c.side == 1:
+	if c.side == 1 and c.concealed:
 		c.conceal(false)
 		back[3] = (back[3] as Quaternion) * Stamp.TURNED
 	(game.hand if c.side == 0 else game.foe_hand).erase(c)
@@ -245,6 +263,7 @@ func react(c: Card) -> void:
 	game._held[c] = self
 	game._sync()
 	part = "corta"
+	pose(c, back[0], back[2] * 540.0 / Rig.HALF, back[3], back[1])  # ja virada: a face nao pode aparecer no leque nem por um quadro
 	go("aim", 0.0, 0.20)
 	await _slice()
 	part = ""
@@ -472,23 +491,28 @@ func width(s: String, fs: int) -> float:
 func write(s: String, mid: Vector2, fs: int, col: Color, k: float, left := false, tilt := 0.0) -> void:
 	if k <= 0.0:
 		return
-	var x := 0.0 if left else -width(s, fs) * 0.5
 	var turn := Transform2D(tilt, mid)
-	for i in s.length():
-		var u := clampf(k * (s.length() + 4) - i, 0.0, 4.0) / 4.0
-		var wide := width(s[i], fs)
-		if u > 0.0:
-			var jit := Vector2(sin(i * 7.3 + floor(t * 7.0) * 2.1), cos(i * 5.1 + floor(t * 7.0) * 3.7)) * 1.6
-			page.draw_set_transform_matrix(turn * Transform2D(0.0, Vector2.ONE * lerpf(1.7, 1.0, u), 0.0, Vector2(x, 0) + jit))
-			var base := Vector2(0, (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5)
-			page.draw_string_outline(Kit.FONT, base, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(Kit.VOID, u))
-			page.draw_string(Kit.FONT, base, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, u))
-		x += wide
+	for pass_ in 2:  # os contornos antes das letras: o de uma nao pode comer a letra vizinha
+		var x := 0.0 if left else -width(s, fs) * 0.5
+		for i in s.length():
+			var u := clampf(k * (s.length() + 4) - i, 0.0, 4.0) / 4.0
+			var wide := width(s[i], fs)
+			if u > 0.0:
+				var jit := Vector2(sin(i * 7.3 + floor(t * 7.0) * 2.1), cos(i * 5.1 + floor(t * 7.0) * 3.7)) * 1.6
+				page.draw_set_transform_matrix(turn * Transform2D(0.0, Vector2.ONE * lerpf(1.7, 1.0, u), 0.0, Vector2(x, 0) + jit))
+				var base := Vector2(0, (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5)
+				if pass_ == 0:
+					page.draw_string_outline(Kit.FONT, base, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 14, Color(Kit.VOID, u))
+				else:
+					page.draw_string(Kit.FONT, base, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, u))
+			x += wide
 	page.draw_set_transform_matrix(Transform2D())
 
 
 func _paint() -> void:
 	var col := Kit.hot(side, 0.25)
+	if _fade > 0.0:
+		_mark(_ghost, col, _fade, 1.0)
 	if aim > 0.0 and prey != null:
 		reticle(col)
 	if spell != null or ink > 0.0:
@@ -507,9 +531,17 @@ func _paint() -> void:
 
 ## O alvo volta ao lugar dele na mao.
 func drop_prey() -> void:
+	for c in also:
+		c.param("prey", Color(0, 0, 0, 0))
+	also.clear()
 	if prey == null:
 		return
 	var c := prey
+	if aim > 0.0 and not _aimed.is_empty():
+		_ghost = _aimed
+		_fade = aim
+		go("_fade", 0.0, 0.20)
+	_aimed = []
 	prey = null
 	c.param("prey", Color(0, 0, 0, 0))
 	c.front = prey_front
@@ -523,9 +555,23 @@ func reticle(col: Color) -> void:
 	var p: Vector2 = game.rig.unproject_position(prey.body.global_position) - offset
 	var side_px: Vector2 = game.rig.unproject_position(prey.body.global_transform * Vector3(0.5, 0, 0)) - offset
 	var wide := p.distance_to(side_px) * 2.0
-	var r := lerpf(2.4, 1.0, aim) * maxf(wide * 0.34, 34.0)
+	_aimed = [p, wide]
+	if spell != null and not loose:
+		var o := spell_px()
+		var way := (p - o).normalized()
+		var first := o + way * spell_w() * 0.85
+		var last := p - way * (wide * 0.72 + 22.0)
+		if (last - first).dot(way) > 0.0:
+			_aimed += [first, last]
+	_mark(_aimed, col, aim, lerpf(2.4, 1.0, aim))
+
+
+func _mark(mark: Array, col: Color, k: float, open: float) -> void:
+	var p: Vector2 = mark[0]
+	var wide: float = mark[1]
+	var r := open * maxf(wide * 0.34, 34.0)
 	var thick := clampf(wide * 0.035, 4.5, 7.0)
-	for ink_ in [[Color(Kit.VOID, aim), thick + 7.0], [Color(col.lerp(Color.WHITE, 0.25), aim), thick]]:
+	for ink_ in [[Color(Kit.VOID, k), thick + 7.0], [Color(col.lerp(Color.WHITE, 0.25), k), thick]]:
 		var pts := PackedVector2Array()
 		for j in 37:
 			pts.append(p + Vector2.from_angle(j * TAU / 36.0) * (r + sin(j * 3.7 * TAU / 36.0 * 3.0 + floor(t * 7.0) * 2.0) * 1.2))
@@ -535,19 +581,15 @@ func reticle(col: Color) -> void:
 			var way := Vector2.from_angle(t * 1.4 + i * PI * 0.5)
 			page.draw_line(p + way * r * 0.62, p + way * r * 1.34, ink_[0], ink_[1], true)
 		page.draw_circle(p, thick * 0.5 + ink_[1] * 0.5, ink_[0])
-	if spell == null or loose:
+	if mark.size() < 4:
 		return
-	var o := spell_px()
-	var way := (p - o).normalized()
-	var first := o + way * spell_w() * 0.85
-	var last := p - way * (wide * 0.72 + 22.0)
-	if (last - first).dot(way) <= 0.0:
-		return
+	var first: Vector2 = mark[2]
+	var last: Vector2 = mark[3]
 	var n := maxi(1, int(first.distance_to(last) / 34.0))
 	for i in n:
 		var u := (i + fmod(t * 3.0, 1.0)) / n
-		if u < aim and u + 0.5 / n < 1.0:
-			rough(first.lerp(last, u), first.lerp(last, u + 0.5 / n), Color(col, aim), 6.0, i, 1.5)
+		if (u < k or open == 1.0) and u + 0.5 / n < 1.0:
+			rough(first.lerp(last, u), first.lerp(last, u + 0.5 / n), Color(col, k), 6.0, i, 1.5)
 
 
 ## fundo escuro atras do texto, para a linha de mira passar por tras
@@ -570,35 +612,38 @@ func _say_name(col: Color) -> void:
 	var mid := Vector2(540, lerpf(mid_y, 795.0 if aside else spell_px().y - 185, dock))
 	var words := title.split(" ")
 	var total := title.length() - words.size() + 1
-	var n := 0
-	for w in words.size():
-		var fs := int(lerpf(minf(112.0, 112.0 * 980.0 / width(title, 112)), 50, dock))
-		var y := mid.y
-		var x := mid.x - width(title, fs) * 0.5 + (0.0 if w == 0 else width(" ".join(words.slice(0, w)) + " ", fs))
-		for i in words[w].length():
-			var ch := words[w][i]
-			var wide := width(ch, fs)
-			var u := smoothstep(0.0, 1.0, clampf(ink * (total + 7) - n, 0.0, 7.0) / 7.0)
-			var k := (x + wide * 0.5 - 540.0) / 540.0
-			var goal := Vector2(x + wide * 0.5, y + k * k * 70.0 * (1.0 - dock))
-			var from_ := source + Vector2(sin(n * 2.4) * 60.0, 0)
-			var p := from_.bezier_interpolate(from_ + Vector2(sin(n * 1.7) * 420.0, (goal.y - from_.y) * 0.4), goal + Vector2(0, (from_.y - goal.y) * 0.25), goal, u)
-			var out := 1.0
-			if clock >= 0.0:
-				out = clampf(clock * total - n, 0.0, 1.0)
-			if u > 0.0:
-				var away := (p - was).normalized() if p.distance_to(was) > 1.0 else Vector2.UP
-				p += (away * 330.0 + Vector2(sin(n * 5.1) * 90.0, -60.0)) * (1.0 - pow(1.0 - blown, 2.0)) + Vector2(0, 260.0 * blown * blown)
-				var jit := Vector2(sin(n * 7.3 + floor(t * 7.0) * 2.1), cos(n * 5.1 + floor(t * 7.0) * 3.7)) * 2.0
-				page.draw_set_transform_matrix(Transform2D(k * 0.16 * (1.0 - dock) + (1.0 - u) * sin(n * 3.0) * 1.2 + blown * sin(n * 2.3) * 2.6, Vector2.ONE * lerpf(0.35, 1.0, u), 0.0, p + jit))
-				var base := Vector2(-wide * 0.5, (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5)
-				page.draw_string_outline(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, Color(Kit.VOID, u * (1.0 - blown)))
-				var tone := col.lerp(Color.WHITE, 0.3)
+	for pass_ in 2:  # os contornos antes das letras
+		var n := 0
+		for w in words.size():
+			var fs := int(lerpf(minf(112.0, 112.0 * 980.0 / width(title, 112)), 50, dock))
+			var y := mid.y
+			var x := mid.x - width(title, fs) * 0.5 + (0.0 if w == 0 else width(" ".join(words.slice(0, w)) + " ", fs))
+			for i in words[w].length():
+				var ch := words[w][i]
+				var wide := width(ch, fs)
+				var u := smoothstep(0.0, 1.0, clampf(ink * (total + 7) - n, 0.0, 7.0) / 7.0)
+				var k := (x + wide * 0.5 - 540.0) / 540.0
+				var goal := Vector2(x + wide * 0.5, y + k * k * 70.0 * (1.0 - dock))
+				var from_ := source + Vector2(sin(n * 2.4) * 60.0, 0)
+				var p := from_.bezier_interpolate(from_ + Vector2(sin(n * 1.7) * 420.0, (goal.y - from_.y) * 0.4), goal + Vector2(0, (from_.y - goal.y) * 0.25), goal, u)
+				var out := 1.0
 				if clock >= 0.0:
-					tone = Color(col, 0.28).lerp(Kit.hot(clock_side, 0.3), out)
-				page.draw_string(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tone, tone.a * minf(u * 2.0, 1.0) * (1.0 - blown)))
-			x += wide
-			n += 1
+					out = clampf(clock * total - n, 0.0, 1.0)
+				if u > 0.0:
+					var away := (p - was).normalized() if p.distance_to(was) > 1.0 else Vector2.UP
+					p += (away * 330.0 + Vector2(sin(n * 5.1) * 90.0, -60.0)) * (1.0 - pow(1.0 - blown, 2.0)) + Vector2(0, 260.0 * blown * blown)
+					var jit := Vector2(sin(n * 7.3 + floor(t * 7.0) * 2.1), cos(n * 5.1 + floor(t * 7.0) * 3.7)) * 2.0
+					page.draw_set_transform_matrix(Transform2D(k * 0.16 * (1.0 - dock) + (1.0 - u) * sin(n * 3.0) * 1.2 + blown * sin(n * 2.3) * 2.6, Vector2.ONE * lerpf(0.35, 1.0, u), 0.0, p + jit))
+					var base := Vector2(-wide * 0.5, (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5)
+					if pass_ == 0:
+						page.draw_string_outline(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, Color(Kit.VOID, u * (1.0 - blown)))
+					else:
+						var tone := col.lerp(Color.WHITE, 0.3)
+						if clock >= 0.0:
+							tone = Color(col, 0.28).lerp(Kit.hot(clock_side, 0.3), out)
+						page.draw_string(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tone, tone.a * minf(u * 2.0, 1.0) * (1.0 - blown)))
+				x += wide
+				n += 1
 	page.draw_set_transform_matrix(Transform2D())
 	tell(col, 1300)
 	if hinted > 0.0:

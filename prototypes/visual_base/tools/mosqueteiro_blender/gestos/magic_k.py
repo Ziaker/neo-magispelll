@@ -1,0 +1,27 @@
+"""K, Tiro Certeiro: tudo para; um olho fecha, o cano centraliza em voce e a boca respira devagar; um tiro so, enorme."""
+G = Gesto(dur=2.5)
+G.k(.12, "corpo.z .05 chapeu.z .04", "vai")
+G.k(.42, "corpo.z -.06 chapeu.z -.10 chapeu.gira 3 olhoE.fecha 1 olhoD.fecha .25", "vai")
+G.k(.55, "cano.x -.32 cano.z -.18 cano.gira 160 cano.mira 87 cano.boca 1.10", "vai")
+# procura o alvo e trava
+G.k(.72, "cano.x -.42 cano.z -.14", "vai")
+G.k(.92, "cano.x -.26 cano.z -.24", "vai")
+G.k(1.06, "cano.x -.32 cano.z -.20 cano.boca 1.10 olhoD.fecha .25", "vai")
+# respira fundo: a boca cresce devagar na sua direcao
+G.k(1.42, "cano.boca 1.45 corpo.y 0 corpo.sz 1 corpo.sx 1")
+G.k(1.54, "cano.boca 1.18 corpo.y -.6 corpo.sz .94 corpo.sx 1.03 olhoD.fecha .5", "vai")
+G.k(1.42, "cano.x -.32 cano.z -.20 cano.y 0 cano.gira 160 cano.mira 87")
+G.tiro(1.58, 1.5)
+G.k(1.56, "chapeu.z -.10 chapeu.gira 3 chapeu.x 0 corpo.z -.06 corpo.gira 0")
+G.k(1.61, "cano.boca 2.5 cano.y .8 corpo.sz 1 corpo.sx 1", "sai")
+G.k(1.72, "corpo.y -2.2 corpo.z .20 corpo.gira -9 cano.boca 1.10 cano.y 0 cano.z .02 cano.gira 148", "sai")
+G.k(1.76, "chapeu.z .40 chapeu.gira -20 chapeu.x .08 olhoD.fecha 1", "sai")
+G.k(1.82, "corpo.y -2.2 corpo.z .20")
+G.k(2.04, "corpo.y 0 corpo.z -.04 corpo.gira 2", "vai")
+G.k(1.98, "chapeu.z -.10 chapeu.gira 4 chapeu.x 0", "entra")
+G.k(1.96, "cano.z 0 cano.boca 1 cano.mira 84 cano.x -.32", "vai")
+# abre os olhos devagar e assente
+G.k(1.98, "olhos.fecha 1")
+G.k(2.16, "olhos.fecha .35 chapeu.z -.04 chapeu.gira 0 corpo.gira 0 corpo.z .02", "vai")
+G.k(2.28, "chapeu.z -.08 corpo.z -.04", "vai")
+G.k(2.5, "olhos.fecha 0 chapeu.z 0 corpo.z 0 cano.x 0 cano.z 0 cano.gira 152 cano.mira 63")

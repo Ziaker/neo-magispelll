@@ -67,6 +67,13 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_settle)
 
 
+## As cores de quem joga: a metade de cada um e o lugar do Monstro dele.
+func tint() -> void:
+	for side in 2:
+		_mat.set_shader_parameter(["ink_near", "ink_far"][side], Kit.PRIMARY[side])
+		_piles[2 + side].set_shader_parameter("ink", Kit.PRIMARY[side])
+
+
 ## 1 = baralho a esquerda e Cemiterio a direita. 2 = os dois a direita, baralho em cima.
 static var AIR := 1.0            ## quanto as cartas sobem no ar, para nao passarem da camera baixa
 
@@ -113,7 +120,18 @@ func mark(side: int, slot: int, on: float) -> void:
 	_mat.set_shader_parameter("mark", _marks)
 
 
+## O lugar do Cemiterio se acende enquanto uma carta e arrastada para la.
+func mark_grave(on: float) -> void:
+	_piles[1].set_shader_parameter("mark", on)
+
+
+## A sua Zona Monstro espera o Coringa.
+func mark_monster(on: bool) -> void:
+	_piles[2].set_shader_parameter("awaits", 1.0 if on else 0.0)
+
+
 func clear_marks() -> void:
+	mark_monster(false)
 	_marks.fill(0.0)
 	_mat.set_shader_parameter("mark", _marks)
 

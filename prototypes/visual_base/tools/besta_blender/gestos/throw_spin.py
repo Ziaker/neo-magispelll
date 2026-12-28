@@ -1,0 +1,27 @@
+"""Lancar 2, a sacudida: pega a carta com os dentes, chacoalha a cabeca como cachorro com um osso e a solta girando."""
+G = Gesto(dur=1.20, solta=.467).gruda(1, .02, .467, "boca", .30, gira=90, entra=0, y=-.32).lanca(1, volta=630)
+G.k(.065, "carta1.s 0")
+G.k(.12, "carta1.s 1", "sai")
+# abocanha
+G.k(.06, "boca.abre .7 lingua.comp .2 olhos.arregala .4 corpo.z -.10", "sai")
+G.k(.09, "lingua.comp 0")
+G.k(.13, "boca.abre 0 boca.fecha .15 olhos.arregala 0 olhos.bravo 1 corpo.z .04", "entra")
+# sacode: tres lados, cada vez mais largo
+G.k(.12, "corpo.vira 0 corpo.gira 0 corpo.x 0")
+G.k(.20, "corpo.vira -34 corpo.gira 12 corpo.x -.13 olhos.x .05", "vai")
+G.k(.28, "corpo.vira 38 corpo.gira -14 corpo.x .16 olhos.x -.05", "vai")
+G.k(.37, "corpo.vira -48 corpo.gira 20 corpo.x -.24 corpo.z .10 olhos.x .06 corpo.y -.6", "vai")
+G.k(.467, "corpo.vira 20 corpo.gira -18 corpo.x .16 corpo.z -.12 olhos.x 0 corpo.y .6", "entra")
+G.k(.45, "boca.abre 0 boca.fecha .15")
+G.k(.50, "boca.abre .9 boca.fecha 0", "sai")
+G.k(.56, "corpo.vira 30 corpo.gira -22 corpo.x .20 corpo.z -.14")
+# a lingua cai para fora com o embalo
+G.k(.47, "lingua.comp 0")
+G.k(.60, "lingua.comp 1.5 lingua.ang 40 lingua.c1 20 lingua.s 0 lingua.garfo 8", "sai")
+G.k(.64, "boca.abre .85 olhos.bravo 1")
+G.k(.80, "corpo.vira -8 corpo.gira 4 corpo.x -.04 corpo.z .05 corpo.y 0 olhos.bravo 0 olhos.feliz .9 boca.abre .35 boca.largo .5", "vai")
+G.k(.84, "lingua.comp 1.25 lingua.ang -10 lingua.c1 0 lingua.garfo 0 lingua.s .6", "vai")
+G.k(.92, "olhos.feliz .9 boca.largo .5")
+G.k(1.02, "corpo.vira 0 corpo.gira 0 corpo.x 0 corpo.z 0 boca.abre 0", "vai")
+G.k(1.10, VOLTA + "olhos.feliz 0", "vai")
+G.k(1.20, "boca.largo 0")

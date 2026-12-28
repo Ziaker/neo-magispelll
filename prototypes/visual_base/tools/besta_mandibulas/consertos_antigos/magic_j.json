@@ -1,0 +1,60 @@
+{
+ "fica": [
+  [
+   "fix_pop_smooth",
+   110,
+   110
+  ],
+  [
+   "fix_pop_smooth",
+   68,
+   68
+  ]
+ ],
+ "antes": [
+  12,
+  65.08
+ ],
+ "depois": [
+  9,
+  65.58
+ ],
+ "testes": [
+  [
+   "fix_pop_smooth",
+   74,
+   74,
+   "sai: alertas 12 > 14, nota 65.1 > 64.3"
+  ],
+  [
+   "fix_pop_smooth",
+   110,
+   110,
+   "fica: alertas 12 > 10, nota 65.1 > 65.3"
+  ],
+  [
+   "fix_pop_smooth",
+   68,
+   68,
+   "fica: alertas 10 > 9, nota 65.3 > 65.6"
+  ],
+  [
+   "fix_pop_smooth",
+   63,
+   63,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   153,
+   153,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   34,
+   34,
+   "sai: alertas 9 > 14, nota 65.6 > 60.7"
+  ]
+ ]
+}

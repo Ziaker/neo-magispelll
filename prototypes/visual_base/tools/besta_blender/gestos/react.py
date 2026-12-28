@@ -1,0 +1,28 @@
+"""Susto: pula de olho arregalado com a lingua dura para fora, e na queda fecha a boca em cima dela; a lingua incha."""
+G = Gesto(dur=1.40)
+G.k(.05, "corpo.z -.14 corpo.sz .84 corpo.sx 1.10 olhos.fecha .8 lingua.comp .7", "sai")
+G.k(.16, "corpo.z .42 corpo.sz 1.10 corpo.sx .95 corpo.gira -5 corpo.y -.6", "sai")
+G.k(.13, "olhos.fecha 0 olhos.arregala 1.1 olhos.z .16 boca.abre 1", "sai")
+G.k(.15, "lingua.s 0 lingua.comp 1.75 lingua.garfo 14 lingua.ang 0", "sai")
+G.treme(.18, .36, "lingua.c2", 20, .03)
+G.treme(.16, .36, "olhos.x", .025, .03)
+G.k(.30, "corpo.z .45 corpo.gira -6 olhos.arregala 1.05 olhos.z .16 boca.abre 1 lingua.comp 1.7 lingua.garfo 12 corpo.sz 1.06")
+# cai e morde a propria lingua
+G.k(.45, "corpo.z -.16 corpo.gira 0 corpo.y .3 corpo.sz .88 corpo.sx 1.07", "entra")
+G.k(.40, "boca.abre 1 olhos.arregala 1 olhos.fecha 0")
+G.k(.40, "boca.triste 0")
+G.k(.50, "boca.triste .6", "vai")
+G.k(.46, "boca.abre 0 boca.largo 0 lingua.comp 1.05 lingua.garfo 4", "entra")
+G.k(.50, "olhos.arregala 0 olhos.fecha 1.05 olhos.triste .5 olhos.z -.04", "vai")
+# dor: a lingua incha e lateja
+G.k(.46, "lingua.larga 1")
+G.k(.56, "lingua.larga 2.0 lingua.comp 1.15 lingua.garfo 12 corpo.z .05 corpo.sz 1.04 corpo.sx .99", "sai")
+G.k(.64, "lingua.larga 1.55", "vai")
+G.k(.72, "lingua.larga 1.95", "vai")
+G.k(.80, "lingua.larga 1.5", "vai")
+G.treme(.52, .84, "corpo.x", .05, .045)
+G.k(.84, "olhos.fecha 1 boca.triste .6 boca.largo 0 corpo.z .02 corpo.sz 1 corpo.sx 1 corpo.y 0 lingua.garfo 10")
+# olha para ela, sentida
+G.k(.94, "olhos.fecha .15 olhos.triste .9 boca.largo 0 boca.triste .55 olhos.z -.05 boca.abre 0", "vai")
+G.k(1.12, "olhos.fecha .15 olhos.triste .9 boca.triste .55 lingua.larga 1.4 lingua.comp 1.1 lingua.s .3")
+G.k(1.40, VOLTA + "olhos.fecha 0 olhos.triste 0 boca.triste 0 olhos.z 0 corpo.z 0", "vai")

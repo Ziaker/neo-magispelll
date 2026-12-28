@@ -1,0 +1,25 @@
+"""Receber dano: a pancada deita o rosto de lado; tonta, com um olho espremido, ela pisca, percebe e se levanta num tranco, de dentes cerrados."""
+G = Gesto(dur=1.95, batida=.05, mole=.6)
+G.k(.05, "corpo.sz .80 corpo.sx 1.12 corpo.z .04 corpo.y -.4 olhos.fecha 1 boca.abre .5 corpo.gira 0 corpo.x 0", "vai")
+G.k(.40, "corpo.gira 106 corpo.x .34 corpo.y -2.2", "sai")
+G.k(.18, "corpo.sz 1 corpo.sx 1 corpo.z .30", "sai")
+G.k(.26, "olhos.fecha 1 boca.abre .5 olhoD.arregala 0")
+G.k(.38, "corpo.z -.02 boca.abre .12 olhoD.fecha 0 olhoD.arregala 1 sob.alta 0", "vai")
+# deitada, balanca
+G.k(.54, "corpo.gira 86", "vai")
+G.k(.70, "corpo.gira 98", "vai")
+G.k(.82, "corpo.gira 93 corpo.x .30 corpo.y -2.0 corpo.z -.02 olhoD.arregala 1 olhoD.fecha 0 olhoE.fecha 1 olhoE.arregala 0 boca.abre .12 sob.alta 0", "vai")
+# pisca e percebe
+G.k(.88, "olhoD.fecha 1 olhoD.arregala 0", "vai")
+G.k(.96, "olhoD.fecha 0 olhoD.arregala 1.1 olhoE.fecha 0 olhoE.arregala 1.1 sob.alta .06 boca.abre .40", "sai")
+G.k(1.08, "olhos.arregala 1.1 sob.alta .06 boca.abre .40 corpo.gira 93 corpo.z 0 boca.fecha 0")
+# levanta
+G.k(1.16, "corpo.gira 101 corpo.z -.10", "vai")
+G.k(1.34, "corpo.gira -8 corpo.x -.03 corpo.y .5", "vai")
+G.k(1.26, "corpo.z .22", "sai")
+G.k(1.37, "corpo.z -.12 corpo.sz .93 corpo.sx 1.05", "entra")
+G.k(1.32, "olhos.arregala 0 olhos.bravo 1 olhoE.fecha .85 boca.abre 0 boca.fecha .85 sob.alta -.07 sob.tilt .08", "vai")
+G.k(1.48, "corpo.gira 0 corpo.x 0 corpo.z .02 corpo.sz 1 corpo.sx 1", "vai")
+G.k(1.62, "olhoE.fecha .85 olhoD.fecha 0 olhos.bravo 1 boca.fecha .85 sob.alta -.07 sob.tilt .08 corpo.y .5 corpo.z 0")
+G.k(1.74, "olhoE.fecha 0", "vai")
+G.k(1.95, VOLTA + "olhos.bravo 0 boca.fecha 0 corpo.y 0", "vai")

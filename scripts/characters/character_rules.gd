@@ -11,12 +11,20 @@ var color := Color.WHITE
 ## Rank (J/Q/K) -> phase in which the spell can be cast / spell name.
 var magic_phase := {}
 var magic_name := {}
+## Ranks whose spell already has its visual: the only ones allowed under `numerals_only`.
+var drawn_magic: Array[int] = []
+## Whether the Magia Numeral of this character already has its visual: needed to allow it under `numerals_only`.
+var drawn_numeral := false
+## Whether the monster effect of this character already has its visual: needed to allow a Joker and the effect under `numerals_only`.
+var drawn_monster := false
 var monster_name := ""
 ## True when the monster effect can be used more than once in the same turn.
 var monster_repeats := false
 var numeral_name := ""
 ## The 3 cards of the Magia Numeral must have this value.
 var numeral_value := 0
+## False while the spells, monster and Magia Numeral of this character are not implemented yet.
+var effects_ready := true
 
 
 ## Empty string when the targets in `action` are legal.

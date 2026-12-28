@@ -6,8 +6,9 @@ const SCRIPTS := {
 	"mago": preload("res://scripts/characters/mago.gd"),
 	"besta": preload("res://scripts/characters/besta.gd"),
 	"anjo": preload("res://scripts/characters/anjo.gd"),
+	"mosqueteiro": preload("res://scripts/characters/mosqueteiro.gd"),
 }
-const IDS := ["mago", "besta", "anjo"]
+const IDS := ["mago", "besta", "anjo", "mosqueteiro"]
 
 static var _rules := {}
 

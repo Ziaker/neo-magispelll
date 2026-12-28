@@ -1,0 +1,42 @@
+"""Parado: respira e vigia os dois lados; o chapeu escorrega para cima dos olhos e ele o empurra de volta com a boca do mosquete."""
+G = Gesto(dur=6.0, laco=True)
+for t in (0, 3.0):
+    G.k(t, "corpo.z 0")
+    G.k(t + 1.5, "corpo.z .08")
+G.k(0, "cano.gira 152 cano.mira 63 cano.x 0 cano.z 0 chapeu.z 0 chapeu.gira 0 olhos.x 0")
+# pisca
+for t in (.45, 2.75, 5.45):
+    G.k(t, "olhos.fecha 0")
+    G.k(t + .07, "olhos.fecha 1")
+    G.k(t + .16, "olhos.fecha 0")
+# vigia: os olhos vao antes, o cano segue
+G.k(.75, "olhos.x 0")
+G.k(.92, "olhos.x -.10", "vai")
+G.k(1.62, "olhos.x -.10")
+G.k(1.80, "olhos.x .10", "vai")
+G.k(2.45, "olhos.x .10")
+G.k(2.62, "olhos.x 0", "vai")
+G.k(.86, "cano.gira 152 chapeu.gira 0")
+G.k(1.20, "cano.gira 128 chapeu.gira 3", "vai")
+G.k(1.72, "cano.gira 126 chapeu.gira 3")
+G.k(2.12, "cano.gira 180 chapeu.gira -4", "vai")
+G.k(2.56, "cano.gira 182 chapeu.gira -4")
+G.k(2.95, "cano.gira 152 chapeu.gira 0", "vai")
+# o chapeu escorrega aos poucos
+G.k(2.95, "chapeu.z 0")
+G.k(3.20, "chapeu.z -.08 chapeu.gira 4", "vai")
+G.k(3.35, "chapeu.z -.07")
+G.k(3.62, "chapeu.z -.25 chapeu.gira 7", "vai")
+G.k(3.35, "olhos.z 0 olhos.fecha 0")
+G.k(3.62, "olhos.z -.04 olhos.fecha .55", "vai")
+# o mosquete vem por baixo e empurra a aba
+G.k(3.55, "cano.gira 152 cano.mira 63 cano.x 0 cano.z 0")
+G.k(3.98, "cano.gira 15 cano.mira 14 cano.x -.02 cano.z -1.12", "vai")
+G.k(4.10, "cano.z -1.15 chapeu.z -.25 chapeu.gira 7 olhos.fecha .6")
+G.k(4.20, "cano.z -.66 chapeu.z .15 chapeu.gira -8 olhos.fecha 0 olhos.z .03", "sai")
+G.k(4.36, "chapeu.z .11 chapeu.gira -7 cano.z -.69")
+G.k(4.22, "olhos.arregala 0")
+G.k(4.30, "olhos.arregala .5", "sai")
+G.k(4.62, "chapeu.z 0 chapeu.gira 0 olhos.arregala 0 olhos.z 0", "vai")
+G.k(4.45, "cano.gira 15 cano.mira 14 cano.x -.02 cano.z -.74")
+G.k(4.95, "cano.gira 156 cano.mira 63 cano.x 0 cano.z 0", "vai")

@@ -18,6 +18,9 @@ func _init() -> void:
 	monster_name = "Fúria Selvagem"
 	numeral_name = "Fúria Sanguinária"
 	numeral_value = 6
+	drawn_magic = [CardData.JACK, CardData.QUEEN, CardData.KING]
+	drawn_numeral = true
+	drawn_monster = true
 
 
 func check_magic(e: MatchEngine, p: int, card: CardData, action: Dictionary) -> String:

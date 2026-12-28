@@ -80,8 +80,14 @@ func _draw() -> void:
 		var fs := int(font_size * minf(1.0, (size.x - 44.0) / maxf(_width(text, font_size), 1.0)))
 		_text(text, size * 0.5 - Vector2(_width(text, fs) * 0.5, 0), fs, Color(Kit.CREAM, 1.0 if enabled and chosen else 0.45 if not enabled else 0.70))
 	else:
-		_text(Kit.NAMES[player], Vector2(30, size.y * 0.5), 44, color)
+		_text(Kit.NAMES[player], Vector2(30, size.y * 0.5), _name_size(), color)
 		_text(str(hand), Vector2(_after_name() + 298.0, size.y * 0.5), 38, Kit.CREAM)
+
+
+## Risca tudo de novo no proximo quadro.
+func redo() -> void:
+	_sketches.clear()
+	queue_redraw()
 
 
 func _width(s: String, fs: int) -> float:
@@ -94,7 +100,12 @@ func _text(s: String, pos: Vector2, fs: int, col: Color) -> void:
 
 ## Onde comecam os coracoes, logo depois do nome.
 func _after_name() -> float:
-	return 56.0 + _width(Kit.NAMES[player], 44)
+	return 56.0 + _width(Kit.NAMES[player], _name_size())
+
+
+## Nome comprido encolhe, para o numero de cartas nao sair da placa.
+func _name_size() -> int:
+	return floori(44.0 * minf(1.0, (size.x - 390.0) / _width(Kit.NAMES[player], 44)))
 
 
 # ---------------------------------------------------------------------- riscos

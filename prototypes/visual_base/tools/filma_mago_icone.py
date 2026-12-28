@@ -5,7 +5,7 @@ import base64, json, math, os, sys
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 HERE = os.path.abspath(sys.argv[1])
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3, "docs", "art-previews", "icone-mago-2026-12-23")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mago_icone_opcoes.html")
 K = .95
 data = json.load(open(HERE + "/mago.json", encoding="utf-8"))
 step = int(sys.argv[2])
@@ -61,7 +61,7 @@ for n in names:
     pack[n] = fr
 rest = [[proj(v) for v in p] for p in data["rest"]]
 
-html = open(SRC + r"\index.html", encoding="utf-8").read()
+html = open(SRC, encoding="utf-8").read()
 js = html[html.index("const ME="):html.index("// O rosto da Besta")] + html[html.index("// Contorno passado"):html.index("function icon(")]
 js = js.replace("const p=put([u*ca-v*sa,u*sa+v*ca]);", "const p=put(q.m([u*ca-v*sa,u*sa+v*ca]));")
 # numero de pontos do contorno sempre igual ao do repouso: o tremor nao muda com a pose

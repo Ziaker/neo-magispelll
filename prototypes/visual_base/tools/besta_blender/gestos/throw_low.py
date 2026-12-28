@@ -1,0 +1,21 @@
+"""Lancar 1, o estilingue: a lingua pesca a carta no leque, arma atras da cabeca e a chicoteia na mesa."""
+G = Gesto(dur=1.15, solta=.433).gruda(1, .05, .433, "garfo", .30, entra=0).lanca(1, volta=360)
+G.k(.085, "carta1.s 0")
+G.k(.15, "carta1.s 1", "sai")
+G.k(.10, "corpo.z -.08 olhos.z -.05 boca.abre .30", "vai")
+G.alcanca(.12, .05, -1.42, abre=.3, garfo=-12)
+G.k(.12, "corpo.gira 0 corpo.x 0")
+# arma para tras
+G.alcanca(.29, -1.42, .10, c1=-46, c2=-52, abre=.5, garfo=-20)
+G.k(.30, "corpo.x .22 corpo.z .10 corpo.gira -13 corpo.y -.5 olhos.bravo 1 olhos.z .02 olhos.x -.05 boca.abre .5", "vai")
+G.k(.335, "corpo.x .24 corpo.gira -14 corpo.z .11")
+# chicote: o rosto puxa, a lingua vem depois
+G.k(.42, "corpo.x -.10 corpo.z -.16 corpo.gira 9 corpo.y .8 boca.abre .85 olhos.x 0", "vai")
+G.alcanca(.433, .12, -1.35, y=1.0, c1=-16, c2=-20, abre=.8, garfo=10, chega="entra")
+G.alcanca(.53, .74, -1.02, y=.5, c1=34, c2=58, abre=.7, garfo=16, chega="sai")
+G.k(.55, "corpo.x -.13 corpo.z -.17 corpo.gira 10")
+G.k(.74, "corpo.x 0 corpo.z .04 corpo.gira -2 corpo.y 0 boca.abre .10 boca.largo .5", "vai")
+G.k(.76, "lingua.comp .28 lingua.ang 10 lingua.c1 10 lingua.c2 40 lingua.garfo 0 lingua.mira 0 lingua.s .4", "vai")
+G.k(.80, "olhos.bravo 1")
+G.k(.96, "lingua.comp 1.10 lingua.ang 0 lingua.c1 0 lingua.c2 0 lingua.s 1 olhos.bravo 0 boca.abre 0 corpo.gira 0", "vai")
+G.k(1.15, VOLTA + "boca.largo 0 corpo.z 0 olhos.z 0")

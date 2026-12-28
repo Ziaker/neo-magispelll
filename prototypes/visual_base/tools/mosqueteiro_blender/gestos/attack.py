@@ -1,0 +1,28 @@
+"""Atacar: fecha um olho, traz o cano para o meio da sua tela e atira; o chapeu voa, ele o apara e confere a boca do cano, satisfeito."""
+G = Gesto(dur=1.55, batida=.50)
+G.k(.10, "olhoE.fecha 1 chapeu.z -.07 chapeu.gira 4 corpo.z -.04", "vai")
+G.k(.28, "cano.x -.32 cano.z -.06 cano.mira 85 cano.gira 158 cano.y 0", "vai")
+G.k(.36, "cano.boca 1 corpo.y 0")
+# arma: recua e prende o ar
+G.k(.46, "cano.x -.33 cano.z -.02 cano.boca .84 corpo.y -.5 corpo.sz .95 corpo.sx 1.02 cano.gira 158 cano.mira 86", "vai")
+G.tiro(.50, 1.25)
+G.k(.525, "cano.boca 1.85 cano.y .6 corpo.sz 1 corpo.sx 1", "sai")
+G.k(.47, "chapeu.z -.07 chapeu.gira 4 corpo.z -.04 corpo.gira 0")
+# tranco: ele vai para tras, o cano sobe, o chapeu voa
+G.k(.61, "corpo.y -1.5 corpo.z .14 corpo.gira -6 cano.z -.02 cano.boca 1.05 cano.y 0 cano.gira 150", "sai")
+G.k(.72, "chapeu.z .56 chapeu.gira -70 chapeu.x .12", "sai")
+G.k(.60, "olhoE.fecha 1 olhoD.fecha 0")
+G.k(.66, "olhoD.fecha .8", "vai")
+G.k(.78, "olhos.fecha 0 olhos.z .05 olhos.x .05", "vai")
+G.k(.74, "corpo.y -1.5 corpo.z .15 cano.z -.04 cano.mira 80")
+G.k(.96, "corpo.y 0 corpo.z -.05 corpo.gira 3", "vai")
+G.k(.94, "chapeu.z -.08 chapeu.gira 5 chapeu.x 0", "entra")
+G.k(1.04, "chapeu.z .03 chapeu.gira -2 corpo.z .03 corpo.gira 0 olhos.z 0", "vai")
+G.k(1.14, "chapeu.z 0 chapeu.gira 0")
+# ergue o cano na frente do rosto e confere a boca
+G.k(1.04, "cano.x .04 cano.z -.78 cano.gira 18 cano.mira 8 cano.boca 1", "vai")
+G.k(1.08, "olhos.feliz 0 olhos.x .05")
+G.k(1.17, "olhos.feliz 1 olhos.x .04", "vai")
+G.k(1.26, "cano.x .04 cano.z -.74 cano.gira 17 cano.mira 8 olhos.feliz 1")
+G.k(1.40, "olhos.feliz 0 olhos.x 0", "vai")
+G.k(1.55, "cano.x 0 cano.z 0 cano.gira 152 cano.mira 63 corpo.z 0", "vai")

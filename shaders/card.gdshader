@@ -26,11 +26,13 @@ uniform float lift = 0.0;     // altura da onda da mesa debaixo dela
 // (1 = 2 ... 9 = 10) e copy = quanto do numero e do A pequeno ja tomou o lugar do A.
 uniform vec4 prey = vec4(0.0);      // carta alvo: contorno firme na cor de quem lanca (a = ligado)
 uniform vec4 cut_a = vec4(0.0);     // corte: normal, distancia ao centro e se esta ligado
+uniform vec4 shot = vec4(0.0);      // furo de bala: centro e raio (z), que cresce ate comer a carta
 uniform vec4 cuts[4];               // caco: os cortes, no mesmo formato, que o separam dos outros quatro
 uniform float pale = 0.0;            // o numero fica quase branco
 uniform float base = -1.0;
 uniform float to_rank = 0.0;
 uniform float copy = 1.0;
+uniform float blank = 0.0;           // o desenho some e fica so a moldura
 
 varying vec2 at;              // lugar na carta, de 0 a 1, o mesmo na frente, no verso e na borda
 varying float high;           // altura acima da mesa
@@ -51,7 +53,7 @@ float sheet(float index, vec2 uv, vec2 dx, vec2 dy) {
 
 float copied(vec2 uv, float mark, vec2 dx, vec2 dy) {
 	float on = step(vnoise(uv * vec2(40.0, 30.0)), copy * 1.01);
-	if (uv.x > 0.055 && uv.x < 0.50 && uv.y > 0.045 && uv.y < 0.315)
+	if (uv.x > 0.055 && uv.x < 0.515 && uv.y > 0.045 && uv.y < 0.315)
 		mark = mix(mark, sheet(base + to_rank, uv, dx, dy), on);
 	vec2 s = (uv - vec2(0.055, 0.585)) / vec2(0.22, 0.131);
 	if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0)
@@ -68,9 +70,11 @@ void fragment() {
 	if (base >= 0.0)
 		t.r = copied(uv, t.r, dx, dy);
 	float mark = smoothstep(0.30, 0.62, t.r) * step(t.g, reveal * 1.02);
+	if (blank > 0.0)
+		mark *= 1.0 - step(0.075, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y) * 1.43)) * step(vnoise(UV * vec2(9.0, 13.0)), blank * 1.01);
 	float side = solid * step(0.30, reveal);
 	vec3 hot = mix(ink.rgb, vec3(1.0), 0.55 * glow);
-	if (pale > 0.0 && UV.x > 0.055 && UV.x < 0.50 && UV.y > 0.045 && UV.y < 0.315)
+	if (pale > 0.0 && UV.x > 0.068 && UV.x < 0.515 && UV.y > 0.045 && UV.y < 0.315)
 		hot = mix(hot, vec3(1.0), 0.88 * pale);
 	vec3 col = mix(paper.rgb, hot, max(mark, side * 0.75 * rim));
 	// Quando a carta carrega, riscos nervosos avancam da borda para dentro, mais curtos no canto do
@@ -105,6 +109,13 @@ void fragment() {
 			whole *= step(0.0, d);
 			col = mix(col, mix(ink.rgb, vec3(1.0), 0.6), step(d, 0.024));
 		}
+	}
+	if (shot.z > 0.0) {
+		vec2 off = place - shot.xy;
+		float ang = atan(off.y, off.x);
+		float d = length(off) - shot.z * (1.0 + 0.16 * sin(ang * 5.0 + 1.0) + 0.09 * sin(ang * 11.0)) + torn;
+		whole *= step(0.0, d);
+		col = mix(col, mix(ink.rgb, vec3(1.0), 0.75), step(d, 0.034));
 	}
 	ALBEDO = mix(col, col * 0.30, dim);
 	// O papel vem depois do traco, aos poucos: carta que ainda nao foi desenhada nao tapa nada.

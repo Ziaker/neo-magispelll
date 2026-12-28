@@ -26,10 +26,18 @@ var protected_slots: Array[int] = []
 var rage_until := 0
 ## Visão Arcana cast: last turn in which the opponent's draws arrive revealed.
 var vision_until := 0
+## Mosqueteiro: cards his own J and Q sent to the discard in this turn and the two previous ones.
+var spell_discards: Array[int] = [0, 0, 0]
+## Mosqueteiro: next J or Q takes its cards from the opponent's hand.
+var redirect_discard := false
+## Munição Infinita: hand limit bonus waiting for the next turn.
+var next_hand_bonus := 0
+## Hand limit bonus of the current turn.
+var hand_bonus := 0
 
 
 func hand_limit() -> int:
-	return BASE_HAND_LIMIT + permanent_bonus
+	return BASE_HAND_LIMIT + permanent_bonus + hand_bonus
 
 
 func horizontal_count() -> int:

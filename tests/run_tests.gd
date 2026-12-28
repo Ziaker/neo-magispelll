@@ -3,7 +3,8 @@ extends SceneTree
 
 const Phase := MatchState.Phase
 const PAIRS := [["mago", "besta"], ["besta", "mago"], ["mago", "anjo"], ["anjo", "mago"], ["besta", "anjo"],
-	["anjo", "besta"]]
+	["anjo", "besta"], ["mago", "mosqueteiro"], ["mosqueteiro", "mago"], ["besta", "mosqueteiro"],
+	["mosqueteiro", "besta"], ["anjo", "mosqueteiro"], ["mosqueteiro", "anjo"]]
 const AI_GAMES := 40
 const RANDOM_GAMES := 25
 
@@ -98,22 +99,129 @@ func test_decks_and_setup() -> void:
 	ok(e.state.players[0].lives == 3 and e.state.phase == Phase.DRAW and e.state.first_player == 0, "initial state")
 
 
+func test_besta_jack_drawn() -> void:
+	var e := setup("besta", "mago",
+		{"phase": "draw", "discard": ["9", "8"], "players": [{"hand": ["J"]}, {}]},
+		{"numerals_only": true})
+	var targets := e.state.discard.map(func(c: CardData) -> int: return c.id)
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "cards": targets}) == "", "Besta's drawn Jack recovers two numerals")
+	var delivered := e.state.players[0].hand
+	ok(delivered.size() == 2 and delivered.all(func(c: CardData) -> bool: return c.revealed),
+		"both recovered numerals arrive revealed")
+	var delivered_labels := labels(delivered)
+	delivered_labels.sort()
+	ok(delivered_labels == ["8", "9"], "the two recovered cards are the discarded numerals", delivered_labels)
+	ok(labels(e.state.discard) == ["J"], "the discard holds only the played Jack", labels(e.state.discard))
+	var events := e.events.filter(func(ev: Dictionary) -> bool: return ev.get("type", "") == "cards_recovered")
+	ok(events.size() == 1 and events[0]["cards"].size() == 2, "cards_recovered reports two cards")
+
+	e = setup("besta", "mago",
+		{"phase": "draw", "discard": ["7"], "players": [{"hand": ["J"]}, {}]},
+		{"numerals_only": true})
+	var numeral := e.state.discard[0].id
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "cards": [numeral]}) == "", "Besta's drawn Jack recovers one numeral")
+	ok(labels(e.state.players[0].hand) == ["7"] and e.state.players[0].hand[0].revealed,
+		"the single recovered numeral arrives revealed")
+	ok(labels(e.state.discard) == ["J"], "the discard holds only the played Jack", labels(e.state.discard))
+	events = e.events.filter(func(ev: Dictionary) -> bool: return ev.get("type", "") == "cards_recovered")
+	ok(events.size() == 1 and events[0]["cards"].size() == 1, "cards_recovered reports one card")
+
+	e = setup("besta", "mago",
+		{"phase": "draw", "discard": ["A", "K"], "players": [{"hand": ["J"]}, {}]},
+		{"numerals_only": true})
+	targets = e.state.discard.map(func(c: CardData) -> int: return c.id)
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "cards": targets}) == "bad_target",
+		"Besta's drawn Jack refuses a discard with only A and K")
+
+	e = setup("besta", "mago",
+		{"phase": "draw", "discard": ["8"], "players": [{"hand": ["J"]}, {"hand": ["J"]}]},
+		{"numerals_only": true, "reactions": 1})
+	var spell := hand(e, 0)
+	var counter := hand(e, 1)
+	numeral = e.state.discard[0].id
+	ok(act(e, 0, "magic", {"card": spell, "cards": [numeral]}) == "", "Besta's drawn Jack opens a reaction window")
+	ok(act(e, 1, "react", {"card": counter}) == "", "the opponent's Jack counters the recovery")
+	events = e.events.filter(func(ev: Dictionary) -> bool: return ev.get("type", "") == "cards_recovered")
+	ok(events.is_empty(), "a countered Jack emits no cards_recovered event")
+	ok(e.state.discard.any(func(c: CardData) -> bool: return c.id == numeral), "the numeral stays in the discard")
+
+	e = setup("besta", "mago",
+		{"phase": "strategy", "discard": ["8"], "players": [{"hand": ["Q", "Q"]}, {"field": [{"main": "9!"}, {"main": "4"}]}]},
+		{"numerals_only": true})
+	numeral = e.state.discard[0].id
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 1, "numeral": numeral}) != "", "Besta's drawn Queen refuses a hidden enemy slot")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": numeral}) == "", "Besta's drawn Queen swaps a revealed enemy card")
+	ok(e.state.players[1].field[0].main.id == numeral and not e.state.players[1].field[0].main.revealed, "the numeral enters hidden")
+	ok(labels(e.state.discard) == ["Q", "9"], "the discard gets the Queen and then the old card", labels(e.state.discard))
+
+	e = setup("besta", "mago",
+		{"phase": "combat", "players": [{"hand": ["K", "K"], "field": [{"main": "2", "horizontals": ["3"]}, {"main": "4!"}]}, {"field": [{"main": "9"}, {"main": "8!"}]}]},
+		{"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1, "target_slot": 0}) == "bad_target", "Besta's drawn King refuses its own revealed card")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "target_slot": 1}) == "bad_target", "Besta's drawn King refuses a revealed enemy card")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "target_slot": 0}) == "", "Besta's drawn King trades two hidden cards")
+	ok(labels([e.state.players[0].field[0].main, e.state.players[1].field[0].main]) == ["9", "2"], "the two main cards changed sides")
+	ok(not e.state.players[0].field[0].main.revealed and not e.state.players[1].field[0].main.revealed, "both stay hidden")
+	ok(e.state.players[0].field[0].horizontals.size() == 1, "the reinforcement stays in its slot")
+
+	e = setup("besta", "mago",
+		{"phase": "draw", "discard": ["3", "10", "9"], "players": [{"hand": ["J"]}, {}]},
+		{"numerals_only": true})
+	var decision := AiPlayer.new(e, 0).decide()
+	ok(decision.get("type", "") == "magic", "the AI casts Besta's drawn Jack in the draw phase")
+	var chosen: Array = decision.get("cards", [])
+	ok(chosen.size() == 2, "the AI chooses two cards")
+	var picked: Array = e.state.discard.filter(func(c: CardData) -> bool: return c.id in chosen)
+	picked.sort_custom(func(a: CardData, b: CardData) -> bool: return a.rank > b.rank)
+	ok(labels(picked) == ["10", "9"], "the AI takes exactly the 10 and the 9", labels(picked))
+
+
+func test_besta_jack_skips_dead_six() -> void:
+	var scenario := {"phase": "draw", "discard": ["6", "9", "6", "10"], "players": [{"hand": ["J"]}, {}]}
+	var engine := setup("besta", "mago", scenario, {"numerals_only": true})
+	var decision := AiPlayer.new(engine, 0).decide()
+	var by_id := {}
+	for card: CardData in engine.state.discard:
+		by_id[card.id] = card
+	ok(decision.get("type") == "magic", "Besta casts magic with numerals_only", decision)
+	ok(labels(decision.get("cards", []).map(func(c: Variant) -> CardData: return by_id.get(c, c))) == ["6", "6"], "Besta recovers the two sixes with numerals_only too", decision)
+	engine = setup("besta", "mago", scenario)
+	decision = AiPlayer.new(engine, 0).decide()
+	by_id = {}
+	for card: CardData in engine.state.discard:
+		by_id[card.id] = card
+	ok(decision.get("type") == "magic", "Besta casts magic with numeral magic live", decision)
+	ok(labels(decision.get("cards", []).map(func(c: Variant) -> CardData: return by_id.get(c, c))) == ["6", "6"], "Besta recovers the two sixes", decision)
+
+
 func test_numerals_only() -> void:
 	var e := setup("mago", "besta", {}, {"numerals_only": true})
-	ok(e.state.all_cards().size() == 52, "only the 36 numerals, the 4 aces, the 4 jacks, the 4 queens and the 4 kings are in play")
-	ok(e.state.all_cards().all(func(c: CardData) -> bool:
-		return c.is_plain_numeral() or c.rank in [CardData.ACE, CardData.JACK, CardData.QUEEN, CardData.KING]),
-		"no joker")
+	ok(e.state.all_cards().size() == 54, "the deck is unchanged: 52 cards plus 2 jokers")
+	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.is_joker()).size() == 2, "the 2 jokers are in")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.KING).size() == 4, "the 4 kings are in")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.ACE).size() == 4, "the 4 aces are in")
 	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.QUEEN).size() == 4, "the 4 queens are in")
+	ok(e.state.all_cards().filter(func(c: CardData) -> bool: return c.rank == CardData.JACK).size() == 4, "the 4 jacks are in")
 	ok(MatchConfig.from_dict(e.config.to_dict()).numerals_only, "the option survives a replay")
+	e = setup("mago", "besta", {}, {"numerals_only": true, "monster_cards": false})
+	ok(e.state.all_cards().size() == 52 and e.state.all_cards().all(func(c: CardData) -> bool: return not c.is_joker()),
+		"numerals_only with monster cards off: 52 cards, no joker")
 	e = setup("besta", "mago", {"phase": "strategy", "discard": ["2"], "players": [{"hand": ["Q"]}, {"field": [{"main": "10!"}]}]}, {"numerals_only": true})
-	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id}) == "disabled", "Besta's spells wait for their visuals")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id}) == "", "Besta's Q works with the option on")
 	e = setup("besta", "mago", {"phase": "strategy", "discard": ["2"], "players": [{"hand": ["Q"]}, {"field": [{"main": "10!"}]}]})
 	ok(act(e, 0, "magic", {"card": hand(e, 0), "target_player": 1, "slot": 0, "numeral": e.state.discard[0].id}) == "", "Besta's Q works with the option off")
 	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["Q", "3"], "field": [{"main": "2"}]}, {}]}, {"numerals_only": true})
 	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "numeral": hand(e, 0, 1)}) == "", "Mago's Queen works with the option on")
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"hand": ["JOKER"], "field": [{"main": "2"}]}, {"field": [{"main": "9!"}]}]}, {"numerals_only": true})
+	ok(act(e, 0, "place_monster", {"card": hand(e, 0)}) == "", "Mago places a Joker with the option on")
+	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["6", "6", "6"]}, {"hand": ["9", "K"]}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "" and e.state.players[1].rage_until == e.state.turn, "Besta casts Fúria Sanguinária with the option on", e.state.players[1].rage_until)
+	e = setup("mago", "besta", {"phase": "strategy", "players": [{"monster": 0, "field": [{"main": "2"}]}, {"field": [{"main": "9!"}]}]}, {"numerals_only": true})
+	ok(act(e, 0, "monster", {"slot": 0, "source_player": 1, "source_slot": 0}) == "" and e.state.players[0].field[0].combat_value() == 9, "Ilusão Arcana works with the option on")
+	e = setup("besta", "anjo", {"phase": "strategy", "players": [{"hand": ["JOKER"]}, {"hand": []}]}, {"numerals_only": true})
+	ok(act(e, 0, "place_monster", {"card": hand(e, 0)}) == "", "Besta places a Joker with the option on")
+	e = setup("besta", "anjo", {"phase": "strategy", "players": [{"monster": 0, "field": [{"main": "8"}]}, {"hand": []}]}, {"numerals_only": true})
+	ok(act(e, 0, "monster", {"slot": 0, "target": e.state.players[0].field[0].main.id}) == "" and e.state.players[0].field[0].combat_value() == 16, "Fúria Selvagem works with the option on")
 	for reactions in [0, 1]:
 		for pair in PAIRS:
 			for i in 5:
@@ -122,9 +230,13 @@ func test_numerals_only() -> void:
 				runner.run()
 				ok(runner.problem == "", "%s x %s reactions %d seed %d" % [pair[0], pair[1], reactions, 1 + i], runner.problem)
 				ok(runner.engine.events.all(func(v: Dictionary) -> bool:
-					return v.type != "monster_placed" and (v.type != "numeral_cast"
-						or runner.engine.state.players[v.player].character == "mago")),
-					"no monster, and only the Mago casts Magia Numeral")
+					return (v.type != "numeral_cast"
+						or runner.engine.state.players[v.player].character in ["mago", "anjo", "mosqueteiro", "besta"])),
+					"only who has it drawn casts Magia Numeral")
+				ok(runner.engine.events.all(func(v: Dictionary) -> bool:
+					return ((v.type != "monster_placed" and v.type != "monster_activated")
+						or runner.engine.state.players[v.player].character in ["mago", "anjo", "mosqueteiro", "besta"])),
+					"only who has it drawn places or activate a monster")
 
 
 func test_config_validation() -> void:
@@ -363,8 +475,8 @@ func test_mago_king_numerals_only() -> void:
 	ok(last_event(e, "combat_resolved").values == [5, 4], "combat ignores the destroyed horizontals")
 	e = setup("besta", "mago", {"phase": "combat", "players": [{"hand": ["K"], "field": [{"main": "2"}]},
 		{"field": [{"main": "5", "horizontals": ["2"]}]}]}, {"numerals_only": true})
-	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1, "target_slot": 0}) == "disabled",
-		"Besta's K waits for its visual")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0, "target_slot": 0}) == "",
+		"Besta's K has its visual")
 	e = setup("mago", "besta", {"phase": "combat", "players": [{"hand": ["K"]},
 		{"hand": ["K"], "field": [{"main": "5", "horizontals": ["2"]}]}]},
 		{"numerals_only": true, "reactions": 1})
@@ -420,9 +532,21 @@ func test_mago_numeral_numerals_only() -> void:
 	ok(act(e, 0, "numeral") == "field_not_empty", "own field must be empty")
 
 	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["6", "6", "6"]}, {}]}, {"numerals_only": true})
-	ok(act(e, 0, "numeral") == "disabled", "Besta's Magia Numeral waits for its visual")
+	ok(act(e, 0, "numeral") == "", "Besta's Magia Numeral has its visual")
 	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["6", "6", "6"]}, {}]})
 	ok(act(e, 0, "numeral") == "", "Besta's Magia Numeral works with the option off")
+	e = setup("mago", "anjo", {"phase": "strategy", "players": [
+		{"hand": ["9", "9", "9"]}, {"hand": [], "monster": 1}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "", "Mago's Magia Numeral casts against a Joker in the Anjo's zone")
+	ok(labels(e.state.players[1].hand) == ["JOKER"] and e.state.players[1].monster == null,
+		"a Joker with uses left returns to the Anjo's hand")
+	ok(not e.state.discard.any(func(c: CardData) -> bool: return c.is_joker()), "the Joker is not discarded")
+	e = setup("mago", "anjo", {"phase": "strategy", "players": [
+		{"hand": ["9", "9", "9"]}, {"hand": [], "monster": 3}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "", "Mago's Magia Numeral casts against a spent Joker")
+	ok(labels(e.state.players[1].hand) == [] and e.state.players[1].monster == null
+		and e.state.discard.any(func(c: CardData) -> bool: return c.is_joker()),
+		"a Joker with 3 uses spent goes to the discard pile")
 
 
 # ---------------------------------------------------------------- §8.2
@@ -512,6 +636,494 @@ func test_divine_protection() -> void:
 	e.state.phase = Phase.COMBAT
 	ok(act(e, 1, "magic", {"card": hand(e, 1, 1), "slot": 0, "target_slot": 1}) == "protected", "blocks Roubo Brutal")
 	ok(e.state.players[1].hand.size() == 2, "a blocked spell is not spent")
+
+
+func test_anjo_numerals_only() -> void:
+	var e := setup("anjo", "mago", {"players": [{"hand": ["J"]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0)}) == "" and labels(e.state.players[0].hand) == ["A"],
+		"J casts in the draw phase and fetches an ace")
+	e = setup("anjo", "mago", {"discard": ["A", "A", "A", "A"], "players": [{"hand": ["J"]}, {"hand": ["2"]}]},
+		{"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0)}) == "" and labels(e.state.players[0].hand) == ["A"]
+		and labels(e.state.discard) == ["J"], "J recycles the discard pile for an ace")
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["J"]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0)}) == "wrong_phase", "J is refused in the strategy phase")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "Q", "Q"]}, {"hand": ["J", "Q", "K"]}]}, {"numerals_only": true})
+	for n in 3:
+		ok(act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1, n)}) == "",
+			"Q reveals a hidden hand card under numerals_only")
+		ok(e.state.players[1].hand[n].revealed and e.state.players[1].hand[n].locked,
+			"J, Q and K revealed by Q are locked")
+	for n in 3:
+		ok(act(e, 1, "magic", {"card": hand(e, 1, n)}) == "locked", "a locked spell cannot be cast")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "Q", "Q"]}, {"hand": ["5"], "field": [{"main": "7"}, {"main": "8"}], "protected": [1]}]},
+		{"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 1}) == "protected", "a protected slot is refused")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "" and e.state.players[1].field[0].main.revealed
+		and not e.state.players[1].field[0].main.locked, "Q reveals a hidden field main; a numeral is not locked")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "slot": 0}) == "bad_target", "an already revealed card is refused")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1)}) == ""
+		and e.state.players[1].hand[0].revealed and not e.state.players[1].hand[0].locked,
+		"Q reveals a hidden hand numeral without locking it")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q"]}, {"hand": ["J"]}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1)}) == "", "Q reveals a hidden hand card")
+	ok(e.state.players[1].hand[0].revealed and e.state.players[1].hand[0].locked, "the J is revealed and locked")
+	for p in 2:
+		act(e, p, "ready")
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "the next draw phase starts")
+	ok(e.state.players[1].hand[0].revealed and not e.state.players[1].hand[0].locked,
+		"the revealed card is unlocked on the next draw phase")
+
+	e = setup("anjo", "anjo", {"phase": "strategy", "players": [
+		{"hand": ["Q"]}, {"hand": ["JOKER"]}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": hand(e, 1)}) == "", "Q reveals a hidden Joker")
+	ok(e.state.players[1].hand[0].revealed and e.state.players[1].hand[0].locked, "the Joker is revealed and locked")
+	ok(act(e, 1, "place_monster", {"card": hand(e, 1)}) == "locked", "a locked Joker cannot be placed")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["JOKER"]}, {"hand": []}]}, {"numerals_only": true})
+	var joker := hand(e, 0)
+	ok(act(e, 0, "place_monster", {"card": joker}) == "", "the Anjo places a Joker under numerals_only")
+	ok(act(e, 0, "monster", {"slot": 0}) == "" and act(e, 0, "monster", {"slot": 1}) == "",
+		"Proteção Divina repeats on two different slots in the same turn")
+	ok(e.state.players[0].monster.monster_uses == 2, "two uses spent")
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "the turn ends and protection ends")
+	ok(e.state.players[0].protected_slots.is_empty(), "protected slots are cleared with the turn")
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(act(e, 0, "monster", {"slot": 0}) == "", "the third use in the next turn")
+	ok(e.state.players[0].monster != null, "the Joker stays in the zone until the turn ends")
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(e.state.players[0].monster == null and e.state.discard.any(func(c: CardData) -> bool: return c.id == joker),
+		"the Joker leaves for the discard pile after the third use")
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	e.state.players[0].hand.append(e.state.discard.pop_back())
+	ok(act(e, 0, "place_monster", {"card": joker}) == "monster_spent",
+		"the spent Joker cannot be placed again")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["K", "2", "3", "4"], "field": [{"main": "9"}]}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "magic", {"card": hand(e, 0)}) == "", "K casts in the strategy phase")
+	ok(e.max_horizontals(0) == 2, "K raises the horizontal limit to 2")
+	for i in 2:
+		ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "", "2 horizontals are allowed")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "horizontal_limit", "but not 3")
+
+	e = setup("anjo", "mago", {"phase": "strategy", "players": [
+		{"hand": ["3", "3", "3"]},
+		{"hand": [], "field": [{"main": "10"}, {"main": "8!", "horizontals": ["3"]}]}]}, {"numerals_only": true})
+	var foe := e.state.players[1]
+	ok(act(e, 0, "numeral") == "", "the Anjo's Magia Numeral casts with the option on")
+	ok(e.state.players[0].hand_limit() == 9, "the hand limit becomes 9")
+	ok(foe.field[0].is_empty() and foe.field[1].is_empty(), "opponent's field is emptied")
+	ok(labels(foe.hand) == ["10", "8", "3"], "opponent's field returns to the hand", labels(foe.hand))
+	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "turn advances to the next draw phase")
+	ok(act(e, 0, "draw", {"count": 9}) == "" and e.state.players[0].hand.size() == 9,
+		"the Anjo draws up to 9 cards in the next draw phase")
+	e = setup("anjo", "mago", {"phase": "strategy", "turn": 2, "players": [
+		{"hand": ["3", "3", "3"], "permanent_bonus": 1}, {}]}, {"numerals_only": true})
+	ok(act(e, 0, "numeral") == "" and e.state.players[0].hand_limit() == 10,
+		"a second Magia Numeral in a later turn raises the limit to 10")
+
+	e = setup("anjo", "mago", {"phase": "draw", "players": [{"hand": ["J"]}, {"hand": ["J"]}]},
+		{"numerals_only": true, "reactions": 1})
+	var spell := hand(e, 0)
+	var counter := hand(e, 1)
+	ok(act(e, 0, "magic", {"card": spell}) == "", "J opens a reaction window")
+	ok(not e.state.pending.is_empty() and last_event(e, "reaction_opened").player == 1, "window for the opponent")
+	ok(act(e, 1, "react", {"card": counter}) == "", "a Jack of the opponent cancels the Anjo's J")
+	ok(e.state.pending.is_empty() and e.state.players[0].hand.is_empty(), "no ace is fetched")
+	ok(last_event(e, "ace_fetched").is_empty(), "no ace_fetched event")
+	ok(e.state.discard.size() == 2 and e.state.discard[0].id == spell and e.state.discard[1].id == counter,
+		"both cards are in the discard, the spell first")
+
+	var cast := {}
+	for i in 20:
+		var match_runner := MatchRunner.new(MatchConfig.from_dict({"characters": ["anjo", "mago"], "seed": 1 + i,
+			"numerals_only": true, "reactions": 0}))
+		match_runner.run()
+		ok(match_runner.problem == "", "Anjo AI match seed %d is healthy" % (1 + i), match_runner.problem)
+		for event in match_runner.engine.events:
+			if event.type in ["magic_cast", "numeral_cast", "monster_activated"] and int(event.player) == 0:
+				cast[str(event.name)] = true
+	ok(cast.has("Benção Divina") and cast.has("Reforço Angelical") and cast.has("Benção Eterna"),
+		"the AI casts the Anjo's J, K and Magia Numeral over several seeds", cast.keys())
+	ok(cast.has("Visão Celestial") and cast.has("Proteção Divina"),
+		"the AI casts Visão Celestial and activates Proteção Divina over several seeds", cast.keys())
+
+
+func test_anjo_ai_keeps_main_cards() -> void:
+	var cases := [
+		{"hand": ["9", "6", "4", "K", "K", "Q", "Q", "Q"], "slots": 2, "at_least": false, "casts": 0,
+			"magic": 3, "horizontals": -1},
+		{"hand": ["10", "9", "5", "4", "K", "K", "Q", "Q"], "slots": 2, "at_least": false, "casts": 1,
+			"magic": 3, "horizontals": 2},
+		{"hand": ["10", "9", "8", "5", "4", "K", "2", "7"], "slots": 2, "at_least": true, "casts": 1,
+			"magic": 1, "horizontals": -1},
+	]
+	for c in cases:
+		var e := setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": c["hand"]}, {}]},
+			{"numerals_only": true})
+		var ai := AiPlayer.new(e, 0)
+		var ready := false
+		for i in 50:
+			var action := ai.decide()
+			if action.is_empty():
+				break
+			if action.type == "ready":
+				ready = true
+				break
+			ok(e.apply(action) == "", "Anjo AI action applies", action)
+		ok(ready, "hand reaches ready", c["hand"])
+		var ps := e.state.players[0]
+		var slots := ps.filled_slots().size()
+		if c["at_least"]:
+			ok(slots >= c["slots"], "hand fills the main cards", [c["hand"], slots])
+		else:
+			ok(slots == c["slots"], "hand fills the main cards", [c["hand"], slots])
+		var magic := e.events.filter(func(v: Dictionary) -> bool:
+			return v.type == "magic_cast" and int(v.player) == 0)
+		ok(magic.size() == c["magic"], "hand magic casts", [c["hand"], magic.size()])
+		var king := magic.filter(func(v: Dictionary) -> bool: return str(v.name) == "Reforço Angelical")
+		ok(king.size() == c["casts"], "hand Reforço Angelical casts", [c["hand"], king.size()])
+		if c["horizontals"] >= 0:
+			ok(ps.horizontal_count() == c["horizontals"], "hand horizontals", [c["hand"], ps.horizontal_count()])
+
+
+# ---------------------------------------------------------------- §9.1
+
+func test_mosqueteiro_j() -> void:
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5", "2", "3", "6"], "field": [{"main": "4"}]}, {"hand": ["7", "8"]}]})
+	var jack := hand_rank(e, 0, CardData.JACK)
+	var five := hand_rank(e, 0, 5)
+	ok(act(e, 0, "magic", {"card": jack, "cards": [jack]}) == "bad_target", "J cannot discard itself")
+	ok(act(e, 0, "magic", {"card": jack, "cards": []}) == "bad_target", "J needs exactly one card")
+	ok(act(e, 0, "magic", {"card": jack, "cards": [five, hand_rank(e, 0, 2)]}) == "bad_target", "J takes only one card")
+	ok(act(e, 0, "magic", {"card": jack, "cards": [hand(e, 1)]}) == "bad_target", "J cannot take from the opponent without redirect")
+	ok(act(e, 0, "magic", {"card": jack, "cards": [five]}) == "", "J discards from his own hand")
+	ok(labels(e.state.players[0].hand) == ["2", "3", "6"], "J leaves the hand with the discarded card")
+	ok(labels(e.state.discard) == ["J", "5"], "spell and card go to the discard", labels(e.state.discard))
+	ok(e.state.players[0].spell_discards[0] == 1, "J counts the discarded card only")
+	ok(e.state.players[0].horizontal_bonus == 1 and e.max_horizontals(0) == 2, "J raises the horizontal limit")
+	ok(last_event(e, "cards_discarded").player == 0, "cards_discarded names the owner")
+	ok(last_event(e, "horizontal_limit_raised").limit == 2, "horizontal_limit_raised event")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "", "first horizontal")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "", "second horizontal with J")
+	ok(act(e, 0, "play", {"card": hand(e, 0), "slot": 0, "horizontal": true}) == "horizontal_limit", "third is refused")
+
+
+func test_mosqueteiro_redirect() -> void:
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5"], "monster": 0, "field": [{"main": "4"}]}, {"hand": ["3", "7"]}]})
+	ok(act(e, 0, "monster", {}) == "", "Recarga Rápida is armed")
+	ok(e.state.players[0].redirect_discard and last_event(e, "redirect_armed").player == 0, "redirect armed event")
+	var foe_card := hand(e, 1)
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.JACK), "cards": [foe_card]}) == "", "J discards from the opponent's hand")
+	ok(labels(e.state.players[0].hand) == ["5"], "own hand keeps its cards")
+	ok(labels(e.state.players[1].hand) == ["7"], "opponent loses the card")
+	ok(last_event(e, "cards_discarded").player == 1, "cards_discarded names the opponent")
+	ok(e.state.players[0].spell_discards[0] == 1 and not e.state.players[0].redirect_discard, "redirect counts and is consumed")
+	ok(e.state.players[0].horizontal_bonus == 1, "J still raises the limit")
+
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "2", "3"], "monster": 0}, {"hand": ["6", "7"], "field": [{"main": "8"}]}]})
+	act(e, 0, "monster", {})
+	var six := hand_rank(e, 1, 6)
+	var seven := hand_rank(e, 1, 7)
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [six], "reveals": [six]}) == "bad_target",
+		"Q cannot reveal a card being discarded")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [six], "reveals": [seven]}) == "",
+		"Q discards and reveals from the opponent's hand")
+	ok(not e.state.players[0].redirect_discard and e.state.players[0].spell_discards[0] == 1, "Q consumes redirect and counts")
+	ok(labels(e.state.players[1].hand) == ["7"] and e.state.players[1].hand[0].revealed, "the discarded card is gone and the other is revealed")
+	ok(labels(e.state.players[0].hand) == ["2", "3"], "own hand keeps its cards")
+
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "Q", "2"], "monster": 0, "field": [{"main": "4"}]}, {"hand": [], "field": [{"main": "8"}]}]})
+	act(e, 0, "monster", {})
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.JACK), "cards": [hand_rank(e, 0, 2)]}) == "bad_target",
+		"redirect with an empty opponent hand refuses J")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [hand_rank(e, 0, 2)]}) == "bad_target",
+		"redirect with an empty opponent hand refuses Q")
+
+	# Countered spell keeps the redirect armed and counts nothing.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "J", "2"], "monster": 0, "field": [{"main": "4"}]}, {"hand": ["Q", "3"]}]}, {"reactions": 1})
+	act(e, 0, "monster", {})
+	var three := hand_rank(e, 1, 3)
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [three]}) == "", "Q announced with redirect")
+	ok(act(e, 1, "react", {"card": hand_rank(e, 1, CardData.QUEEN)}) == "", "opponent counters")
+	ok(e.state.players[0].redirect_discard and e.state.players[0].spell_discards[0] == 0, "countered Q keeps redirect and counts nothing")
+	ok(hand_rank(e, 1, 3) == three, "the target card stays in the opponent's hand")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.JACK), "cards": [three]}) == "", "J uses the still-armed redirect")
+	ok(not e.state.players[0].redirect_discard and e.state.players[0].spell_discards[0] == 1, "J consumes redirect and counts")
+
+	# The redirect expires with the turn.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [{"hand": ["J"], "monster": 0}, {"hand": []}]})
+	act(e, 0, "monster", {})
+	act(e, 0, "ready")
+	act(e, 1, "ready")
+	ok(e.state.turn == 2 and not e.state.players[0].redirect_discard, "redirect expires with the turn")
+
+
+func test_mosqueteiro_q() -> void:
+	for count in [1, 2, 3]:
+		var loop_e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+			{"hand": ["Q", "2", "3", "4", "5"]}, {"hand": ["6", "7!", "8"], "field": [{"main": "9!"}]}]})
+		var loop_q := hand_rank(loop_e, 0, CardData.QUEEN)
+		var ids: Array[int] = []
+		for card in loop_e.state.players[0].hand:
+			if card.rank != CardData.QUEEN and ids.size() < count:
+				ids.append(card.id)
+		ok(act(loop_e, 0, "magic", {"card": loop_q, "cards": ids, "reveals": []}) == "", "Q discards %d card(s)" % count)
+		ok(loop_e.state.players[0].spell_discards[0] == count and loop_e.state.players[0].hand.size() == 5 - 1 - count,
+			"Q counts the discarded cards")
+		ok(loop_e.state.discard.size() == count + 1, "spell and discarded cards go to the discard")
+
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "2", "3", "4", "5"]}, {"hand": ["6", "7!", "8"], "field": [
+			{"main": "9", "horizontals": ["10"]}, {"main": "2!"}]}]})
+	var q := hand_rank(e, 0, CardData.QUEEN)
+	var two := hand_rank(e, 0, 2)
+	ok(act(e, 0, "magic", {"card": q, "cards": [two, hand_rank(e, 0, 3), hand_rank(e, 0, 4),
+		hand_rank(e, 0, 5)], "reveals": []}) == "bad_target", "Q refuses four cards")
+	ok(act(e, 0, "magic", {"card": q, "cards": [two, two], "reveals": []}) == "bad_target", "Q refuses repeated ids")
+	ok(act(e, 0, "magic", {"card": q, "cards": [two], "reveals": [hand_rank(e, 1, 6), hand_rank(e, 1, 8)]}) == "bad_target",
+		"Q refuses more reveals than discards")
+	ok(act(e, 0, "magic", {"card": q, "cards": [two], "reveals": [hand_rank(e, 1, 7)]}) == "bad_target",
+		"Q refuses revealing an already revealed card")
+	ok(act(e, 0, "magic", {"card": q, "cards": [two], "reveals": [two]}) == "bad_target", "Q cannot reveal its own discarded card")
+	ok(act(e, 0, "magic", {"card": q, "cards": [two], "reveals": []}) == "", "Q accepts a cast without reveals")
+
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "2"]}, {"hand": ["6!"], "field": [{"main": "7!"}]}]})
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [hand_rank(e, 0, 2)], "reveals": []}) == "bad_target",
+		"Q needs a hidden opposing card at cast time")
+
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "2"]}, {"hand": ["6!"], "field": [{"main": "8"}], "protected": [0]}]})
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN), "cards": [hand_rank(e, 0, 2)],
+		"reveals": [e.state.players[1].field[0].main.id]}) == "", "Proteção Divina does not block Q")
+	ok(e.state.players[1].field[0].is_revealed(), "the protected card is revealed")
+
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["Q", "2", "3", "4"]}, {"hand": ["6", "7"], "field": [
+			{"main": "8", "horizontals": ["9"]}, {"main": "10!"}]}]})
+	var hand_id := hand_rank(e, 1, 6)
+	var main_id := e.state.players[1].field[0].main.id
+	var horizontal_id := e.state.players[1].field[0].horizontals[0].id
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.QUEEN),
+		"cards": [hand_rank(e, 0, 2), hand_rank(e, 0, 3), hand_rank(e, 0, 4)],
+		"reveals": [hand_id, main_id, horizontal_id]}) == "", "Q discards three and reveals three")
+	ok(e.state.players[1].find_in_hand(hand_id).revealed and e.state.players[1].field[0].main.revealed
+		and e.state.players[1].field[0].horizontals[0].revealed, "reveals in hand, main and horizontal")
+	ok(last_event(e, "cards_revealed").player == 1 and last_event(e, "cards_revealed").cards.size() == 3,
+		"cards_revealed event")
+	ok(e.events[-2].type == "cards_discarded" and e.events[-1].type == "cards_revealed",
+		"cards_discarded comes before cards_revealed")
+
+
+func test_mosqueteiro_k() -> void:
+	var e := setup("mosqueteiro", "mago", {"phase": "combat", "players": [
+		{"hand": ["K", "K", "K"]}, {"hand": [], "field": [{"main": "9", "horizontals": ["7"]}, {"main": "2!"}]}]})
+	e.state.players[0].spell_discards = [2, 1, 5]
+	var main_id := e.state.players[1].field[0].main.id
+	var horizontal_id := e.state.players[1].field[0].horizontals[0].id
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.KING), "target": main_id}) == "", "K weakens a field card")
+	ok(e.state.players[1].field[0].main.combat_value() == 6, "K counts this turn and the previous one only")
+	ok(last_event(e, "marker_added").text == "−3" and last_event(e, "marker_added").player == 1
+		and int(last_event(e, "marker_added").slot) == 0 and int(last_event(e, "marker_added").card) == main_id,
+		"marker_added event with the accumulated amount")
+	var marker: Dictionary = e.state.players[1].field[0].main.modifiers[0]
+	ok(marker["source"] == "mosqueteiro" and marker["mode"] == "add" and int(marker["amount"]) == -3, "marker shape")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.KING), "target": main_id}) == "", "K again on the same card")
+	ok(e.state.players[1].field[0].main.modifiers.size() == 1 and e.state.players[1].field[0].main.combat_value() == 3,
+		"K accumulates on the same card")
+	ok(last_event(e, "marker_added").text == "−6", "accumulated text")
+	ok(act(e, 0, "magic", {"card": hand_rank(e, 0, CardData.KING), "target": horizontal_id}) == "", "K hits a horizontal")
+	ok(e.state.players[1].field[0].horizontals[0].combat_value() == 4 and e.state.players[1].field[0].main.combat_value() == 3,
+		"a separate marker on another card")
+	ok(e.state.players[1].field[0].horizontals[0].modifiers.size() == 1 and last_event(e, "marker_added").text == "−3",
+		"the horizontal gets its own marker")
+
+	e = setup("mosqueteiro", "mago", {"phase": "combat", "players": [
+		{"hand": ["K"]}, {"hand": [], "field": [{"main": "9", "horizontals": ["7"]}], "protected": [0]}]})
+	e.state.players[0].spell_discards = [2, 1, 0]
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": e.state.players[1].field[0].main.id}) == "protected",
+		"Proteção Divina blocks Tiro Certeiro")
+	ok(labels(e.state.players[0].hand) == ["K"] and e.state.players[1].field[0].main.modifiers.is_empty(),
+		"blocked K stays in hand and adds no marker")
+
+	e = setup("mosqueteiro", "mago", {"phase": "combat", "players": [
+		{"hand": ["K"]}, {"hand": [], "field": [{"main": "9"}]}]})
+	e.state.players[0].spell_discards = [0, 0, 3]
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": 999}) == "bad_target", "K needs a card in the opponent's field")
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": e.state.players[1].field[0].main.id}) == "", "K with N = 0 is legal")
+	ok(e.state.players[1].field[0].main.modifiers.is_empty() and labels(e.state.discard) == ["K"],
+		"K with zero creates no marker")
+	ok(last_event(e, "marker_added").is_empty(), "no marker_added event for zero")
+
+	e = setup("mosqueteiro", "mago", {"phase": "combat", "players": [
+		{"hand": ["K"]}, {"hand": [], "field": [{"main": "2!"}]}]})
+	e.state.players[0].spell_discards = [3, 1, 0]
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": e.state.players[1].field[0].main.id}) == "", "K hits a revealed card")
+	ok(e.state.players[1].field[0].main.combat_value() == -2, "the value may go below zero")
+	ok(last_event(e, "marker_added").text == "−4", "the text shows the full amount")
+
+
+func test_mosqueteiro_numeral() -> void:
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["9", "9", "9"]}, {"hand": ["2", "3"]}]})
+	e.state.players[0].spell_discards = [1, 2, 3]
+	ok(act(e, 0, "numeral") == "", "Munição Infinita is cast")
+	ok(last_event(e, "hand_bonus_set").amount == 6, "the bonus is the sum of the 3 turns")
+	ok(e.state.turn == 2 and e.state.players[0].hand_limit() == 14, "the bonus applies on the next turn")
+	ok(e.state.players[0].hand_bonus == 6 and e.state.players[0].next_hand_bonus == 0, "next bonus moved to this turn")
+	ok(e.state.players[0].spell_discards == [0, 1, 2], "the spell discard window rotates", e.state.players[0].spell_discards)
+	ok(act(e, 0, "ready") == "" and act(e, 1, "ready") == "", "strategy ready")
+	ok(act(e, 0, "ready") == "" and act(e, 1, "ready") == "", "combat ready")
+	ok(e.state.turn == 3 and e.state.players[0].hand_limit() == 8, "the bonus lasts exactly one turn")
+	ok(e.state.players[0].spell_discards == [0, 0, 1], "the window rotates again", e.state.players[0].spell_discards)
+
+
+func test_mosqueteiro_numerals_only() -> void:
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "Q", "9", "9", "9"]}, {"hand": ["2"]}]}, {"numerals_only": true})
+	var nine := hand_rank(e, 0, 9)
+	ok(e.check({"type": "magic", "player": 0, "card": hand_rank(e, 0, CardData.JACK), "cards": [nine]}) == "", "J already has its visual")
+	ok(e.check({"type": "magic", "player": 0, "card": hand_rank(e, 0, CardData.QUEEN), "cards": [nine], "reveals": [hand_rank(e, 1, 2)]}) == "",
+		"Q already has its visual")
+	ok(act(e, 0, "numeral") == "", "Magia Numeral already has its visual")
+	ok(labels(e.state.players[0].hand) == ["J", "Q"], "the three 9s leave the hand")
+
+	e = setup("mosqueteiro", "mago", {"phase": "combat", "players": [
+		{"hand": ["K"]}, {"hand": [], "field": [{"main": "4"}]}]}, {"numerals_only": true})
+	e.state.players[0].spell_discards = [2, 1, 0]
+	ok(act(e, 0, "magic", {"card": hand(e, 0), "target": e.state.players[1].field[0].main.id}) == "", "K already has its visual")
+	ok(e.state.players[0].hand.is_empty() and e.state.players[1].field[0].main.combat_value() == 1,
+		"K leaves the hand and weakens the card")
+
+
+func test_mosqueteiro_ai_covering_fire() -> void:
+	# No Jack while the normal horizontal is unused.
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5", "2", "3", "6"], "field": [{"main": "4"}]}, {"hand": ["7", "8"]}]})
+	var ai := AiPlayer.new(e, 0)
+	var action := ai.decide()
+	ok(action.type != "magic", "AI keeps the normal horizontal before casting J", action)
+
+	# Jack, then the extra horizontal as the very next own action.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5", "2", "3", "6"], "field": [{"main": "4", "horizontals": ["7"]}]}, {"hand": ["8", "10"]}]})
+	ai = AiPlayer.new(e, 0)
+	var jack := hand_rank(e, 0, CardData.JACK)
+	action = ai.decide()
+	ok(action.type == "magic" and int(action.card) == jack, "AI casts J after the normal horizontal", action)
+	ok(e.apply(action) == "", "J action applies", action)
+	ok(e.state.players[0].horizontal_bonus == 1 and e.state.players[0].horizontal_count() == 1,
+		"J leaves the extra horizontal open")
+	action = ai.decide()
+	ok(action.type == "play" and bool(action.get("horizontal", false)),
+		"the extra horizontal is the next AI action", action)
+	ok(e.apply(action) == "", "horizontal action applies", action)
+	ok(e.state.players[0].horizontal_count() == 2, "the extra horizontal is placed")
+
+	# Too few cards after paying the spell.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5", "2", "3"], "field": [{"main": "4", "horizontals": ["7"]}]}, {"hand": ["6", "8"]}]})
+	action = AiPlayer.new(e, 0).decide()
+	ok(action.type != "magic", "AI does not cast J when the hand would be too small", action)
+
+	# No numeral left for the extra horizontal.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "K", "K", "K", "K"], "field": [{"main": "4", "horizontals": ["7"]}]}, {"hand": ["6", "8"]}]})
+	action = AiPlayer.new(e, 0).decide()
+	ok(action.type != "magic", "AI does not cast J without a numeral for the extra", action)
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5!", "K", "K", "K"], "field": [{"main": "4", "horizontals": ["7"]}]}, {"hand": ["6", "8"]}]})
+	action = AiPlayer.new(e, 0).decide()
+	ok(action.type != "magic", "AI does not cast J when the only numeral is revealed", action)
+
+	# Holding Jack and Queen, the horizontal comes before the Queen.
+	e = setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "Q", "5", "2", "3"], "field": [{"main": "4", "horizontals": ["7"]}]}, {"hand": ["6", "8"]}]})
+	ai = AiPlayer.new(e, 0)
+	action = ai.decide()
+	ok(action.type == "magic" and int(action.card) == hand_rank(e, 0, CardData.JACK), "AI casts J while holding Q", action)
+	ok(e.apply(action) == "", "J action applies", action)
+	action = ai.decide()
+	ok(action.type == "play" and bool(action.get("horizontal", false)),
+		"the horizontal comes before the Queen", action)
+	ok(e.apply(action) == "", "horizontal action applies", action)
+	ok(e.state.players[0].horizontal_count() == 2, "the horizontal was placed before the Queen")
+
+
+func test_mosqueteiro_ai_covering_fire_redirect() -> void:
+	# With redirect the opponent pays the discard, so the small own hand still leaves the extra horizontal.
+	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
+		{"hand": ["J", "5", "2", "3"], "monster": 0, "field": [{"main": "4", "horizontals": ["7"]}]},
+		{"hand": ["6", "8"]}]})
+	ok(act(e, 0, "monster", {}) == "", "Recarga Rápida is armed")
+	var ai := AiPlayer.new(e, 0)
+	var action := ai.decide()
+	ok(action.type == "magic" and int(action.card) == hand_rank(e, 0, CardData.JACK),
+		"redirect lets J skip discarding from the small own hand", action)
+	ok(e.apply(action) == "", "J action applies", action)
+	ok(labels(e.state.players[0].hand) == ["5", "2", "3"] and e.state.players[1].hand.size() == 1,
+		"the own hand only pays the Jack", [labels(e.state.players[0].hand), e.state.players[1].hand.size()])
+	action = ai.decide()
+	ok(action.type == "play" and bool(action.get("horizontal", false)),
+		"redirect J is followed by the extra horizontal", action)
+	ok(e.apply(action) == "", "horizontal action applies", action)
+	ok(e.state.players[0].horizontal_count() == 2, "the extra horizontal is placed")
+
+
+func test_ai_leaves_a_stuck_hand() -> void:
+	# A full hand with only spells and a raw ace has nothing to place: the AI discards a spell to draw again.
+	var e := setup("mosqueteiro", "mago", {"players": [
+		{"hand": ["K", "J", "J", "K", "J", "K", "K", "A"]}, {"hand": ["5"]}]})
+	var action := AiPlayer.new(e, 0).decide()
+	ok(action.type == "discard" and e.state.players[0].hand[0].is_magic(), "AI discards when nothing can be placed", action)
+
+
+func test_mosqueteiro_ai() -> void:
+	var cast := {}
+	for i in 20:
+		var match_runner := MatchRunner.new(MatchConfig.from_dict({"characters": ["mosqueteiro", "mago"], "seed": 1 + i}))
+		match_runner.run()
+		ok(match_runner.problem == "", "Mosqueteiro AI match seed %d is healthy" % (1 + i), match_runner.problem)
+		for event in match_runner.engine.events:
+			if event.type == "magic_cast" and int(event.player) == 0:
+				cast[str(event.cards[0].label).left(1)] = true
+	ok(cast.has("J") and cast.has("Q") and cast.has("K"), "the AI casts J, Q and K over several seeds", cast.keys())
+
+	var runner := MatchRunner.new(MatchConfig.from_dict({"characters": ["mosqueteiro", "mago"], "seed": 21, "reactions": 1}))
+	runner.run()
+	ok(runner.problem == "", "Mosqueteiro replay match is healthy", runner.problem)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify({"config": runner.engine.config.to_dict(), "actions": runner.engine.actions}))
+	var e := MatchEngine.new(MatchConfig.from_dict(saved.config))
+	for action in saved.actions:
+		if e.apply(action) != "":
+			ok(false, "replay accepts every Mosqueteiro action", action)
+			return
+	ok(e.events == runner.engine.events and e.state.winner == runner.engine.state.winner, "same events after replay")
+	for p in 2:
+		ok(e.state.players[p].spell_discards == runner.engine.state.players[p].spell_discards
+			and e.state.players[p].redirect_discard == runner.engine.state.players[p].redirect_discard
+			and e.state.players[p].hand_bonus == runner.engine.state.players[p].hand_bonus
+			and e.state.players[p].next_hand_bonus == runner.engine.state.players[p].next_hand_bonus,
+			"new state survives the replay")
 
 
 # ---------------------------------------------------------------- §11.4

@@ -1,0 +1,143 @@
+{
+ "fica": [
+  [
+   "fix_pop_smooth",
+   164,
+   164
+  ],
+  [
+   "fix_pop_smooth",
+   178,
+   178
+  ],
+  [
+   "fix_pop_smooth",
+   79,
+   79
+  ]
+ ],
+ "antes": [
+  123,
+  33.58
+ ],
+ "depois": [
+  96,
+  35.25
+ ],
+ "testes": [
+  [
+   "fix_pop_smooth",
+   70,
+   70,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   52,
+   52,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   87,
+   87,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   190,
+   190,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   206,
+   206,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   222,
+   222,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   164,
+   164,
+   "fica: alertas 123 > 120, nota 33.6 > 33.6"
+  ],
+  [
+   "fix_pop_smooth",
+   186,
+   186,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   178,
+   178,
+   "fica: alertas 120 > 98, nota 33.6 > 35.1"
+  ],
+  [
+   "fix_pop_smooth",
+   79,
+   79,
+   "fica: alertas 98 > 96, nota 35.1 > 35.2"
+  ],
+  [
+   "fix_pop_smooth",
+   201,
+   201,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   217,
+   217,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   189,
+   189,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   163,
+   163,
+   "sai: alertas 96 > 101, nota 35.2 > 34.7"
+  ],
+  [
+   "fix_pop_smooth",
+   205,
+   205,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   191,
+   191,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   221,
+   221,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   207,
+   207,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   188,
+   188,
+   "batida: nao mexe"
+  ]
+ ]
+}

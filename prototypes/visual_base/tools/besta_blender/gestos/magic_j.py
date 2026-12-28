@@ -1,0 +1,35 @@
+"""J, Recuperacao Selvagem: a lingua dispara ate o descarte, cada ponta do garfo volta com uma carta, reveladas, e as duas descem para a mao."""
+G = Gesto(dur=2.0).gruda(1, .38, 1.42, "D", .20, gira=0, entra=0, y=-.10, fixo=True).gruda(2, .38, 1.42, "E", .20, gira=0, entra=0, y=-.08, fixo=True).espera(1, .14).espera(2, .14)
+G.k(0, "carta1.frente 1 carta2.frente 1")
+# avista: os olhos correm para o lado, a lingua recolhe
+G.k(.12, "olhos.x .13 olhos.arregala .5 lingua.comp .35 lingua.s .4 corpo.vira 18 corpo.z -.03", "vai")
+G.k(.25, "corpo.x -.22 corpo.gira 6 corpo.sz .94 boca.abre .3 olhos.arregala 0 olhos.bravo .8 lingua.comp .25 lingua.ang 40 lingua.garfo -20", "vai")
+# dispara
+G.k(.27, "corpo.x -.22 corpo.gira 6")
+G.alcanca(.36, 1.86, -1.05, y=.5, c1=14, c2=10, abre=.7, garfo=62, chega="sai")
+G.k(.36, "corpo.x .06 corpo.gira -9 boca.abre .7 corpo.sz 1.03", "sai")
+G.k(.13, "carta1.s 0 carta2.s 0")
+G.k(.20, "carta1.s .9 carta2.s .9", "sai")
+G.alcanca(.45, 1.88, -1.03, y=.5, c1=16, c2=14, abre=.7, garfo=58, chega="")
+G.k(.46, "corpo.x .07 corpo.gira -9")
+# puxa de volta e mostra as duas
+G.k(.62, "corpo.x -.10 corpo.gira 7 corpo.z .34 corpo.vira 0 boca.abre .55 corpo.sz 1", "vai")
+G.alcanca(.68, -.12, -1.22, y=.6, c1=-12, c2=-8, abre=.55, garfo=92)
+G.alcanca(.84, 0, -1.28, y=.6, abre=.45, garfo=84)
+G.k(.80, "corpo.x 0 corpo.gira 0 corpo.z .36 boca.abre .45 olhos.bravo .6 olhos.x 0", "vai")
+# confere uma, confere a outra
+G.k(.92, "olhos.x -.10 olhos.z -.05 olhos.bravo 0 olhos.arregala .45 corpo.gira 4", "vai")
+G.k(1.02, "olhos.x -.10 corpo.gira 4")
+G.k(1.13, "olhos.x .10 corpo.gira -4", "vai")
+G.k(1.20, "olhos.x .10 corpo.gira -4 olhos.arregala .45 corpo.z .35")
+G.alcanca(1.20, 0, -1.30, y=.6, abre=.45, garfo=84, chega="")
+# desce as duas para a mao
+G.alcanca(1.38, 0, -1.62, y=.5, abre=.3, garfo=30, chega="entra")
+G.k(1.36, "corpo.z -.12 corpo.gira 0 olhos.x 0 olhos.z -.07 boca.abre .3 olhos.arregala 0", "entra")
+G.k(1.30, "carta1.s .9 carta2.s .9")
+G.k(1.42, "carta1.s 0 carta2.s 0", "entra")
+G.k(1.52, "lingua.comp .3 lingua.garfo -10 lingua.mira 0 boca.abre 0 corpo.z .06 olhos.feliz .95 olhos.z 0 boca.largo .8", "vai")
+G.k(1.74, "olhos.feliz .95 boca.largo .7 corpo.z .02")
+G.k(1.66, "lingua.comp .3 lingua.garfo 0 lingua.s 1")
+G.k(1.84, "lingua.comp 1.1", "sai")
+G.k(2.0, VOLTA + "olhos.feliz 0 boca.largo 0 corpo.z 0")

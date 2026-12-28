@@ -3,3 +3,10 @@
 /debug/out/
 __pycache__/
 *.blend1
+
+# paginas de revisao: videos e imagens ficam so no PC
+docs/art-previews/*
+!docs/art-previews/.gdignore
+# preferencias locais de ferramentas
+.commandcode/
+.claude/settings.local.json

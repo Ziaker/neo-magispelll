@@ -4,15 +4,18 @@ extends RefCounted
 
 enum Side { MAGO, BESTA }
 
-const NAMES := ["MAGO", "BESTA"]
+const HEROES := ["Mago", "Besta", "Anjo", "Mosqueteiro"]  ## na ordem de Characters.IDS
+const TONES := [[Color("4A90E2"), Color("6BB6FF")], [Color("E24A4A"), Color("FF6B6B")], [Color("E2B84A"), Color("FFD76B")], [Color("8C9199"), Color("C3C9D1")]]
 const VOID := Color("08090B")
 const CREAM := Color("EFE7D6")
-const PRIMARY := [Color("4A90E2"), Color("E24A4A")]
-const ACCENT := [Color("6BB6FF"), Color("FF6B6B")]
 const FONTS := ["Giz", "barlow", "fredoka", "playfair"]
 const SHEETS := ["cards", "cards_barlow", "cards_fredoka", "cards_playfair"]  ## a mesma folha, com os numeros em cada fonte
 const ATLAS_COLS := 9
 const ATLAS_ROWS := 8
+## Nome e cores de cada lado: voce, e quem esta do outro lado da mesa.
+static var NAMES := ["MAGO", "BESTA"]
+static var PRIMARY := [TONES[0][0], TONES[1][0]]
+static var ACCENT := [TONES[0][1], TONES[1][1]]
 static var FONT: Font = preload("res://assets/fonts/Giz.ttf")
 static var ATLAS: Texture2D = preload("res://assets/cards/cards.png")
 static var swapped := false      ## so na tela de efeitos: a Besta demonstra do lado de ca
@@ -21,6 +24,9 @@ const SHADERS := {
 	"table": preload("res://shaders/table.gdshader"), "pile": preload("res://shaders/pile.gdshader"),
 	"card": preload("res://shaders/card.gdshader"),
 	"icon": preload("res://shaders/icon.gdshader"),
+	"besta": preload("res://shaders/besta.gdshader"),
+	"anjo": preload("res://shaders/anjo.gdshader"),
+	"mosqueteiro": preload("res://shaders/mosqueteiro.gdshader"),
 	"spark": preload("res://shaders/spark.gdshader"),
 	"ribbon": preload("res://shaders/ribbon.gdshader"),
 	"ring": preload("res://shaders/ring.gdshader"),
@@ -36,10 +42,20 @@ const SHADERS := {
 	"folha": preload("res://shaders/folha.gdshader"),
 	"selo": preload("res://shaders/selo.gdshader"),
 	"selo2d": preload("res://shaders/selo2d.gdshader"),
+	"giz2d": preload("res://shaders/giz2d.gdshader"),
 	"rabisco": preload("res://shaders/rabisco.gdshader"),
 	"laje": preload("res://shaders/laje.gdshader"),
 	"olho": preload("res://shaders/olho.gdshader"),
+	"dobra": preload("res://shaders/dobra.gdshader"),
+	"peca": preload("res://shaders/peca.gdshader"),
 }
+
+
+## Quem se senta do outro lado.
+static func face(who: int) -> void:
+	NAMES[1] = HEROES[who].to_upper()
+	PRIMARY[1] = TONES[who][0]
+	ACCENT[1] = TONES[who][1]
 
 
 ## A fonte equipada vale para os textos e para os numeros das cartas.
@@ -74,6 +90,6 @@ static func hot(side: int, white: float) -> Color:
 	return ACCENT[1 - side if swapped else side].lerp(Color.WHITE, white)
 
 
-## Face (naipe * 13 + valor) ou verso (52 = Mago, 53 = Besta).
+## Face (naipe * 13 + valor) ou verso (52 = o seu, 53 = o do oponente).
 static func card(index: int, side: int) -> ShaderMaterial:
 	return material("card", {"atlas": ATLAS, "cell": Vector2(index % ATLAS_COLS, index / ATLAS_COLS), "ink": ACCENT[side], "paper": VOID})

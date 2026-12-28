@@ -1,0 +1,23 @@
+"""Susto: a sobrancelha pula do rosto e bate asas, apavorada; cai torta, ele espia para cima e ela se ajeita sozinha."""
+G = Gesto(dur=1.70)
+G.k(.07, "corpo.z -.13 corpo.sz .88 corpo.sx 1.08 olhos.fecha .7 sob.alta -.10", "vai")
+G.k(.20, "corpo.z .10 corpo.sz 1.08 corpo.sx .96 olhos.fecha 0 olhos.arregala 1.05 boca.bico 1", "sai")
+G.k(.10, "sob.z 0 sob.asas 0 sob.tilt 0")
+G.k(.28, "sob.z .80 sob.asas 1 sob.alta 0", "sai")
+G.k(.16, "sob.tilt -.30", "vai")
+G.bate(.16, 3, dura=.20, forca=.42, sobe=.09, cai=.92)
+G.k(.40, "corpo.z .05 corpo.sz 1 corpo.sx 1")
+G.k(.52, "sob.z .92 sob.x .05 sob.gira -7", "vai")
+G.k(.60, "olhos.z .08 olhos.arregala 1.05 boca.bico 1")
+G.k(.74, "sob.z .84 sob.x .02 sob.gira 8 sob.tilt 0 sob.alta 0")
+# cai torta
+G.k(.94, "sob.z -.04 sob.x .10 sob.gira -22 sob.asas 0", "entra")
+G.k(.92, "corpo.z .05 olhos.arregala .9 boca.bico .9 olhos.fecha 0")
+G.k(.99, "corpo.z -.07 corpo.sz .95 corpo.sx 1.03 olhos.fecha .8 olhos.arregala 0 sob.grossa 1.18 boca.bico .4", "vai")
+G.k(1.10, "corpo.z 0 corpo.sz 1 corpo.sx 1 olhos.fecha 0 olhos.z .06 olhos.x .05 sob.grossa 1 boca.bico 0 boca.fecha .7 sob.z .02", "vai")
+G.k(1.24, "sob.gira -22 sob.x .10 olhos.z .06 olhos.x .05 boca.fecha .7")
+# se ajeita: um tranquinho passa do lugar e volta
+G.k(1.38, "sob.gira 5 sob.x -.02 sob.z .05", "vai")
+G.k(1.50, "sob.gira 0 sob.x 0 sob.z 0", "vai")
+G.k(1.52, "olhos.z 0 olhos.x 0", "vai")
+G.k(1.70, VOLTA + "boca.fecha 0", "vai")

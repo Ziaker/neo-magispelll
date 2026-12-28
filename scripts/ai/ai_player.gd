@@ -20,6 +20,7 @@ const DEFAULT_PROFILE := {
 	"mago_last_use_min_gain": 5,    # gain that justifies the last monster use while not losing
 	"last_use_min_value": 7,        # card value that justifies the last monster use (Besta and Anjo)
 	"mago_discard_priority": 80,    # revealed card priority worth discarding with Revelação Forçada
+	"mosqueteiro_numeral_min": 3,   # Magic Numeral: minimum counted discards in the last 3 turns
 	"steal_below": 6,               # Roubo Brutal: only gives away a card weaker than this
 	"steal_below_losing": 9,        # same, when behind in lives
 	"counter_chance": 0.75,         # chance of answering a known slot with the cheapest winning one
@@ -107,7 +108,10 @@ func _discard_weak() -> Dictionary:
 	var hidden := _me.hand.filter(func(c: CardData) -> bool: return not c.revealed)
 	if hidden.is_empty():
 		return {}
-	var playable := _me.hand.any(func(c: CardData) -> bool: return c.is_raw_ace() or c.is_numeral() or c.is_joker())
+	# A raw ace needs a numeral to become something, and a joker needs the monster zone free: a full hand without them is stuck.
+	var rules := engine.rules_of(player)
+	var joker_ok := rules.effects_ready and _me.monster == null and (not engine.config.numerals_only or rules.drawn_monster)
+	var playable := _me.hand.any(func(c: CardData) -> bool: return c.is_numeral() or (joker_ok and c.is_joker()))
 	var worst: CardData = _lowest(hidden, func(c: CardData) -> float: return _priority(c, _me))
 	if playable and _priority(worst, _me) >= int(profile.discard_below):
 		return {}
@@ -118,9 +122,14 @@ func _discard_weak() -> Dictionary:
 # ---------------------------------------------------------------- strategy phase
 
 func _decide_strategy() -> Dictionary:
+	# The horizontal unlocked by Tiro de Cobertura goes down before anything else can spend its card.
+	if _me.character == "mosqueteiro" and _me.horizontal_bonus > 0 and _me.horizontal_count() < engine.max_horizontals(player):
+		var extra := _place_horizontal()
+		if not extra.is_empty():
+			return _step("place horizontal", extra)
 	var action := _step("transform ace", _transform_ace())
 	if action.is_empty():
-		action = _step("Magia Numeral", {"type": "numeral"} if _legal({"type": "numeral"}) else {})
+		action = _step("Magia Numeral", _cast_numeral())
 	if action.is_empty():
 		action = _step("monster effect", _use_monster())
 	if action.is_empty():
@@ -132,6 +141,13 @@ func _decide_strategy() -> Dictionary:
 	if action.is_empty():
 		action = _step("place main card", _place_main())
 	return action
+
+
+func _cast_numeral() -> Dictionary:
+	if _me.character == "mosqueteiro" and _spell_discard_sum() < int(profile.mosqueteiro_numeral_min):
+		return {}
+	var action := {"type": "numeral"}
+	return action if _legal(action) else {}
 
 
 func _transform_ace() -> Dictionary:
@@ -151,6 +167,8 @@ func _transform_ace() -> Dictionary:
 
 
 func _place_monster() -> Dictionary:
+	if not engine.rules_of(player).effects_ready:
+		return {}
 	for card in _me.hand:
 		var action := {"type": "place_monster", "card": card.id}
 		if _legal(action):
@@ -168,6 +186,7 @@ func _use_monster() -> Dictionary:
 		"mago": action = _monster_mago(saving)
 		"besta": action = _monster_besta(saving)
 		"anjo": action = _monster_anjo(saving)
+		"mosqueteiro": action = _monster_mosqueteiro(saving)
 	return action if not action.is_empty() and _legal(action) else {}
 
 
@@ -211,6 +230,21 @@ func _monster_anjo(saving: bool) -> Dictionary:
 	return {} if saving and not worth_it else {"type": "monster", "slot": best}
 
 
+func _monster_mosqueteiro(saving: bool) -> Dictionary:
+	if engine.state.phase != MatchState.Phase.STRATEGY:
+		return {}  # J and Q are strategy spells and the effect ends with the turn
+	var holds_spell := false
+	for card in _me.hand:
+		if card.rank == CardData.JACK or card.rank == CardData.QUEEN:
+			holds_spell = true
+			break
+	if not holds_spell or _foe.hand.is_empty():
+		return {}
+	if saving and _foe.hand.size() < 2:
+		return {}
+	return {"type": "monster"}
+
+
 func _strategy_magic() -> Dictionary:
 	match _me.character:
 		"mago":
@@ -221,6 +255,9 @@ func _strategy_magic() -> Dictionary:
 		"anjo":
 			var action := _celestial_vision()
 			return action if not action.is_empty() else _angelic_boost()
+		"mosqueteiro":
+			var action := _covering_fire()
+			return action if not action.is_empty() else _revealing_burst()
 	return {}
 
 
@@ -288,7 +325,98 @@ func _angelic_boost() -> Dictionary:
 		return {}
 	if _extra_candidates().is_empty() or _me.hand.size() - 2 < int(profile.min_hand_after_extra):
 		return {}
+	var missing := int(profile.min_main_cards) - _me.filled_slots().size()
+	if missing > 0 and _me.hand.filter(func(c: CardData) -> bool: return c.is_numeral()).size() <= missing:
+		return {}
 	return _cast_if_legal(CardData.KING, {})
+
+
+## Tiro de Cobertura: discards one card and raises the horizontal limit, only when the extra horizontal is usable.
+func _covering_fire() -> Dictionary:
+	if _me.horizontal_count() < engine.max_horizontals(player) or _me.filled_slots().is_empty():
+		return {}
+	var spell := _first_card(CardData.JACK)
+	if spell == null:
+		return {}
+	if _me.redirect_discard:
+		if _foe.hand.is_empty():
+			return {}
+		var remaining: Array[CardData] = []
+		for card in _me.hand:
+			if card.id != spell.id:
+				remaining.append(card)
+		if not _can_place_extra(remaining):
+			return {}
+		var ids: Array[int] = []
+		for card in _foe.hand:
+			ids.append(card.id)
+		var target := int(_pick(ids))
+		return _cast_if_legal(CardData.JACK, {"cards": [target]})
+	var candidates := _mosqueteiro_candidates(spell)
+	while not candidates.is_empty():
+		var worst: CardData = _lowest(candidates, func(c: CardData) -> float: return _priority(c, _me))
+		candidates.erase(worst)
+		var left: Array[CardData] = []
+		for card in _me.hand:
+			if card.id != spell.id and card.id != worst.id:
+				left.append(card)
+		if _can_place_extra(left):
+			return _cast_if_legal(CardData.JACK, {"cards": [worst.id]})
+	return {}
+
+
+## True when the hand left after the spell still plays a horizontal by the usual rule.
+func _can_place_extra(hand: Array[CardData]) -> bool:
+	if hand.is_empty() or hand.size() - 1 < int(profile.min_hand_after_extra):
+		return false
+	# Casting the spell counts one discard towards the Magia Numeral.
+	return not _extra_candidates(hand, 1).is_empty()
+
+
+## Rajada Reveladora: discards 1 to 3 cards and reveals that many hidden opposing cards.
+func _revealing_burst() -> Dictionary:
+	var spell := _first_card(CardData.QUEEN)
+	if spell == null:
+		return {}
+	var discard_ids: Array[int] = []
+	if _me.redirect_discard:
+		if _foe.hand.is_empty():
+			return {}
+		var ids: Array[int] = []
+		for card in _foe.hand:
+			ids.append(card.id)
+		discard_ids = _pick_many(ids, 3)
+	else:
+		var candidates := _mosqueteiro_candidates(spell)
+		var limit := mini(3, mini(candidates.size(),
+			_me.hand.size() - 1 - int(profile.min_hand_after_extra)))
+		if limit <= 0:
+			return {}
+		for i in limit:
+			var worst: CardData = _lowest(candidates, func(c: CardData) -> float: return _priority(c, _me))
+			candidates.erase(worst)
+			discard_ids.append(worst.id)
+	var pool: Array[int] = []
+	for id in _hidden_foe_ids():
+		if not discard_ids.has(id):
+			pool.append(id)
+	var reveal_ids := _pick_many(pool, discard_ids.size())
+	return _cast_if_legal(CardData.QUEEN, {"cards": discard_ids, "reveals": reveal_ids})
+
+
+func _mosqueteiro_candidates(spell: CardData) -> Array[CardData]:
+	var out: Array[CardData] = []
+	var saved := _reserved_numerals()
+	var empty := 3 - _me.filled_slots().size()
+	var field_cards := _me.hand.filter(func(c: CardData) -> bool: return c.is_numeral() or c.is_raw_ace())
+	var keep_field_cards := field_cards.size() <= empty
+	for card in _me.hand:
+		if card.id == spell.id or saved.has(card):
+			continue
+		if keep_field_cards and (card.is_numeral() or card.is_raw_ace()):
+			continue
+		out.append(card)
+	return out
 
 
 func _place_horizontal() -> Dictionary:
@@ -312,7 +440,10 @@ func _place_main() -> Dictionary:
 	if not below_minimum and _holds_back():
 		return {}
 	var cards := _free_numerals()
-	if cards.is_empty() and (below_minimum or (_me.character in ["besta", "mago"] and _life_delta() < 0)):
+	var forced := below_minimum or (_me.character in ["besta", "mago"] and _life_delta() < 0)
+	if _me.character == "mosqueteiro" and not _mosqueteiro_numeral_worth():
+		forced = true
+	if cards.is_empty() and forced:
 		cards = _me.hand.filter(func(c: CardData) -> bool: return c.is_numeral())
 	if cards.is_empty():
 		return {}
@@ -340,6 +471,7 @@ func _decide_combat() -> Dictionary:
 	match _me.character:
 		"mago": action = _step("Destruição de Reforço", _destroy_reinforcement())
 		"besta": action = _step("Roubo Brutal", _brutal_steal())
+		"mosqueteiro": action = _step("Tiro Certeiro", _steady_shot())
 	if action.is_empty():
 		action = _step("monster effect", _use_monster())
 	if action.is_empty() and engine.can_select(player):
@@ -374,6 +506,22 @@ func _brutal_steal() -> Dictionary:
 	if _me.field[worst].main.value() >= int(profile.steal_below_losing if _life_delta() < 0 else profile.steal_below):
 		return {}
 	return _cast_if_legal(CardData.KING, {"slot": worst, "target_slot": _pick(targets)})
+
+
+## Tiro Certeiro: weakens a random card of an unprotected opposing slot.
+func _steady_shot() -> Dictionary:
+	if _me.spell_discards[0] + _me.spell_discards[1] <= 0:
+		return {}
+	var foe := engine.opponent(player)
+	var ids: Array[int] = []
+	for i in 3:
+		if engine.is_protected(foe, i):
+			continue
+		for card in _foe.field[i].cards():
+			ids.append(card.id)
+	if ids.is_empty():
+		return {}
+	return _cast_if_legal(CardData.KING, {"target": int(_pick(ids))})
 
 
 func _pick_slot() -> int:
@@ -434,11 +582,16 @@ func _win_chance(value: int, against: Array[int]) -> float:
 
 ## How much `owner` wants to keep a card.
 func _priority(card: CardData, owner: PlayerState) -> int:
+	if not Characters.get_rules(owner.character).effects_ready and (card.is_joker() or card.is_magic()):
+		return 0
 	if card.is_joker():
+		if engine.config.numerals_only and not Characters.get_rules(owner.character).drawn_monster:
+			return 0
 		return 100
 	if card.rank == CardData.ACE:
 		return 90
-	if card.value() == Characters.get_rules(owner.character).numeral_value:
+	if card.value() == Characters.get_rules(owner.character).numeral_value \
+			and (not engine.config.numerals_only or Characters.get_rules(owner.character).drawn_numeral):
 		return 88
 	return 80 if card.is_magic() else card.value()
 
@@ -457,15 +610,65 @@ func _visible_value(slot: FieldSlot) -> int:
 
 ## Numerals of the hand that are not being saved for the Magia Numeral.
 func _free_numerals() -> Array:
-	var saved := engine.numeral_cards(player)
-	if saved.size() < int(profile.numeral_reserve_at):
-		saved.clear()
+	var saved := _reserved_numerals()
 	return _me.hand.filter(func(c: CardData) -> bool: return c.is_numeral() and not saved.has(c))
 
 
+func _reserved_numerals(cards: Array[CardData] = [], extra_discards: int = 0) -> Array[CardData]:
+	var saved: Array[CardData] = engine.numeral_cards(player) if cards.is_empty() else _numeral_cards_in(cards)
+	if saved.size() < int(profile.numeral_reserve_at) or not engine.rules_of(player).effects_ready:
+		saved.clear()
+	elif _me.character == "mosqueteiro" and _spell_discard_sum() + extra_discards < int(profile.mosqueteiro_numeral_min):
+		saved.clear()
+	return saved
+
+
+func _numeral_cards_in(cards: Array[CardData]) -> Array[CardData]:
+	var out: Array[CardData] = []
+	var value := engine.rules_of(player).numeral_value
+	for card in cards:
+		if out.size() < MatchEngine.NUMERAL_CARDS and card.is_numeral() and card.value() == value:
+			out.append(card)
+	return out
+
+
+func _mosqueteiro_numeral_worth() -> bool:
+	return _spell_discard_sum() >= int(profile.mosqueteiro_numeral_min)
+
+
+func _spell_discard_sum() -> int:
+	return _me.spell_discards[0] + _me.spell_discards[1] + _me.spell_discards[2]
+
+
 ## Hidden free numerals: showing a card first would tell the opponent what the horizontal is worth.
-func _extra_candidates() -> Array:
-	return _free_numerals().filter(func(c: CardData) -> bool: return not c.revealed)
+func _extra_candidates(cards: Array[CardData] = [], extra_discards: int = 0) -> Array:
+	if cards.is_empty():
+		return _free_numerals().filter(func(c: CardData) -> bool: return not c.revealed)
+	var saved := _reserved_numerals(cards, extra_discards)
+	var out: Array[CardData] = []
+	for card in cards:
+		if card.is_numeral() and not saved.has(card) and not card.revealed:
+			out.append(card)
+	return out
+
+
+func _first_card(rank: int) -> CardData:
+	for card in _me.hand:
+		if card.rank == rank:
+			return card
+	return null
+
+
+func _hidden_foe_ids() -> Array[int]:
+	var out: Array[int] = []
+	for card in _foe.hand:
+		if not card.revealed:
+			out.append(card.id)
+	for slot in _foe.field:
+		for card in slot.cards():
+			if not card.revealed:
+				out.append(card.id)
+	return out
 
 
 func _cast_if_legal(rank: int, targets: Dictionary) -> Dictionary:
@@ -488,6 +691,17 @@ func _step(name: String, action: Dictionary) -> Dictionary:
 
 func _pick(items: Array) -> Variant:
 	return items[rng.randi_range(0, items.size() - 1)]
+
+
+func _pick_many(items: Array[int], count: int) -> Array[int]:
+	var pool: Array[int] = []
+	pool.append_array(items)
+	var out: Array[int] = []
+	for i in mini(count, pool.size()):
+		var chosen := int(_pick(pool))
+		out.append(chosen)
+		pool.erase(chosen)
+	return out
 
 
 func _highest(items: Array, score: Callable) -> Variant:

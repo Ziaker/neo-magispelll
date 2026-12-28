@@ -1,0 +1,26 @@
+"""Monstro, Recarga Rapida: poe o mosquete em pe, soca a polvora com tres pancadas cada vez mais rapidas, gira e trava a mira."""
+G = Gesto(dur=2.2)
+G.k(.10, "corpo.z -.06", "vai")
+G.k(.34, "cano.x -.36 cano.z -.72 cano.gira 0 cano.mira 0 corpo.z .02 olhos.arregala .35 olhos.z .02", "vai")
+G.k(.32, "olhos.x 0")
+# tres pancadas: o corpo inteiro desce sobre o cano e a boca incha
+for i, (t, d) in enumerate(((.46, .20), (.68, .17), (.86, .14))):
+    G.k(t, "corpo.z .10 corpo.sz 1.04 corpo.sx .99 cano.z -.72 cano.boca 1 chapeu.z .16", "vai")
+    G.k(t + d * .5, "corpo.z -.14 corpo.sz .88 corpo.sx 1.07 cano.z -.90 cano.boca 1.45 chapeu.z -.06 olhos.fecha .8", "entra")
+    G.k(t + d * .5 + .05, "olhos.fecha 0 cano.boca 1.1", "vai")
+G.k(1.02, "corpo.z .06 corpo.sz 1.02 corpo.sx 1 cano.z -.72 cano.boca 1 chapeu.z .04 olhos.arregala .35", "vai")
+# gira como um bastao e trava
+G.k(1.06, "cano.gira 0 cano.mira 0 cano.x -.36")
+G.k(1.20, "cano.gira 24 cano.mira 14", "vai")
+G.k(1.60, "cano.gira -200 cano.mira 50 cano.x -.16 cano.z -.06", "vai")
+G.k(1.24, "olhos.x 0 olhos.arregala .35 chapeu.gira 0")
+G.k(1.40, "olhos.x -.07 chapeu.gira 5", "vai")
+G.k(1.54, "olhos.x .07 chapeu.gira -5", "vai")
+G.k(1.64, "olhos.x 0 olhos.arregala 0 chapeu.gira 0 chapeu.z 0", "vai")
+G.k(1.58, "corpo.z .06 corpo.gira 0")
+G.k(1.66, "corpo.z -.08 corpo.sz .93 corpo.sx 1.04 olhos.fecha .4", "sai")
+G.k(1.66, "cano.gira -214 cano.mira 80 cano.boca 1.35", "sai")
+G.k(1.80, "corpo.z .02 corpo.sz 1.01 corpo.sx 1 cano.gira -208 cano.boca 1.05", "vai")
+G.k(1.92, "cano.gira -208 cano.mira 78 cano.x -.16 cano.z -.06 olhos.fecha .4")
+G.k(2.2 - 1 / 30, "cano.mira 63 cano.x 0 cano.z 0 cano.boca 1 corpo.z 0 corpo.sz 1 olhos.fecha 0 olhos.z 0")
+G.k(2.2 - 1 / 60, "cano.gira 152", "salto")

@@ -402,6 +402,8 @@ func _ace_target(p: int, id: int) -> CardData:
 # ---------------------------------------------------------------- monster, spells and Magia Numeral
 
 func _check_place_monster(p: int, action: Dictionary) -> String:
+	if config.numerals_only and not rules_of(p).drawn_monster:
+		return "disabled"
 	var ps := state.players[p]
 	var card := ps.find_in_hand(int(action.get("card", -1)))
 	if state.phase != Phase.STRATEGY:
@@ -421,6 +423,8 @@ func _do_place_monster(p: int, action: Dictionary) -> void:
 
 
 func _check_monster(p: int, action: Dictionary) -> String:
+	if config.numerals_only and not rules_of(p).drawn_monster:
+		return "disabled"
 	var monster := state.players[p].monster
 	if state.phase == Phase.DRAW:
 		return "wrong_phase"
@@ -443,9 +447,9 @@ func _do_monster(p: int, action: Dictionary) -> void:
 
 
 func _check_magic(p: int, action: Dictionary) -> String:
-	if config.numerals_only and state.players[p].character != "mago":
-		return "disabled"
 	var card := state.players[p].find_in_hand(int(action.get("card", -1)))
+	if config.numerals_only and (card == null or not rules_of(p).drawn_magic.has(card.rank)):
+		return "disabled"
 	if card == null or not card.is_magic():
 		return "bad_card"
 	if card.locked:
@@ -497,8 +501,10 @@ func _do_pass(_p: int, _action: Dictionary) -> void:
 
 
 func _check_numeral(p: int) -> String:
-	if config.numerals_only and state.players[p].character != "mago":
+	if config.numerals_only and not rules_of(p).drawn_numeral:
 		return "disabled"
+	if not rules_of(p).effects_ready:
+		return "not_implemented"
 	if state.phase != Phase.STRATEGY:
 		return "wrong_phase"
 	if not state.players[p].filled_slots().is_empty():
@@ -631,6 +637,10 @@ func _start_next_turn() -> void:
 		ps.draws = 0
 		ps.discards = 0
 		ps.protected_slots.clear()
+		ps.spell_discards = [0, ps.spell_discards[0], ps.spell_discards[1]]
+		ps.redirect_discard = false
+		ps.hand_bonus = ps.next_hand_bonus
+		ps.next_hand_bonus = 0
 		for card in ps.hand:
 			card.locked = false
 			card.modifiers.clear()

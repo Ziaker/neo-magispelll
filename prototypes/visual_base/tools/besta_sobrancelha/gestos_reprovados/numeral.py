@@ -1,0 +1,56 @@
+"""Numeral, Furia Sanguinaria: a sobrancelha vira garra, varre a sua mao inteira para dentro da bocarra; ela mastiga, engole e arrota, e o arroto joga a sobrancelha para o alto."""
+G = Gesto(dur=4.30, batida=1.80)
+X = ((-.40, 12), (0, 0), (.40, -12))
+for i, (x, g) in enumerate(X):
+    G.gruda(i + 1, 1.12, 1.52, "sob", em=(x * .80, -.66 - .05 * abs(i - 1)), gira=g, entra=9, y=-.02 + .02 * i)
+# a garra desce aberta ate a sua mao
+G.k(.18, "corpo.z -.08 olhos.bravo 1 boca.fecha .6 sob.alta -.06", "vai")
+G.k(.20, "sob.pinca 0 sob.z 0 sob.y 0 sob.sx 1 sob.sz 1")
+G.k(.48, "sob.pinca .9 sob.z .40 sob.y .8 sob.sx 1.12 sob.alta 0", "vai")
+G.k(.92, "sob.z -2.70 sob.y 2.8 sob.sx 1.30 sob.sz 1.05", "vai")
+G.k(.84, "olhos.z -.09 corpo.z .16 corpo.tomba 8 boca.fecha 0", "vai")
+for i, (x, g) in enumerate(X):
+    c = "carta%d" % (i + 1)
+    G.k(.40 + .05 * i, "%s.s 0 %s.x %.2f %s.z %.2f %s.y 2.8 %s.gira %d" % (c, c, x, c, -2.62 - .06 * abs(i - 1), c, c, g))
+    G.k(.52 + .05 * i, "%s.s 1" % c, "sai")
+    G.k(1.12, "%s.x %.2f %s.z %.2f %s.y 2.8 %s.gira %d" % (c, x, c, -2.62 - .06 * abs(i - 1), c, c, g))      # esperam na mao ate a garra fechar
+    G.k(1.64, "%s.s 1" % c)
+    G.k(1.64 + .02 * i, "%s.x %.2f %s.z -.42 %s.y .6 %s.gira %d" % (c, x * .2, c, c, c, g * 3))
+    G.k(1.78 + .025 * i, "%s.s 0" % c, "entra")
+# fecha nas cartas e as arrasta para a boca, que ja espera aberta
+G.k(1.00, "sob.sx 1.30 sob.pinca .9")
+G.k(1.16, "sob.sx .92 sob.pinca 1.05 sob.grossa 1.15", "vai")
+G.k(1.12, "sob.z -2.74 sob.y 2.8")
+G.k(1.52, "sob.z -.34 sob.y 1.2", "vai")
+G.k(1.64, "sob.z .30 sob.y .8", "sai")
+G.k(1.10, "corpo.s 1 boca.abre 0")
+G.k(1.38, "corpo.s 1.16 boca.abre 1.15 olhos.z .16 corpo.tomba 0", "vai")
+G.k(1.72, "boca.abre 1.15 corpo.s 1.16 corpo.z .16 olhos.z .16")
+G.k(1.82, "boca.abre 0 boca.cheia .3 corpo.z -.06 corpo.sz 1.06 olhos.z .02", "entra")
+G.k(1.70, "sob.pinca 1.05 sob.sx .92")
+G.k(1.92, "sob.pinca 0 sob.z .10 sob.y 0 sob.sx 1 sob.sz 1 sob.grossa 1", "vai")
+# mastiga: a sobrancelha sobe e desce com a boca
+G.k(1.91, "boca.cheia 1 corpo.s 1.06 corpo.z 0 olhos.bravo .3", "vai")
+G.k(1.90, "sob.alta 0 boca.x 0 boca.gira 0")
+for i in range(3):
+    t, s = 1.92 + .24 * i, (1 if i % 2 else -1)
+    G.k(t, "boca.x 0 boca.sz 1.18 boca.sx 1.06 boca.gira 0 sob.alta .05")
+    G.k(t + .12, "boca.x %.2f boca.sz .88 boca.gira %d sob.alta -.05" % (.08 * s, 6 * s), "vai")
+G.k(2.64, "boca.x 0 boca.sz 1.15 boca.sx 1.06 boca.gira 0 boca.cheia 1 corpo.s 1.06 corpo.z 0 olhos.bravo .3 sob.alta 0 olhos.fecha 0", "vai")
+# engole
+G.k(2.80, "corpo.z .12 olhos.fecha 1 olhos.bravo 0 sob.alta .12 boca.cheia .9", "vai")
+G.k(2.96, "corpo.z -.12 corpo.s 1 boca.cheia 0 boca.sz 1 boca.sx 1 boca.fecha .5 sob.alta -.06", "entra")
+G.k(3.10, "corpo.z 0 olhos.fecha 1 sob.alta 0 boca.fecha .5 sob.z .06 olhos.z 0", "vai")
+# o arroto vem subindo, estoura e joga a sobrancelha para o alto
+G.k(3.12, "sob.asas 0 boca.cheia 0 corpo.tomba 0 corpo.sz 1 corpo.sx 1")
+G.k(3.30, "boca.cheia .55 boca.fecha 0 olhos.fecha 0 olhos.arregala .8 sob.alta .10 sob.z 0 corpo.sz .95 corpo.sx 1.04 corpo.z -.05", "vai")
+G.k(3.36, "boca.cheia .6 boca.abre 0 olhos.arregala .85")
+G.k(3.44, "boca.cheia 0 boca.abre .95 olhos.arregala 0 olhos.fecha .9 corpo.sz 1.06 corpo.sx .98 corpo.z .08 corpo.tomba -10", "sai")
+G.k(3.50, "sob.z .62 sob.asas .8 sob.alta 0", "sai")
+G.treme(3.46, 3.62, "corpo.x", .022, .035)
+G.k(3.62, "boca.abre .9 olhos.fecha .9 corpo.z .07 corpo.tomba -9 corpo.sz 1.05 corpo.sx .98 sob.z .64")
+G.k(3.80, "boca.abre 0 boca.largo .85 olhos.fecha 0 olhos.feliz .95 corpo.z -.03 corpo.tomba 0 corpo.sz 1 corpo.sx 1", "vai")
+G.k(3.84, "sob.z -.03 sob.asas 0 sob.grossa 1.12", "entra")
+G.k(3.94, "sob.z 0 sob.grossa 1 corpo.z 0", "vai")
+G.k(4.06, "olhos.feliz .95 boca.largo .8")
+G.k(4.30, VOLTA + "sob.z 0 olhos.feliz 0 boca.largo 0", "vai")

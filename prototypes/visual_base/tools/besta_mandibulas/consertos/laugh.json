@@ -1,0 +1,43 @@
+{
+ "fica": [],
+ "antes": [
+  12,
+  60.77
+ ],
+ "depois": [
+  12,
+  60.77
+ ],
+ "testes": [
+  [
+   "fix_pop_smooth",
+   164,
+   164,
+   "batida: nao mexe"
+  ],
+  [
+   "fix_pop_smooth",
+   156,
+   156,
+   "sai: alertas 12 > 12, nota 60.8 > 60.0"
+  ],
+  [
+   "fix_pop_smooth",
+   46,
+   46,
+   "sai: alertas 12 > 12, nota 60.8 > 60.8"
+  ],
+  [
+   "fix_pop_smooth",
+   62,
+   62,
+   "sai: alertas 12 > 12, nota 60.8 > 60.8"
+  ],
+  [
+   "fix_pop_smooth",
+   38,
+   38,
+   "sai: alertas 12 > 12, nota 60.8 > 60.6"
+  ]
+ ]
+}

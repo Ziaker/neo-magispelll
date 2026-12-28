@@ -1,0 +1,25 @@
+"""Lancar 3, o malabarista: gira o mosquete como um bastao e dispara a carta por cima, num arco alto."""
+G = Gesto(dur=1.25, solta=.50).carta("Boca", .05, alvo=0, volta=540, frente=.16)
+G.forca = .30
+G.k(.06, "corpo.z -.05", "vai")
+# uma volta inteira no sentido horario
+G.k(.03, "cano.gira 156")
+G.k(.08, "cano.mira 63 cano.x 0 cano.z 0")
+G.k(.24, "cano.mira 46 cano.x -.18 cano.z .10", "vai")
+G.k(.35, "cano.gira -158", "vai")
+G.k(.43, "cano.x -.20 cano.z -.10 cano.mira 34 corpo.z -.10 corpo.gira 5", "vai")
+G.k(.30, "olhos.x -.05 olhos.arregala 0")
+# arranca para cima e atira
+G.k(.50, "cano.gira -322", "vai")
+G.k(.50, "cano.mira 12 cano.z -.22", "vai")
+G.k(.43, "olhoE.fecha 0")
+G.k(.50, "olhoE.fecha 1 corpo.z -.12", "vai")
+G.tiro(.50)
+G.k(.57, "cano.z -.52 cano.gira -330 corpo.z -.22 corpo.gira -4 corpo.sz .90 corpo.sx 1.05 chapeu.z -.05", "sai")
+G.k(.72, "corpo.z .10 corpo.sz 1.04 corpo.sx .98 corpo.gira 0 chapeu.z .12", "vai")
+G.k(.62, "olhos.x -.05 olhos.z 0 olhoE.fecha 1")
+G.k(.74, "olhos.x 0 olhos.z .06 olhoE.fecha 0", "vai")
+G.k(.70, "cano.z -.46 cano.gira -334 cano.mira 14 cano.x -.16")
+G.k(.98, "cano.z 0 cano.gira -204 cano.mira 63 cano.x 0", "vai")
+G.k(1.08, "cano.gira -208 corpo.z 0 corpo.sz 1 corpo.sx 1 chapeu.z 0 olhos.z 0")
+G.k(1.08 + 1 / 60, "cano.gira 152", "salto")

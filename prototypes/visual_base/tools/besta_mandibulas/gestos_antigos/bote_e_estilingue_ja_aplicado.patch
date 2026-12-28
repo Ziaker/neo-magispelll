@@ -1,0 +1,73 @@
+--- a/scripts/ui/beast.gd
++++ b/scripts/ui/beast.gd
+@@ -5,8 +5,8 @@
+ 
+ const MODEL := preload("res://assets/models/mandibulas.glb")
+ const SHARDS := [7, 7, 5, 2]           ## em quantos cacos se parte cada peca: arcadas, olho e pupila
+-const LETS_GO := [0.433, 0.71, 0.45]  ## quando ela solta a carta em cada lancamento
+-const THRUST := [1200.0, 3200.0, 1200.0]  ## e quanto do embalo do gesto o voo aproveita: a chicotada do Giro sai com quase todo
++const LETS_GO := [0.676, 0.71, 0.76]  ## quando ela solta a carta em cada lancamento
++const THRUST := [2400.0, 3200.0, 5000.0]  ## e quanto do embalo do gesto o voo aproveita: a chicotada do Giro sai com quase todo
+ 
+ 
+ func _scene() -> PackedScene:
+@@ -37,12 +37,16 @@
+ ## A carta fica entre os dentes: na mesma camada do rosto, quem esta na frente e a profundidade que diz.
+ func wind_up(card: Card, version: int) -> void:
+ 	card.front = Throws.OVER_ALL
+-	await super(card, version)
+ 	card.thrust = THRUST[version]
++	card.leads = version != 1  # no Rasante e no Cometa ela sai por cima da boca, que se abre ou estala atras dela
++	if card.leads:
++		get_tree().create_timer(LETS_GO[version] - 0.05).timeout.connect(func() -> void: card.front = Throws.OVER_ALL + 1.0)
++	await super(card, version)
++	await get_tree().process_frame  # o ultimo passo do gesto aparece antes do primeiro do voo
+ 	if version == 1:
+-		await get_tree().process_frame  # o ultimo passo do estalo aparece antes do primeiro do voo
+ 		card.twirl *= 2.0     # e continua o giro dele
+-	card.front = Card.FLYING
++	if not card.leads:
++		card.front = Card.FLYING
+ 
+ 
+ ## Ela vira e tomba junto com a boca; de frente para a camera, um canto dela atravessaria os dentes.
+--- a/scripts/ui/card.gd
++++ b/scripts/ui/card.gd
+@@ -20,6 +20,7 @@
+ var id := -1                 ## a carta do motor de regras; -1 = ainda nao se sabe qual e
+ var body := Node3D.new()
+ var thrust := 1200.0         ## quanto do embalo de um oponente o voo aproveita, no maximo, em pixels por segundo
++var leads := false          ## sai da boca por cima de tudo, em vez de por tras dela
+ var front := 0.0:           ## quantos metros ela vence, em profundidade, o que esta na frente dela
+ 	set(v):
+ 		if v != front:
+--- a/scripts/ui/throws.gd
++++ b/scripts/ui/throws.gd
+@@ -108,6 +108,9 @@
+ 
+ ## No comeco a sua carta ainda passa por cima da mao.
+ func _lead(card: Card, t: float, front := Card.FLYING) -> void:
++	if card.leads:
++		card.front = OVER_ALL + 1.0 if t < 0.45 else front
++		return
+ 	card.front = OVER_ALL if card.side == Kit.Side.MAGO and t < 0.30 else front
+ 
+ 
+@@ -162,6 +165,8 @@
+ 	var near := Vector3.BACK * Arena.toward(side)
+ 	var v1 := (p1 - rig.to_px(end + near)) * lerpf(2.2, 0.8, minf(force * 2.0, 1.0))
+ 	var back := (rig.to_px(end + near) - p1).normalized() * clampf(430.0 - p0.distance_to(p1), 0.0, 270.0) * (1.0 - smoothstep(0.0, 0.35, force))
++	if card.thrust > 1200.0:
++		back = Vector2.ZERO  # ja vem embalada: nada de recuar
+ 	var skid := Vector2(minf(150.0, 380.0 - way * (p1.x - 540.0)) * way, -110.0) * smoothstep(0.05, 0.45, force)
+ 	# Puxao forte demais para a distancia perde o embalo mais cedo, para nao passar do slot.
+ 	var brake := clampf(0.5 * v0.length() / maxf(p0.distance_to(p1), 60.0), 2.0, 6.0)
+@@ -459,7 +464,7 @@
+ 			state["tail"] = _beam(side)
+ 			state["across"] = _across(high, enter.origin)
+ 			fx.sfx("card-flip", 0.75, -4.0)
+-		if (t > 0.05 and t < RISE) or t >= DIVE:
++		if (t > (0.12 if card.leads else 0.05) and t < RISE) or t >= DIVE:
+ 			for k in 4:
+ 				_pull_beam(state["tail"], pose.call(lerpf(state["last"], t, (k + 1) / 4.0)), state["across"])
+ 		state["last"] = t

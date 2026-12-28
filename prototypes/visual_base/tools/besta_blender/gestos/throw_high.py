@@ -1,0 +1,25 @@
+"""Lancar 3, a cusparada: a carta sobe pela garganta, incha a bochecha e sai num cuspe; o tranco joga o rosto para tras."""
+G = Gesto(dur=1.30, solta=.50).gruda(1, .02, .50, "boca", .02, entra=0, y=.34).lanca(1, volta=360, forca=.22)
+G.k(.06, "lingua.comp .30 boca.fecha .5 corpo.z -.04", "vai")
+G.k(.10, "lingua.comp 0")
+# engasga e incha
+G.k(.12, "boca.cheia 0 boca.fecha .5 olhos.arregala 0 corpo.y 0 corpo.tomba 0")
+G.k(.22, "boca.cheia .75 boca.fecha 0 olhos.arregala .75 corpo.z .06 corpo.sz 1.05", "sai")
+G.k(.27, "boca.cheia .60 boca.sx .94", "vai")
+G.k(.36, "boca.cheia 1 boca.sx 1.16 boca.sz 1.26 olhos.arregala 0 olhos.fecha .7 corpo.sz .90 corpo.sx 1.06 corpo.z .18 corpo.y -1.3 corpo.tomba -14", "vai")
+G.treme(.36, .44, "corpo.x", .025, .027, cai=False)
+G.k(.44, "boca.cheia 1 boca.sx 1.16 boca.sz 1.26 boca.bico 0 corpo.z .20 corpo.y -1.4 corpo.tomba -15 olhos.fecha .8 corpo.sz .89 corpo.sx 1.06")
+# cospe
+G.k(.50, "boca.cheia 0 boca.bico 1.1 boca.sx 1.25 boca.sz 1.25 corpo.y 1.5 corpo.z -.16 corpo.tomba 8 corpo.sz 1.06 corpo.sx .97", "entra")
+G.k(.455, "carta1.s 0 carta1.tomba 0")
+G.k(.50, "carta1.s 1", "sai")
+G.k(.55, "olhos.fecha 1 boca.bico 1.1 boca.sx 1.2 boca.sz 1.2")
+G.k(.66, "corpo.y -1.0 corpo.z .16 corpo.tomba -10 corpo.gira -6 corpo.sz 1 corpo.sx 1", "sai")
+G.k(.70, "olhos.fecha 0 olhos.arregala .5 boca.bico .8 boca.sx 1 boca.sz 1", "vai")
+# limpa a boca com uma lambida
+G.k(.72, "lingua.comp 0 lingua.s 0")
+G.lambe(.76, .42)
+G.k(.84, "boca.bico 0 corpo.y 0 corpo.z -.02 corpo.tomba 0 corpo.gira 0 olhos.arregala 0", "vai")
+G.k(.88, "olhos.bravo 0 boca.largo 0")
+G.k(1.02, "olhos.bravo .8 boca.largo .5", "vai")
+G.k(1.30, VOLTA + "olhos.bravo 0 boca.largo 0 corpo.z 0")

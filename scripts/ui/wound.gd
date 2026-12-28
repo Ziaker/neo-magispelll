@@ -6,17 +6,16 @@ extends Plate
 signal hit(side: int, last: bool)      ## o instante em que a vida sai
 signal done
 
-const NAMES := ["Garra", "Estilhaço", "Coração"]
+const NAMES := ["Golpe próprio", "Estilhaço", "Coração"]  ## o proprio muda com quem bate (Strikes); aqui fica a Garra da Besta
 const HIT := [0.07, 0.04, 0.24]
 const LENGTH := [0.80, 1.00, 0.95]
 const RAYS := 13
 const RINGS := [0.0, 110.0, 250.0, 470.0, 800.0, 1300.0]
-const ICON_BOX := Rect2(-0.95, -0.72, 1.90, 1.58)  ## contorno do icone no desenho original
 
 var enemy: Enemy
 var rig: Rig
 var running := false
-var _kind := 0
+var kind := 0                  ## a versao em curso, ou a ultima
 var _side := 0
 var _last := false             ## a ultima vida: maior, e a Besta nao volta
 var _t := 0.0
@@ -30,7 +29,7 @@ var _drawn: ArrayMesh          ## o desenho nao segura a malha
 
 func play(version: int, side: int, last: bool) -> void:
 	stop()
-	_kind = version
+	kind = version
 	_side = side
 	_last = last
 	_t = 0.0
@@ -60,13 +59,21 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_tick = int(_t * 14.0)
-	if not _struck and _t >= HIT[_kind]:
+	if not _struck and _t >= _hit():
 		_struck = true
 		_burst()
 		hit.emit(_side, _last)
-	if _t >= LENGTH[_kind]:
+	if _t >= _length():
 		stop()
 	queue_redraw()
+
+
+func _hit() -> float:
+	return HIT[kind]
+
+
+func _length() -> float:
+	return LENGTH[kind]
 
 
 ## O rosto da Besta na tela, agora.
@@ -92,10 +99,10 @@ func _rough(amount: float) -> Vector2:
 
 func _burst() -> void:
 	var r := _reach()
-	var at := _spot() if _kind != 2 else _heart_at()
+	var at := _spot() if kind != 2 else _heart_at()
 	for i in 70 if _last else 44:
 		var from := at + _rough(r * 0.25)
-		if _kind == 0:
+		if kind == 0:
 			var cut: Array = _cuts[i % _cuts.size()]
 			from = at + (cut[0] as Vector2).lerp(cut[1], _dice.randf()) * r
 		var way := Vector2.from_angle(_dice.randf() * TAU) * r * _dice.randf_range(0.6, 2.6)
@@ -108,7 +115,7 @@ func _draw() -> void:
 	if not running:
 		return
 	_begin()
-	match _kind:
+	match kind:
 		0: _claw()
 		1: _shatter()
 		2: _break_heart()
@@ -121,7 +128,7 @@ func _draw() -> void:
 
 
 func _since_hit() -> float:
-	return _t - HIT[_kind]
+	return _t - _hit()
 
 
 func _draw_chips() -> void:
@@ -208,13 +215,8 @@ func _hatched(poly: PackedVector2Array, col: Color, w: float) -> void:
 
 # ----------------------------------------------------------------------- garra
 
-## O Mago risca um X no rosto dela; a Besta rasga a sua tela com quatro unhas.
+## A Besta rasga o alvo com quatro unhas; na ultima vida, com cinco.
 func _plan_cuts() -> void:
-	if _side == 1:
-		_cuts = [[Vector2(-1.0, 0.85), Vector2(1.0, -0.85), 0.05, 0.0, 0.15], [Vector2(-1.0, -0.80), Vector2(1.0, 0.80), -0.05, 0.09, 0.15]]
-		if _last:
-			_cuts.append([Vector2(-1.35, 0.05), Vector2(1.35, -0.05), 0.0, 0.18, 0.22])
-		return
 	for i in 5 if _last else 4:
 		var off := Vector2(1.0, 0.35) * (i - 1.5) * 0.27
 		var tall := 1.0 - 0.13 * absf(i - 1.5)
@@ -255,11 +257,12 @@ func _plan_shards() -> void:
 
 
 func _plan_face() -> void:
-	for part in Shapes.beast_icon():
+	var box := enemy.box()
+	for part in enemy.parts():
 		var seeds := PackedVector2Array()
-		var count := 9 if part.size() < 20 else 6
+		var count := enemy.shards(part)
 		while seeds.size() < count:
-			var p := Vector2(_dice.randf_range(-1.0, 1.0), _dice.randf_range(-0.8, 0.9))
+			var p := box.position + Vector2(_dice.randf(), _dice.randf()) * box.size
 			if Geometry2D.is_point_in_polygon(p, part):
 				seeds.append(p)
 		for i in seeds.size():
@@ -309,13 +312,14 @@ func _shatter() -> void:
 func _face_shards() -> void:
 	var age := _since_hit()
 	var face := _face()
-	var k := face.size / ICON_BOX.size
+	var box := enemy.box()
+	var k := face.size / box.size
 	var out := 1.0 - pow(1.0 - clampf(age / 0.30, 0.0, 1.0), 3.0)
 	if not _last:
 		out *= 1.0 - pow(clampf((age - 0.46) / 0.38, 0.0, 1.0), 2.2)
 	var fade := 1.0 - smoothstep(0.55, 0.92, age) if _last else 1.0
 	for s in _shards:
-		var mid: Vector2 = face.position + (s[1] - ICON_BOX.position) * k + s[2] * face.size.x * 0.62 * out
+		var mid: Vector2 = face.position + (s[1] - box.position) * k + s[2] * face.size.x * 0.62 * out
 		if _last:
 			mid.y += 1500.0 * age * age
 		var spin := Transform2D(s[3] * out, mid)

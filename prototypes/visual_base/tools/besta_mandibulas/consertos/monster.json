@@ -1,0 +1,77 @@
+{
+ "fica": [
+  [
+   "fix_pop_smooth",
+   29,
+   29
+  ],
+  [
+   "fix_pop_smooth",
+   105,
+   105
+  ],
+  [
+   "fix_pop_smooth",
+   14,
+   14
+  ]
+ ],
+ "antes": [
+  63,
+  37.11
+ ],
+ "depois": [
+  14,
+  64.64
+ ],
+ "testes": [
+  [
+   "fix_pop_smooth",
+   28,
+   28,
+   "sai: alertas 63 > 63, nota 37.1 > 37.1"
+  ],
+  [
+   "fix_pop_smooth",
+   29,
+   29,
+   "fica: alertas 63 > 21, nota 37.1 > 55.3"
+  ],
+  [
+   "fix_pop_smooth",
+   140,
+   140,
+   "sai: alertas 21 > 21, nota 55.3 > 55.4"
+  ],
+  [
+   "fix_pop_smooth",
+   132,
+   132,
+   "sai: alertas 21 > 22, nota 55.3 > 55.3"
+  ],
+  [
+   "fix_pop_smooth",
+   105,
+   105,
+   "fica: alertas 21 > 19, nota 55.3 > 57.9"
+  ],
+  [
+   "fix_pop_smooth",
+   14,
+   14,
+   "fica: alertas 19 > 14, nota 57.9 > 64.6"
+  ],
+  [
+   "fix_pop_smooth",
+   87,
+   87,
+   "sai: alertas 14 > 20, nota 64.6 > 51.1"
+  ],
+  [
+   "fix_pop_smooth",
+   123,
+   123,
+   "sai: alertas 14 > 14, nota 64.6 > 65.6"
+  ]
+ ]
+}

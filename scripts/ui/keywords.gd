@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 
 ## Nada pode estar acontecendo com as cartas enquanto uma e explicada.
 func _free() -> bool:
-	return _game.phase in [_game.Phase.STRATEGY, _game.Phase.PICK] and _game._spell == null and _game._held.is_empty() and _game._raised.is_empty() \
+	return _game.phase in [_game.Phase.STRATEGY, _game.Phase.PICK, _game.Phase.DRAW] and _game._spell == null and _game._held.is_empty() and _game._raised.is_empty() \
 			and not _game._acting and _game._flying == 0 and _game._deals.is_empty() and not _game.numeral.busy
 
 
@@ -104,6 +104,11 @@ func tap() -> void:
 		what.call()
 
 
+## A carta volta do Cemiterio, onde perdeu os selos: eles se carimbam de novo.
+func forget(c: Card) -> void:
+	_worn.erase(c)
+
+
 func has(c: Card) -> bool:
 	return _worn.has(c)
 
@@ -114,8 +119,9 @@ func in_sight() -> Array[int]:
 	var rows: Array = [_game.hand, _game.foe_hand] + _game.field + _game.extra
 	for row: Array in rows:
 		for c: Card in row:
-			if c != null and _worn.has(c):
-				out.append_array(_worn[c].words)
+			for one: Card in [] if c == null else [c] + c.mates:
+				if _worn.has(one):
+					out.append_array(_worn[one].words)
 	return out
 
 
@@ -135,9 +141,11 @@ func _look() -> void:
 			var main: Card = _game.field[side][s]
 			if main != null and _still(main) and main.is_in_group("field"):
 				_wear(main, _words_of(main, slot.main, players[side].protected_slots.has(s)), BIG, main.concealed)
-			var over: Card = _game.extra[side][s]
-			if over != null and _still(over) and over.is_in_group("field"):
-				_wear(over, _words_of(over, slot.horizontals[0] if not slot.horizontals.is_empty() else null, false), BIG, over.concealed)
+			var pile: Array[Card] = _game.pile(side, s)
+			for i in pile.size():
+				var over := pile[i]
+				if _still(over) and over.is_in_group("field"):
+					_wear(over, _words_of(over, slot.horizontals[i] if i < slot.horizontals.size() else null, false), BIG, over.concealed)
 
 
 func _still(c: Card) -> bool:
@@ -239,12 +247,15 @@ func _card_at(p: Vector2) -> Card:
 		return c if has(c) else null
 	for row: Array in [_game.extra, _game.field]:  # o reforco esta por cima
 		for side in 2:
-			for over: Card in row[side]:
-				if over == null or not over.is_in_group("field"):
-					continue
-				var at: Vector3 = over.global_transform.affine_inverse() * _game._table_at(p)
-				if absf(at.x) < Card.W * 0.5 and absf(at.y) < Card.H * 0.5:
-					return over if has(over) else null
+			for first: Card in row[side]:
+				var stack: Array = [] if first == null else [first] + first.mates
+				stack.reverse()  # o ultimo esta por cima
+				for over: Card in stack:
+					if not over.is_in_group("field"):
+						continue
+					var at: Vector3 = over.global_transform.affine_inverse() * _game._table_at(p)
+					if absf(at.x) < Card.W * 0.5 and absf(at.y) < Card.H * 0.5:
+						return over if has(over) else null
 	for i in range(_game.foe_hand.size() - 1, -1, -1):
 		var held: Card = _game.foe_hand[i]
 		var off: Vector2 = (p - _game.rig.unproject_position(held.global_position)).abs()

@@ -1,0 +1,35 @@
+"""Monstro, Furia Selvagem: a sobrancelha vira dois bracos e levanta a carta como halter; a cada urro ela cresce, ate ter o dobro."""
+G = Gesto(dur=2.95, batida=2.38).gruda(1, .34, 2.04, "sob", em=(0, .52), entra=10, y=-.06)
+G.k(.04, "carta1.s 0 carta1.x 0 carta1.z -1.72 carta1.y .2")
+G.k(.12, "carta1.s .85", "sai")
+G.k(.16, "carta1.x 0 carta1.z -1.72 carta1.y .2")
+G.k(.44, "carta1.x 0 carta1.z .9 carta1.y 1.0", "vai")
+G.k(.14, "olhos.z -.09 corpo.z -.08 olhos.bravo .5", "vai")
+G.k(.18, "sob.taca 0 sob.z 0 sob.sx 1 sob.sz 1")
+G.k(.46, "sob.taca .82 sob.sx 1.18 sob.z .13 olhos.z .02", "vai")
+# dois levantamentos: agacha com o peso, sobe urrando
+for i, (t, s, c) in enumerate(((.56, 1.12, 1.22), (1.22, 1.24, 1.70))):
+    s0, c0 = ((1, .85), (1.12, 1.22))[i]
+    G.k(t + .16, "corpo.s %.2f corpo.z %.2f boca.fecha .9 olhos.bravo 1 olhos.fecha .45 sob.sz %.2f sob.sx %.2f sob.grossa 1.2 carta1.s %.2f" % (s0 * .95, -.34 - .04 * i, .70, 1.28 + .10 * i, c0), "vai")
+    G.k(t + .10, "boca.abre 0 boca.fecha 0", "vai")            # fecha de vez antes de cerrar; abre so depois de descerrar
+    G.k(t + .30, "boca.abre 0")
+    G.treme(t + .16, t + .28, "corpo.x", .014, .035, cai=False)
+    G.k(t + .28, "corpo.z %.2f corpo.s %.2f boca.fecha .9 olhos.fecha .45 sob.sz .70 carta1.s %.2f" % (-.36 - .04 * i, s0 * .95, c0))
+    G.k(t + .40, "corpo.s %.2f corpo.z -.20 boca.abre %.2f olhos.fecha 0 olhos.z .12" % (s, 1 + .05 * i), "sai")
+    G.k(t + .32, "boca.fecha 0", "vai")
+    G.k(t + .44, "sob.sz %.2f sob.sx %.2f sob.grossa 1.05" % (1.05 + .10 * i, 1.12 + .22 * i), "sai")
+    G.k(t + .50, "carta1.s %.2f" % c, "vai")
+    G.k(t + .62, "corpo.z -.22 corpo.s %.2f boca.abre %.2f sob.sz %.2f sob.sx %.2f olhos.z .12 carta1.s %.2f" % (s, .95 + .05 * i, 1.02 + .10 * i, 1.12 + .22 * i, c))
+G.k(1.96, "boca.abre 1 corpo.z -.22 corpo.s 1.24 corpo.tomba 0 sob.sz 1.12 sob.sx 1.34 olhos.z .12 sob.taca .82")
+# crava a carta no campo
+G.k(2.12, "corpo.tomba -10 corpo.z -.06 carta1.s 1.70 boca.abre 1 sob.sz 1.22", "vai")
+G.k(2.22, "boca.abre 1")
+G.k(2.16, "carta1.x 0 carta1.z 1.74 carta1.y 0 carta1.gira 0")
+G.k(2.27, "carta1.y .9")
+G.k(2.38, "carta1.z -1.90 carta1.y .2", "entra")
+G.k(2.36, "corpo.tomba 12 corpo.z -.18 corpo.s 1.10 sob.taca 0 sob.z 0 sob.sz 1 sob.sx 1 sob.tilt .10 olhos.z -.05 boca.abre 0 boca.largo .6", "entra")
+G.k(2.48, "carta1.s 1.70")
+G.k(2.62, "carta1.s 0", "vai")
+G.k(2.62, "corpo.tomba 0 corpo.z .03 corpo.s 1 sob.grossa 1 sob.tilt 0 olhos.z 0", "vai")
+G.k(2.70, "olhos.bravo 1 boca.largo .6")
+G.k(2.95, VOLTA + "olhos.bravo 0 boca.largo 0 corpo.z 0", "vai")

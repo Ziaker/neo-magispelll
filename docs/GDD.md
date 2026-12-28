@@ -16,7 +16,7 @@ Respostas suas de 22/12/2026, na conversa "Magispelll 3D mobile":
 | Tema | Situação |
 |---|---|
 | Motor e plataforma | Godot, 3D, foco em celular |
-| Personagens | Por ora, só os 3 originais: **Mago, Besta e Anjo** |
+| Personagens | **Mago, Besta e Anjo** (os 3 originais) e **Mosqueteiro**, por ora só como oponente e sem magias |
 | Regras | Iguais às do original, com as mudanças abaixo |
 | Primeiro modo de jogo | Contra a IA |
 | Orientação | "Em geral é de pé"; a definição depende de protótipos |
@@ -128,6 +128,11 @@ Cada jogador pode, em qualquer ordem:
 
 Se o limite de mão cair, ninguém é obrigado a descartar o excesso; só não pode comprar.
 
+A fase termina quando os dois marcam **Pronto**. No menu Opções, cada jogador escolhe como prefere jogá-la:
+
+- **Descarte:** *Tocar* (marcar as cartas e confirmar no botão Descartar; é o padrão) ou *Arrastar* (soltar a carta no Cemitério).
+- **Compra:** *Automática* (a mão se enche sozinha; é o padrão) ou *Manual* (cada toque no baralho compra 1 carta, também no começo do turno).
+
 ### 4.2 Estratégia
 
 - **Posicionar cartas principais:** 1 por slot, até 3. Entram viradas para baixo, a menos que já estejam reveladas.
@@ -204,7 +209,7 @@ Para cada carta do slot, nesta ordem:
 
 **Magia Numeral:** é anunciada, mas não aceita reação nem tem aviso com timer. Do anúncio, vai direto para o efeito, como no original.
 
-Efeito de Monstro: **[P-15]**.
+**Efeito de Monstro:** é anunciado como as magias J, Q e K e escolhe o alvo do mesmo jeito, mas não aceita reação nem tem aviso com timer (respondido em 2026-12-25).
 
 ---
 
@@ -281,7 +286,7 @@ Já funcionam no original. Documentados para quando entrarem no Neo.
 
 ### 9.1 Mosqueteiro: descarte e precisão
 
-**Contador:** quantas cartas o Valete e a Rainha dele descartaram, sem contar a própria magia. Guarda os últimos 3 turnos.
+**Contador:** quantas cartas o Valete e a Rainha dele descartaram, sem contar a própria magia. Guarda os últimos 3 turnos. Na tela, é um tambor pequeno ao lado do baralho, com a soma dos 3 turnos.
 
 | Carta | Fase | Efeito |
 |---|---|---|
@@ -467,6 +472,7 @@ Na Compra, junte 2 numerais (2 a 10) da mão em uma carta nova. Ases transformad
 Abertura → Início → Configuração → Personagens → Resumo → Partida.
 
 - **Partida Rápida** repete a última configuração e vai direto à escolha de personagens.
+- **Tela de título (Mesa, escolhida em 2026-12-25):** um oponente sorteado a cada abertura, entre todos os que existem, aparece no escuro; a mesa se desenha, o nome é escrito e os dois botões são cartas na mão: Novo Jogo e Partida Rápida, só esses por enquanto. A carta tocada voa para a mesa com o Giro. O sorteio vale só para esta tela: quem se enfrenta continua sendo o escolhido na tela de efeitos. O nome tem um L por personagem, na cor dele, e se ajusta sozinho a cada personagem novo. Até as próximas telas existirem, os dois botões levam à tela de efeitos. Código em `scripts/ui/title.gd`.
 - Do Início também se acessa Regras (com busca), Personagens (fichas), Configurações e Estatísticas.
 - **Fim de partida:** vitória, depois *Revanche* ou *Escolher Personagens*.
 - **Estatísticas:** vitórias e derrotas por personagem, só de partidas contra a IA que chegaram ao fim. Sair no meio não registra nada.
@@ -534,9 +540,9 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | Personagem | Cor | Destaque | Ícone | Motivo das magias |
 |---|---|---|---|---|
 | Mago | `#4A90E2` | `#6BB6FF` | Varinha | Portal girando com runas e anéis de energia |
-| Besta | `#E24A4A` | `#FF6B6B` | Rosto da besta | Rasgos de garra, mordida e tremor errático |
+| Besta | `#E24A4A` | `#FF6B6B` | Mandíbulas: um olho dentro de uma boca, com as arcadas como pálpebras | Rasgos de garra, mordida e tremor errático |
 | Anjo | `#E2B84A` | `#FFD76B` | Auréola com 3 traços e duas asas | Colunas de luz, penas e clarão |
-| Mosqueteiro | `#8C9199` | `#C3C9D1` | Mira | Projéteis e ricochete |
+| Mosqueteiro | `#8C9199` | `#C3C9D1` | Chapéu, olhos e cano apontado | Projéteis e ricochete |
 | Palhaço | `#3B4CCB` | `#E23F5C` | Chapéu de bobo | Fumaça e riso; azul e vermelho sem degradê |
 | Piromante | `#CC5500` | `#FF8033` | Chama | Fogo; a carta queima e se despedaça |
 | Druida | `#0F8A19` | `#3FD452` | Broto | Gavinhas e folhas |
@@ -565,15 +571,64 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 24/12/2026 | **Contra-ataque = Corte:** a carta de quem reage sai da mão girando e corta a magia ao meio. |
 | 24/12/2026 | **Q do Mago = Redesenho (versão original):** a Rainha se desfaz em dois traços de giz, que apagam os dois desenhos e os refazem trocados. A versão com círculos mágicos foi descartada. |
 | 24/12/2026 | **Escolhas da Substituição Arcana = tudo por toque:** magia, numeral e slot, nessa ordem. |
-| 24/12/2026 | **Giro aprovado e encerrado:** o arremesso da carta da mão para o campo fica como está no jogo, em todos os casos. Isso inclui os que o Motion Lens ainda acusa: as [16 quinas](art-previews/quinas-do-giro-2026-12-24/index.html) e as 8 saídas fora da direção da mão. |
+| 24/12/2026 | **Giro aprovado e encerrado:** o arremesso da carta da mão para o campo fica como está no jogo, em todos os casos. Isso inclui os que o Motion Lens ainda acusa: as 16 quinas e as 8 saídas fora da direção da mão. |
 | 24/12/2026 | **K do Mago = Enxame:** o Rei explode em sete mísseis mágicos de luz, que giram em roda e disparam em rajada; o último estoura o reforço. |
 | 24/12/2026 | **Ícone do ritmo do combate = Leque:** fica flutuando à esquerda, abaixo do baralho. Um toque abre os outros dois modos com o nome, e outro toque escolhe. |
 | 24/12/2026 | **No máximo 3 figuras por personagem:** o desenho de cada personagem tem até 3 figuras diferentes, e não mais. Peças iguais contam juntas como uma figura. Exemplo, o Anjo: a auréola, os 3 traços e as duas asas são 3 figuras. |
-| 24/12/2026 | **Ícone do Anjo = Dos lados:** auréola pequena e fina, 3 traços finos acima dela e duas asas pequenas, uma de cada lado, sem encostar na auréola. É a opção 3 da [folha](art-previews/icone-anjo-2026-12-24/anjo-folha-2.png) e do [vídeo](art-previews/icone-anjo-2026-12-24/icone-anjo-2.mp4). As opções Embaixo e Abertas foram descartadas. |
-| 24/12/2026 | **Entrada da Magia Numeral = Guilhotina (base):** uma a uma, as três cartas saltam da mão e param em pé no ar, cada uma acima do seu slot; sobem mais um pouco e despencam juntas, em um golpe só. [Vídeo](art-previews/magia-numeral-2026-12-24/guilhotina.mp4). |
-| 24/12/2026 | **Entrada extra da Magia Numeral = Por baixo da mesa:** as três cartas mergulham na mesa, correm por baixo dela como calombos e rompem para cima nos slots, antes de bater juntas. É uma alternativa à Guilhotina: o jogador escolhe qual das duas usar, antes da partida. [Vídeo](art-previews/magia-numeral-2026-12-24/por-baixo-da-mesa.mp4). |
-| 24/12/2026 | **Equipamento de efeitos:** antes da partida, o jogador equipa um efeito para cada tipo: lançamento da carta, chegada ao slot, Magia Numeral, fonte e outros futuros. Cada efeito vale para o personagem escolhido ou, se for universal, para todos. A fonte é universal. A tela é a **Roda** (escolhida entre três): quatro abas mostram o que está equipado, as opções da aba aberta giram numa roda e a do alto é a equipada; cada escolha se demonstra na mesa. Abre antes de cada partida, inclusive na revanche. Lançamento e Chegada saíram do menu Opções: só se escolhem na Roda. |
-| 24/12/2026 | **Efeito da Visão Arcana = Olho:** as três cartas se fundem numa linha, que se abre num olho gravado, com a estrela do verso das cartas do Mago na pupila. Ele olha para o campo do oponente, e as cartas voltam para a mão; depois percorre a mão, e cada carta se revela quando é vista. Fecha, e as três vão para o Cemitério. [Vídeo](art-previews/magia-numeral-2026-12-24/olho.mp4). Onda, Números e Mesa que tomba foram descartadas porque não têm nada de visão nem de arcano; o processo está em [mesa-que-tomba.md](prompts/mesa-que-tomba.md) e [onda-e-numeros.md](prompts/onda-e-numeros.md). |
+| 24/12/2026 | **Ícone do Anjo = Dos lados:** auréola pequena e fina, 3 traços finos acima dela e duas asas pequenas, uma de cada lado, sem encostar na auréola. É a opção 3 da folha e do vídeo. As opções Embaixo e Abertas foram descartadas. |
+| 25/12/2026 | **A terceira figura da Besta é a sobrancelha:** ela entra no lugar da língua, que foi descartada no mesmo dia em que a Bifurcada tinha sido escolhida. As figuras da Besta são os olhos, a boca e a sobrancelha. Desenho escolhido no mesmo dia: a **Monocelha** (opção 1 da página), peça única em V, **riscada** por dentro como os olhos e a boca. Par e Uma só foram descartadas. Ainda não está no jogo. |
+| 26/12/2026 | **A sobrancelha da Besta é só expressão:** nunca sai do lugar nem vira objeto. Só sobe, desce e franze para mostrar raiva, susto ou deboche. Olhos, boca e corpo fazem a ação em todos os gestos. Os 15 gestos de 26/12 em que ela virava mão, arma ou piada foram reprovados. |
+| 26/12/2026 | **A sobrancelha da Besta foi removida:** as duas linhas acima deixam de valer. A Besta volta a ter olhos e boca, e a terceira figura está em escolha: Chifres, Orelhas ou Garras. |
+| 26/12/2026 | **A Besta será redesenhada do zero:** olhos, boca e terceira figura mudam juntos, como um personagem novo. Ficam só o vermelho, o traço riscado e o limite de 3 figuras. A linha acima deixa de valer. Opções mostradas: Caveira, Mandíbulas e Pegada. Nada mudou no jogo. |
+| 26/12/2026 | **Desenho da Besta = Mandíbulas:** um olho dentro de uma boca, com as arcadas como pálpebras. As 3 figuras são as arcadas, o olho e a pupila. Caveira e Pegada foram descartadas. Os 15 gestos foram refeitos com ela. |
+| 26/12/2026 | **Gestos da Besta = os 15 do protótipo com as Mandíbulas:** Parado, Pensando, três lançamentos, Susto, Atacar, Receber dano, Venceu, Perdeu e um para cada efeito dela (J, Q, K, Monstro e Magia Numeral). |
+| 26/12/2026 | **A Besta nova entra na partida como oponente,** no lugar da antiga. Usa Atacar e Receber dano a cada vida e fica na tela para o Venceu ou o Perdeu no fim. O golpe dela continua sendo a Garra. Os gestos de J, Q, K, Monstro e Magia Numeral já estão no modelo e só tocam quando cada efeito for liberado. À espera do julgamento do criador. |
+| 27/12/2026 | **Giro da Besta = Chicotada:** ela morde a carta, vira para o lado para se preparar e, num arco rápido como um chicote, solta a carta no Giro até o slot. Está no jogo. |
+| 27/12/2026 | **Rasante da Besta = Bote:** ela abocanha a carta, encolhe, salta, espera no alto e se lança contra quem joga; trava de boca escancarada e a carta segue rente à mesa. Está no jogo. |
+| 27/12/2026 | **Cometa da Besta = Estilingue:** ela morde a carta, deita a boca e puxa a arcada de baixo como um elástico; quando solta, o estalo dos dentes atira a carta. Está no jogo. |
+| 27/12/2026 | **Efeito da Recuperação Selvagem (J da Besta) = Rasgo:** quatro garras rasgam a carta da magia e, com ela, a mesa. Outra garrada abre o Cemitério, que perde as numerais escolhidas por um rasgo pequeno; elas sobem pelo rasgo grande, cada uma puxada por um talho, e voam reveladas para a mão. O rasgo se fecha com um estalo, junto com a boca dela. O gesto do J da Besta foi refeito para ele. Vale nas duas direções. Escolhido entre três opções; Bocada e Caçada foram descartadas. Está no jogo. |
+| 27/12/2026 | **Efeito da Ilusão Arcana (Monstro do Mago) = o Espelho, com um olho novo no lugar do espelho.** Escolhido entre três ideias; Duplo e Leque foram descartados. O desenho do olho é protótipo e aguarda o seu julgamento; ainda não está no jogo. |
+| 28/12/2026 | **Efeito da Troca Predatória (Q da Besta) = Pele:** as garras abrem um corte na carta do slot, a numeral do Cemitério entra por ele e rasga a carta por dentro até sair, oculta. **Emboscada** e **Briga** também entram no jogo, como efeitos alternativos dessa magia nos equipamentos da Besta. A escolha fica numa sexta aba da tela de equipamentos, chamada **Magia**. Está no jogo, à espera do julgamento do criador. |
+| 28/12/2026 | **Efeito da Ilusão Arcana (Monstro do Mago) = Marionete:** o Coringa sobe com uma cruzeta e pendura as duas cartas por fios; a que recebe imita a outra, elas rodopiam juntas e param com o mesmo número; os fios arrebentam e elas caem nos slots. O **Espelho** fica como efeito alternativo, na aba **Magia** do Mago. Olho e Vertigem foram descartados; a linha de 27/12 deixa de valer. O efeito e a aba já estão no jogo. |
+| 28/12/2026 | **Roubo Brutal (K) e Fúria Selvagem (Monstro) da Besta: os dois protótipos foram aprovados pelo criador.** **Naco**, no K: as garras arrancam o pedaço da mesa com as duas cartas, giram meia-volta e o cravam de volta. **Rugido**, no Monstro: a carta rasgada vira uma boca que ruge ×2. O **Naco entrou no jogo em 28/12/2026**, nos dois sentidos; o Rugido entrou no mesmo dia, como alternativa à Cisão. |
+| 28/12/2026 | **Mais duas ideias para a Fúria Selvagem, em protótipo.** A **Cisão foi aprovada** pelo criador em 28/12/2026; a **Juba foi descartada** por ele no mesmo dia. Ele pediu ideias novas, uma delas com um efeito que continua na carta. **Juba**: a carta estoura em juba e uma aura menor fica em volta dela enquanto o valor estiver dobrado. **Cisão**: a carta é rachada e arrancada em duas, que se completam, se chocam e viram uma com ×2. A Cisão entrou no jogo no mesmo dia. |
+| 28/12/2026 | **Três ideias para a Fúria Sanguinária (6, 6, 6), em protótipo: as três foram reprovadas pelo criador.** Sobre a Serra ele disse que queria que ela usasse mais a perspectiva; ela foi refeita no espaço da mesa, com a fila de cartas e a serra em profundidade, e **foi aprovada por ele em 28/12/2026**. **Serra**: os três 6 viram uma serra que corta a mão e o campo do outro e volta para cortar as novas acima de 6. **Sangria**: os 6 são rasgados, o sangue vira uma maré que engole tudo, e as novas acima de 6 sangram até sumir. **Abate**: os 6 se desenrolam em três garras que esmagam tudo e depois fisgam as novas acima de 6. A Serra entrou no jogo no mesmo dia. |
+| 28/12/2026 | **Turno seguinte da Fúria Sanguinária:** quem sofreu compra de novo até encher a mão, e cada numeral acima de 6 que chega é descartada na hora. Ela sobe da mão, a Besta a rasga e os restos vão para o Cemitério. O efeito foi **aprovado pelo criador em 28/12/2026**: quatro garras cravam no alto da carta e descem rasgando, e cinco tiras voam para o Cemitério. A Fúria Sanguinária está no jogo, nos dois sentidos. |
+| 28/12/2026 | **Monstro da Besta (Fúria Selvagem) = Cisão é o padrão.** O Rugido fica como efeito alternativo na aba **Magia** dos equipamentos dela. |
+| 28/12/2026 | **Tela do Coringa:** ele vai para a Zona Monstro por dois toques ou arrastando. Para usar o efeito, toca-se nele na zona. Na Ilusão Arcana, primeiro se escolhe a carta copiada e depois a sua numeral. É 1 uso por turno e 3 no total; no fim do turno do terceiro uso ele vai para o Cemitério. Vale nas duas direções. |
+| 28/12/2026 | **O Coringa na Zona Monstro:** do seu lado a figura some da carta e dá lugar à contagem dos usos; o do oponente mantém a figura, com a contagem ao lado. |
+| 28/12/2026 | **Contagem dos usos do Coringa = Número que desce** (padrão). **Fichas 3D**, empilhadas uma em cima da outra, e **Vela** são as alternativas. Escolhe-se na aba nova **Coringa** da Roda, para cada personagem. Os guizos foram descartados. |
+| 28/12/2026 | **Páginas de revisão não vão para o repositório:** vídeos e imagens de protótipo ficam só em `docs/art-previews/`, fora do Git, e são apagados depois de decididos. |
+| 28/12/2026 | **Descarte da Compra:** funciona por toque ou arrastando, com a compra automática ou manual em Opções (4.1). A animação é equipada na aba nova **Descarte**, igual para todos os personagens; cada um usa a sua. **Arremesso** é o padrão: a carta é jogada no Cemitério, sem enfeite. **Bolinha**, **Aviãozinho** e **Apagador** são as alternativas. As quatro foram **aprovadas pelo criador** e estão no jogo. |
+| 25/12/2026 | **Desenho do Mosqueteiro = Na mira:** chapéu de aba larga com um lado dobrado para cima, dois olhos e o cano do mosquete apontado para quem joga. São 3 figuras. Para mirar, ele fecha um olho. É a opção 3 da folha e do vídeo. |
+| 25/12/2026 | **Gestos do Mosqueteiro aprovados:** os 15 gestos (Parado, Pensando, três lançamentos, Susto, Atacar, Receber dano, Venceu, Perdeu, J, Q, K, Monstro e Numeral) valem como estão nos vídeos. O arquivo do Blender e os gestos estão em `prototypes/visual_base/tools/mosqueteiro_blender/`. Estão no jogo desde 25/12/2026. |
+| 25/12/2026 | **O Mosqueteiro entra no jogo como oponente:** você continua de Mago e escolhe na Roda, ou ele sai no sorteio da tela de título. J, Q, K, Monstro e Magia Numeral dele ainda não têm regra: os gestos já estão no jogo e só tocam quando cada um for liberado. O Golpe próprio dele está por decidir; até lá, a vida que ele tira usa o Coração. Na tela ele é 30% maior que no desenho original dos gestos. |
+| 25/12/2026 | **Efeito do Tiro de Cobertura (J do Mosqueteiro) = Ricochete:** a bala fura a carta descartada, que vai ao Cemitério, e quica até riscar metade de uma vaga ao lado da fileira de quem usou; o segundo tiro quica pelo outro lado e risca a outra metade, com um "+1". A vaga fica na mesa enquanto o reforço extra ainda pode ser posicionado e depois se apaga. Vale nas duas direções. |
+| 25/12/2026 | **Efeito da Rajada Reveladora (Q do Mosqueteiro) = Furo que se abre:** cada carta descartada vira um cartucho; cada bala fura o verso de um alvo, e o furo cresce até sobrar só a face, que fica revelada. A carta da sua mão vira de costas antes de levar o tiro. É um tiro para cada alvo, da esquerda para a direita, e todos ficam marcados desde o anúncio. Vale nas duas direções. |
+| 25/12/2026 | **Efeito do Tiro Certeiro (K do Mosqueteiro) = Bala que volta:** uma bala só atravessa a carta uma vez por carta contada, quicando nas beiradas da mesa, e o número riscado sobe a cada passagem (−1, −2, −3). Os furos e o "−N" ficam na carta, também no golpe, até ela ir para o Cemitério ou o marcador acabar. No golpe, o valor da carta muda para o valor com o marcador. Repetir na mesma carta continua a conta. Vale nas duas direções. |
+| 25/12/2026 | **Efeito da Recarga Rápida (Monstro do Mosqueteiro) = Cápsulas:** o Coringa cospe três cápsulas, que quicam pela mesa até a mão do oponente, e cada carta dela ganha um cartucho riscado. A marca vale para a mão inteira: quem sai da mão perde o cartucho e quem entra ganha um. Ela some quando o próximo J ou Q começa, ou no fim do turno; se a magia for anulada, a marca continua. O J e o Q tiram então as cartas da mão do oponente, com os mesmos efeitos de sempre. Vale nas duas direções. |
+| 25/12/2026 | **O reforço extra do Tiro de Cobertura leva um tiro:** quando a carta que o "+1" liberou é jogada, ela sobe da mão, o Mosqueteiro atira nela e ela quica nas bordas até cair no slot. O primeiro reforço do turno continua com o lançamento escolhido na Roda. Do seu lado, o tiro vem de baixo da tela. |
+| 25/12/2026 | **Efeito da Munição Infinita (Numeral do Mosqueteiro) = Tambor:** cada um dos oito tiros gira um dente de um tambor de nove câmaras; as cartas contadas saem do Cemitério como cartuchos e o enchem. Três dos ricochetes devolvem à mão as cartas do campo do oponente, um slot por vez. O tambor corre, trava e rola pela mão de quem usou, que abre um lugar tracejado por carta contada, com o "+N". A mão enche até o novo limite na Compra seguinte. Vale nas duas direções. |
+| 26/12/2026 | **Contador do Mosqueteiro na tela = Tambor pequeno ao lado do baralho:** um número só, a soma dos 3 turnos (este e os dois anteriores). Cada carta descartada pelo J ou pelo Q, ao cair no Cemitério, vira um cartucho e gira o tambor um dente. Na virada do turno, os cartuchos do turno mais velho são cuspidos. São nove câmaras; acima de 9, só o número continua subindo. Só aparece para quem joga com o Mosqueteiro. Vale nas duas direções. |
+| 25/12/2026 | **A IA só usa o Tiro de Cobertura quando vai jogar o reforço extra:** primeiro ela gasta o reforço normal, confere se sobra carta para o extra e o joga logo depois do Valete, antes de qualquer outra coisa. |
+| 25/12/2026 | **Gestos do Anjo = os 15 do protótipo:** Parado, Pensando, três lançamentos, Susto, Venceu, Perdeu, Atacar, Receber dano e um para cada efeito dele (J, Q, K, Monstro e Magia Numeral). A Proteção Divina é o **brasão**; a ideia das asas juntas em escudo foi deixada de lado. |
+| 25/12/2026 | **O Anjo entra no jogo como oponente:** você continua de Mago e escolhe na Roda, antes de cada partida, se enfrenta a Besta ou o Anjo. |
+| 25/12/2026 | **Batalha do Anjo = Golpe por vida:** ele toca Atacar quando tira uma vida sua e Receber dano quando perde uma dele. Venceu e Perdeu ficam para o fim da partida. |
+| 25/12/2026 | **Magias do Anjo:** os cinco gestos já estão no jogo e só tocam quando cada magia for liberada. O efeito de cada uma ainda vai passar por protótipo. |
+| 25/12/2026 | **Efeito da Benção Divina (J do Anjo):** o Valete vira duas argolas de giz; o Ás sobe do baralho por dentro de uma e desce pela outra até a mão, planando com duas penas. Quando é o Anjo que usa, a segunda argola é a auréola dele. |
+| 25/12/2026 | **Efeito da Visão Celestial (Q do Anjo):** um facho de luz acha a carta e a ergue, revelada; se for J, Q, K ou Coringa, duas auréolas a trancam. Aprovado com uma mudança pedida pelo criador: o facho não passa pelas outras cartas, vai direto na que será revelada. A versão refeita foi aprovada no mesmo dia. |
+| 25/12/2026 | **Efeito do Reforço Angelical (K do Anjo):** o Rei vira o contorno de uma carta deitada, com asas e um +1, que passa pelos slots e pousa ao lado da fileira. |
+| 25/12/2026 | **Efeito da Proteção Divina (Monstro do Anjo):** a auréola sai do Coringa e vira o brasão, que bate na carta e se recolhe no selo de Proteção Divina; o contorno dourado fica no slot até o fim do turno. |
+| 25/12/2026 | **Efeito da Benção Eterna (Numeral do Anjo):** cada 3 devolve um slot do oponente e põe um aro num sol, que desce na mão de quem usou e abre mais um lugar, com o +1. |
+| 25/12/2026 | **As magias aprovadas do Anjo entram no jogo:** ele já usa Benção Divina, Reforço Angelical e Benção Eterna na partida. As três foram aprovadas também na partida. A Visão Celestial entrou depois delas e foi aprovada na partida no mesmo dia. |
+| 25/12/2026 | **Coringas no baralho da partida:** os 2 Coringas do baralho comum entram, para os dois jogadores, e com eles a Proteção Divina do Anjo. O Mago, o Anjo e o Mosqueteiro têm efeito de Monstro desenhado; falta o da Besta. O da Besta foi escolhido em 28/12/2026, e a tela do Coringa entrou no mesmo dia: eles estão ligados na partida. |
+| 25/12/2026 | **Coringa na Zona Monstro = lançamento equipado:** o Coringa sai da mão para a Zona Monstro com o lançamento escolhido na Roda, como as outras cartas. |
+| 25/12/2026 | **Efeito de Monstro é anunciado:** o nome dele é dito pela Voz, como em J, Q e K, sem reação e sem timer. |
+| 25/12/2026 | **Golpe próprio de cada personagem:** ao tirar uma vida, cada um bate do seu jeito. **Anjo:** Auréola (base), com Coluna de luz e Penas de extras. **Mago:** Círculo arcano (base), com Estrela e Raio de extras; o X riscado deixou de existir. **Besta:** só a Garra, que é só dela. O golpe de cada personagem se escolhe na **aba Golpe da Roda**. No menu Opções, "Golpe próprio" fica no lugar de Garra; Estilhaço e Coração continuam lá, iguais para todos. |
+| 24/12/2026 | **Entrada da Magia Numeral = Guilhotina (base):** uma a uma, as três cartas saltam da mão e param em pé no ar, cada uma acima do seu slot; sobem mais um pouco e despencam juntas, em um golpe só. |
+| 24/12/2026 | **Entrada extra da Magia Numeral = Por baixo da mesa:** as três cartas mergulham na mesa, correm por baixo dela como calombos e rompem para cima nos slots, antes de bater juntas. É uma alternativa à Guilhotina: o jogador escolhe qual das duas usar, antes da partida. |
+| 24/12/2026 | **Equipamento de efeitos:** antes da partida, o jogador equipa um efeito para cada tipo: lançamento da carta, chegada ao slot, Magia Numeral, fonte e outros futuros. Cada efeito vale para o personagem escolhido ou, se for universal, para todos. A fonte é universal. A tela é a **Roda** (escolhida entre três): cinco abas (Lançamento, Chegada, Magia Numeral, Fonte e Golpe) mostram o que está equipado, as opções da aba aberta giram numa roda e a do alto é a equipada; cada escolha se demonstra na mesa. Abre antes de cada partida, inclusive na revanche. Lançamento e Chegada saíram do menu Opções: só se escolhem na Roda. |
+| 24/12/2026 | **Efeito da Visão Arcana = Olho:** as três cartas se fundem numa linha, que se abre num olho gravado, com a estrela do verso das cartas do Mago na pupila. Ele olha para o campo do oponente, e as cartas voltam para a mão; depois percorre a mão, e cada carta se revela quando é vista. Fecha, e as três vão para o Cemitério. Onda, Números e Mesa que tomba foram descartadas porque não têm nada de visão nem de arcano; o processo está em [mesa-que-tomba.md](prompts/mesa-que-tomba.md) e [onda-e-numeros.md](prompts/onda-e-numeros.md). |
 | 24/12/2026 | **Piromante:** os efeitos dele usarão a ideia do Cometa e dos Três dardos, as outras duas opções do K do Mago: [receita dos dois](prompts/misseis-magicos.md). |
 | 23/12/2026 | O círculo rotatório de runas não foi usado no anúncio e ficou guardado para uso futuro: [prompt do círculo arcano](prompts/circulo-arcano.md). |
 
@@ -609,7 +664,7 @@ O que ainda aparece em telas ou documentos do original e **não vale**:
 
 Os comportamentos de P-03 a P-12 foram confirmados executando o motor original. Até você responder, o GDD só registra o que o jogo faz hoje.
 
-P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre carta Trancada (ver [Mudanças em relação ao original](#mudanças-em-relação-ao-original)). De P-03 a P-12, nenhuma afeta Mago, Besta ou Anjo entre si. A P-15 afeta: veio da sequência de ativação das magias, em 23/12/2026. A P-13 (arrastar a magia até o alvo continua valendo) e a P-14 (o aviso com timer é a Pausa após magias) foram respondidas no mesmo dia.
+P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre carta Trancada (ver [Mudanças em relação ao original](#mudanças-em-relação-ao-original)). De P-03 a P-12, nenhuma afeta Mago, Besta ou Anjo entre si. A P-15 (o efeito de Monstro é anunciado, sem reação) foi respondida em 25/12/2026. A P-13 (arrastar a magia até o alvo continua valendo) e a P-14 (o aviso com timer é a Pausa após magias) foram respondidas no mesmo dia.
 
 - **P-03 · Proteção Divina.** Não bloqueia a Rajada Reveladora nem o −1 do Crioescudo. No Roubo Flamejante, o jogo sempre verifica o slot 1, não o slot da carta. Deve bloquear os três?
 - **P-04 · Broto no empate.** Você pediu que ele só saísse "se for derrotado", e a tela de Regras diz que o empate o mantém. Hoje o empate o destrói. Deve ficar?
@@ -621,4 +676,3 @@ P-01 e P-02 foram respondidas em 22/12/2026, assim como a parte da P-10 sobre ca
 - **P-10 · Reagir com carta congelada.** Hoje pode, embora ela não possa ser ativada. Deve poder?
 - **P-11 · Criogênese.** O texto fala em congelar "a próxima magia" comprada; o jogo congela todas as do turno. Qual vale?
 - **P-12 · Bola de Fogo em slot vazio.** Hoje pode ser mirada e é gasta sem efeito. Deve ser impedida?
-- **P-15 · Anúncio do efeito de Monstro.** Ele não aceita reação. Também é anunciado como as magias J, Q e K? (A parte da Magia Numeral foi respondida em 24/12/2026: é anunciada, sem reação e sem timer.)

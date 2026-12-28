@@ -1,0 +1,25 @@
+{
+ "fica": [],
+ "antes": [
+  4,
+  65.58
+ ],
+ "depois": [
+  4,
+  65.58
+ ],
+ "testes": [
+  [
+   "fix_pop_smooth",
+   7,
+   7,
+   "sai: alertas 4 > 4, nota 65.6 > 66.0"
+  ],
+  [
+   "fix_pop_smooth",
+   16,
+   16,
+   "batida: nao mexe"
+  ]
+ ]
+}

@@ -34,10 +34,13 @@ var desk := 1408.0              ## topo do seu painel, em pixels: abaixo dele o 
 
 
 ## Leva a carta de onde esta ate "to", que e a posicao final dela, deitada no slot. "flick" e o puxao de
-## quem lancou, na tela: direcao e forca, de 0 a 1.
-func play(card: Card, to: Transform3D, launch: int, landing: int, flick := Vector2.ZERO) -> void:
+## quem lancou, na tela: direcao e forca, de 0 a 1. "way", se houver, faz o voo no lugar do lancamento escolhido.
+func play(card: Card, to: Transform3D, launch: int, landing: int, flick := Vector2.ZERO, way := Callable()) -> void:
 	var from := card.global_transform
 	var enter := _entry(landing, to)
+	if way.is_valid():
+		launch = -1
+		await way.call(enter)
 	match launch:
 		0: await _graze(card, from, enter, to, landing, flick)
 		1:
@@ -93,7 +96,7 @@ func _outline(to: Transform3D, size: float, ink: Color, time: float, from: float
 
 ## Contorno ou anel riscado na mesa: passa por cima da onda e acaba na borda.
 func _ring(at: Vector3, size: float, ink: Color, time: float, from: float, to: float, params := {}) -> void:
-	params["border"] = Arena.HALF
+	params["border"] = Arena.HALF if absf(at.x) < Arena.HALF.x else Vector2(99, 99)  # a Zona Monstro fica fora da mesa
 	if not params.has("front"):
 		params["front"] = 0.8
 	fx.ring(at, size, ink, time, true, from, to, params)
@@ -105,6 +108,9 @@ func _pose(card: Card, pos: Vector3, rot: Quaternion, size: float) -> void:
 
 ## No comeco a sua carta ainda passa por cima da mao.
 func _lead(card: Card, t: float, front := Card.FLYING) -> void:
+	if card.leads:
+		card.front = OVER_ALL + 1.0 if t < 0.45 else front
+		return
 	card.front = OVER_ALL if card.side == Kit.Side.MAGO and t < 0.30 else front
 
 
@@ -159,6 +165,8 @@ func _graze(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 	var near := Vector3.BACK * Arena.toward(side)
 	var v1 := (p1 - rig.to_px(end + near)) * lerpf(2.2, 0.8, minf(force * 2.0, 1.0))
 	var back := (rig.to_px(end + near) - p1).normalized() * clampf(430.0 - p0.distance_to(p1), 0.0, 270.0) * (1.0 - smoothstep(0.0, 0.35, force))
+	if card.thrust > 1200.0:
+		back = Vector2.ZERO  # ja vem embalada: nada de recuar
 	var skid := Vector2(minf(150.0, 380.0 - way * (p1.x - 540.0)) * way, -110.0) * smoothstep(0.05, 0.45, force)
 	# Puxao forte demais para a distancia perde o embalo mais cedo, para nao passar do slot.
 	var brake := clampf(0.5 * v0.length() / maxf(p0.distance_to(p1), 60.0), 2.0, 6.0)
@@ -352,7 +360,7 @@ func _swing(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 
 ## Velocidade com que a carta sai da mao, em pixels por segundo. A mao da Besta chicoteia: a dela conta menos.
 func _push(card: Card) -> Vector2:
-	return card.drift.limit_length(6000.0 if card.side == Kit.Side.MAGO else 1200.0)
+	return card.drift.limit_length(6000.0 if card.side == Kit.Side.MAGO else card.thrust)
 
 
 func _depth(p: Vector3) -> float:
@@ -456,7 +464,7 @@ func _comet(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 			state["tail"] = _beam(side)
 			state["across"] = _across(high, enter.origin)
 			fx.sfx("card-flip", 0.75, -4.0)
-		if (t > 0.05 and t < RISE) or t >= DIVE:
+		if (t > (0.12 if card.leads else 0.05) and t < RISE) or t >= DIVE:
 			for k in 4:
 				_pull_beam(state["tail"], pose.call(lerpf(state["last"], t, (k + 1) / 4.0)), state["across"])
 		state["last"] = t
@@ -525,12 +533,17 @@ func _stick(card: Card, to: Transform3D) -> void:
 
 ## Forca da batida, de 0 a 1. Carta revelada e Torre batem pelo valor; oculta bate sempre igual, para nao contar nada.
 static func weight(card: Card) -> float:
-	return clampf(0.12 + 0.11 * (card.value() - 2), 0.0, 1.0) if card.revealed else 0.3
+	return clampf(0.12 + 0.11 * (card.value() - 2), 0.0, 1.0) if _valued(card) else 0.3
+
+
+## O Coringa vai virado para cima, mas nao tem valor: bate como uma oculta.
+static func _valued(card: Card) -> bool:
+	return card.revealed and card.rank != 54
 
 
 ## Quanto ela se achata na mesa, em relacao a batida mais forte.
 static func _crush(card: Card) -> float:
-	return lerpf(0.35, 1.0, weight(card)) if card.revealed else 0.5
+	return lerpf(0.35, 1.0, weight(card)) if _valued(card) else 0.5
 
 
 ## Onda: bate de chapa, com a forca do valor dela. "rushing": ela ja vem caindo.
@@ -562,7 +575,7 @@ func _smack(card: Card, to: Transform3D) -> void:
 func _impact(card: Card, to: Transform3D) -> void:
 	var k := weight(card)
 	var at := to.origin + Vector3.UP * 0.05
-	if card.revealed and card.value() >= LOUD:
+	if _valued(card) and card.value() >= LOUD:
 		arena.wave(to.origin, 0.34 * k, HASTE)
 	_outline(to, lerpf(1.25, 1.7, k), Color.WHITE, 0.20 / HASTE, 0.45, lerpf(0.05, 0.12, k))
 	if k > 0.2:

@@ -19,6 +19,8 @@ var label := ""              ## como as regras a chamam, se ela veio da mao da B
 var _printed := false        ## e se ele ja aparece na face
 var id := -1                 ## a carta do motor de regras; -1 = ainda nao se sabe qual e
 var body := Node3D.new()
+var thrust := 1200.0         ## quanto do embalo de um oponente o voo aproveita, no maximo, em pixels por segundo
+var leads := false          ## sai da boca por cima de tudo, em vez de por tras dela
 var front := 0.0:           ## quantos metros ela vence, em profundidade, o que esta na frente dela
 	set(v):
 		if v != front:
@@ -38,6 +40,7 @@ var pull := Vector2.ZERO     ## quanto ela ja cedeu ao puxao, em pixels
 var tilt := 0.0              ## e para que lado ela pende, de -1 a 1
 var revealed := false        ## ja revelada: entra no campo com a face para cima
 var spot := Vector3.ZERO    ## centro do slot ou do monte: quem divide o mesmo salta como um corpo so
+var mates: Array[Card] = []    ## os outros reforcos do mesmo slot, quando esta e o primeiro deles
 var _rise := 0.0
 var _seen := Vector2.INF     ## onde ela estava na tela no quadro anterior
 var _rolled := 0.0
@@ -81,7 +84,7 @@ func become(said: String) -> void:
 	label = said
 	var ranks := CardData.LETTERS.values()
 	var parts := said.split("=")  # As transformado: "A♠=8"
-	var letter := parts[0].left(-1)
+	var letter := parts[0] if parts[0] in ranks else parts[0].left(-1)  # o Coringa nao tem naipe
 	var r: int = CardData.LETTERS.keys()[ranks.find(letter)] if letter in ranks else int(letter)
 	var face := face_of(r, CardData.SUITS.find(parts[0].right(1)))
 	rank = face[0]
@@ -95,7 +98,7 @@ func become(said: String) -> void:
 func conceal(on: bool) -> void:
 	concealed = on
 	_mats[0].set_shader_parameter("cell", _mats[1].get_shader_parameter("cell") if on else _face)
-	_mats[0].set_shader_parameter("to_rank", copied - 1.0)
+	_mats[0].set_shader_parameter("to_rank", copied - 1.0 - rank)  # contado a partir do numero dela na folha
 	_mats[0].set_shader_parameter("base", _face.y * Kit.ATLAS_COLS + _face.x if _printed and not on else -1.0)
 
 

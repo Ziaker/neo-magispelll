@@ -1,0 +1,32 @@
+"""Lancar 2, a aba: a carta sai da ponta do chapeu, que da a volta inteira e cai no lugar."""
+G = Gesto(dur=1.20, solta=.467, mola_aba=.8).carta("AbaE2", .07, alvo=0, volta=540, frente=.30)
+# mergulha a aba para pegar a carta
+G.k(.10, "corpo.z -.04 corpo.x .02", "vai")
+G.k(.20, "chapeu.gira -26 chapeu.z .10 corpo.gira -5 corpo.x .10 corpo.z .05 olhos.x -.08", "vai")
+G.k(.31, "chapeu.gira -31 chapeu.z .13 corpo.gira -6 corpo.x .12")
+# chicote: o corpo vai antes
+G.k(.42, "corpo.gira 9 corpo.x -.08 corpo.z -.07", "vai")
+G.k(.31, "olhoD.fecha 0")
+G.k(.42, "olhoD.fecha 1", "vai")
+G.k(.47, "chapeu.gira 26 chapeu.z .06", "entra")
+# a volta inteira, no ar
+G.k(.80, "chapeu.gira 372", "sai")
+G.k(.62, "chapeu.z .46", "sai")
+G.k(.80, "chapeu.z -.07", "entra")
+G.k(.93, "chapeu.gira 358 chapeu.z .02", "vai")
+G.k(1.02, "chapeu.gira 360 chapeu.z 0")
+G.k(1.02 + 1 / 60, "chapeu.gira 0", "salto")
+G.k(.52, "olhos.x -.08 olhos.z 0")
+G.k(.62, "olhos.x 0 olhos.z .05", "vai")
+G.k(.66, "olhoD.fecha 1")
+G.k(.76, "olhoD.fecha 0")
+G.k(.80, "corpo.gira 0 corpo.x 0 corpo.z 0 corpo.sz 1 corpo.sx 1 olhos.z .05")
+G.k(.86, "corpo.z -.08 corpo.sz .92 corpo.sx 1.05 olhos.z 0", "sai")
+G.k(1.02, "corpo.z .02 corpo.sz 1.01 corpo.sx 1", "vai")
+G.k(1.15, "corpo.z 0 corpo.sz 1")
+# o mosquete abre passagem e volta
+G.k(.10, "cano.gira 152 cano.x 0")
+G.k(.36, "cano.gira 196 cano.x .12", "vai")
+G.k(.56, "cano.gira 200")
+G.k(.92, "cano.gira 148 cano.x 0", "vai")
+G.k(1.10, "cano.gira 152")

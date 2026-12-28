@@ -86,7 +86,11 @@ func _shiver(card: Card, amount: float, time: float, growing := true) -> void:
 
 ## As cartas de um lado: a principal e, atras dela, o reforco atravessado. Carta, recuo, giro e tamanho.
 func _pair(cards: Array, extras: Array, side: int) -> Array:
-	return [[cards[side], 0.0, 0.0, 1.0], [extras[side], -0.10, PI * 0.5, 0.92]].filter(func(p): return p[0] != null)
+	var out := [[cards[side], 0.0, 0.0, 1.0], [extras[side], -0.10, PI * 0.5, 0.92]].filter(func(p): return p[0] != null)
+	if extras[side] != null:
+		for i: int in extras[side].mates.size():  # os outros reforcos, em leque atras do primeiro
+			out.append([extras[side].mates[i], -0.16 - 0.06 * i, PI * 0.5 + 0.30 * (i + 1), 0.92])
+	return out
 
 
 func _bring_forward(parts: Array, front: float) -> void:
@@ -120,6 +124,8 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 			# O reforco aparece inteiro, abaixo da principal, para dar tempo de ler o valor dele.
 			boosted = true
 			_flip_up(extras[side], _spot(APART * sx, -445.0), PI * 0.5, SIZE * 0.78)
+			for i: int in extras[side].mates.size():
+				_flip_up(extras[side].mates[i], _spot(APART * sx, -445.0 - 215.0 * (i + 1)), PI * 0.5, SIZE * 0.78)
 		var t := Tally.new().setup(rig, follow, side)
 		ui.add_child(t)
 		ui.move_child(t, 0)
@@ -132,7 +138,8 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 	if boosted:
 		for side in 2:
 			if extras[side] != null:
-				_to(extras[side], _spot(APART * (-1.0 if side == 0 else 1.0), 0.0, -0.10), _turn(0.0, PI * 0.5), SIZE * 0.92, 0.09, _fall)
+				for part: Array in _pair([null, null], extras, side):
+					_to(part[0], _spot(APART * (-1.0 if side == 0 else 1.0), 0.0, part[1]), _turn(0.0, part[2]), SIZE * 0.92, 0.09, _fall)
 		await fx.wait(0.09)
 		for side in 2:
 			if extras[side] != null:
@@ -143,6 +150,15 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 				fx.sfx("card-play", 0.8, -1.0)
 				rig.shake(0.08, 0.18)
 		await fx.wait(0.16)
+	# Um marcador muda o valor da carta: o numero dela vira o que ela vale agora.
+	var changed := [0, 1].filter(func(side: int) -> bool: return cards[side] != null and extras[side] == null and cards[side].value() != totals[side])
+	if not changed.is_empty():
+		for side: int in changed:
+			tallies[side].show_value(totals[side])
+			cards[side].squash(1.12, 1.12)
+			cards[side].tween_param("flash", 0.9, 0.0, 0.18)
+		fx.sfx("card-play", 0.8, -1.0)
+		await fx.wait(0.20)
 	return tallies
 
 

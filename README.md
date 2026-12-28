@@ -57,3 +57,17 @@ godot --headless --path . --script res://tools/ai_lab.gd -- --mode=replay --repl
 | `save_replays` | Salva todas as partidas em `debug/out/`. As que dão problema são salvas sempre |
 
 O laboratório acusa partida travada, ação ilegal proposta pela IA e carta perdida ou duplicada, e termina com erro se achar alguma.
+
+## Trabalhar na nuvem
+
+O repositório abre direto no [Claude Code na web](https://claude.ai/code). No começo de cada sessão, `.claude/settings.json` chama [tools/nuvem/prepara.sh](tools/nuvem/prepara.sh), que instala o Godot 4.7.2 para Linux, a tela virtual, o Vulkan por software e o ffmpeg, e importa o projeto. No PC ele não faz nada.
+
+```bash
+# vídeo de uma cena de debug, em debug/out/coringa.mp4 (o registro fica em coringa.log)
+bash tools/nuvem/filma.sh coringa demo=coringa rival=1
+
+# folha de quadros do vídeo, para conferir
+python3 tools/nuvem/folha.py debug/out/coringa.mp4 debug/out/coringa.jpg
+```
+
+As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.

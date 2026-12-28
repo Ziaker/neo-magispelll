@@ -1,0 +1,22 @@
+"""Lancar 1, o estilingue: a sobrancelha estica para cima com a carta no meio, ele fecha um olho para mirar e solta; ela fica vibrando."""
+G = Gesto(dur=1.15, solta=.433).gruda(1, .03, .433, "M", em=(0, -.34), entra=0, y=.70).lanca(1, volta=360)
+G.k(.03, "carta1.s 0")
+G.k(.12, "carta1.s 1", "sai")
+# puxa: o meio sobe com a carta, as pontas ficam presas; a cabeca recua e mira
+G.k(.02, "sob.fisga 0")
+G.k(.32, "sob.fisga 1.12 corpo.z -.12 corpo.tomba -9 corpo.y -.7", "vai")
+G.k(.26, "olhoE.fecha 1 olhoD.bravo .7 olhos.z -.06", "vai")
+G.k(.30, "boca.fecha .8 boca.x .03 sob.grossa .86", "vai")
+G.k(.385, "sob.fisga 1.18 corpo.z -.13 corpo.tomba -10 corpo.y -.75")
+# solta: o meio passa do lugar e a cabeca vai junto
+G.k(.445, "sob.fisga -.55", "entra")
+G.k(.47, "corpo.y .7 corpo.tomba 9 corpo.z -.06", "entra")
+G.k(.50, "sob.grossa 1.1 olhoE.fecha 1 olhoD.bravo .7 boca.fecha .8")
+G.k(.56, "sob.fisga .28", "vai")
+G.k(.67, "sob.fisga -.13", "vai")
+G.k(.78, "sob.fisga .06", "vai")
+G.k(.90, "sob.fisga 0", "vai")
+G.k(.62, "olhoE.fecha 0 olhos.bravo .8 boca.fecha 0 boca.largo .5", "vai")
+G.k(.78, "corpo.y 0 corpo.tomba 0 corpo.z .04", "vai")
+G.k(.86, "olhos.bravo .8 boca.largo .5 olhos.z 0")
+G.k(1.15, VOLTA + "corpo.z 0 olhos.bravo 0 boca.largo 0 boca.x 0", "vai")

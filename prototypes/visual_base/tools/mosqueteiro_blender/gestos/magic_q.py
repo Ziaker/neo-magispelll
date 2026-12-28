@@ -1,0 +1,20 @@
+"""Q, Rajada Reveladora: tres tiros varrendo da esquerda para a direita; depois arregala os olhos para ver o que apareceu."""
+G = Gesto(dur=2.1)
+G.k(.10, "corpo.z -.06 olhos.fecha .5", "vai")
+G.k(.32, "corpo.z .02 corpo.gira 4 corpo.x -.10 cano.gira 122 cano.mira 60 cano.x -.24 cano.z .02 olhos.x -.09", "vai")
+for i, (t, gg, x, cx) in enumerate(((.45, 122, -.24, -.10), (.72, 180, -.36, 0), (.99, 236, -.46, .10))):
+    G.k(t - .03, "cano.gira %d cano.x %.2f cano.z .02 cano.boca 1 corpo.x %.2f corpo.z .02 corpo.gira %d chapeu.z 0 olhos.x %.2f" % (gg, x, cx, 4 - 4 * i, .09 * (i - 1)), "vai" if i else "")
+    G.tiro(t)
+    G.k(t, "cano.boca 1 chapeu.gira %d" % (3 - 3 * i))
+    G.k(t + .055, "cano.z .22 cano.boca 1.35 corpo.z .12 chapeu.z .16 chapeu.gira %d" % (10 - 10 * i), "sai")
+G.k(1.18, "cano.z .02 cano.boca 1 corpo.z -.04 chapeu.z -.04 chapeu.gira -3", "vai")
+# o que apareceu?
+G.k(1.10, "olhos.fecha .5 olhos.arregala 0 olhos.x .09 cano.gira 236 cano.x -.46 cano.mira 60 corpo.x .10 corpo.gira -4")
+G.k(1.32, "olhos.fecha 0 olhos.arregala 1 olhos.x 0 corpo.x 0 corpo.gira 0 corpo.z .08 chapeu.z .10 chapeu.gira 0", "vai")
+G.k(1.40, "cano.gira 160 cano.x 0 cano.z -.10", "vai")
+G.k(1.46, "olhos.x 0")
+G.k(1.56, "olhos.x -.10 chapeu.gira 3", "vai")
+G.k(1.66, "olhos.x -.10")
+G.k(1.76, "olhos.x .10 chapeu.gira -3", "vai")
+G.k(1.84, "olhos.x .10 olhos.arregala .9 chapeu.z .09 corpo.z .07")
+G.k(2.1, "olhos.x 0 olhos.arregala 0 chapeu.z 0 chapeu.gira 0 corpo.z 0 cano.gira 152 cano.mira 63 cano.z 0")

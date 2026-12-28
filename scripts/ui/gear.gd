@@ -1,17 +1,31 @@
 class_name Gear
 extends CanvasLayer
-## A tela de efeitos, antes da partida. Quatro abas dizem o que esta equipado; as opcoes da aba aberta giram numa roda,
-## e a do alto e a equipada. Cada escolha se demonstra na propria mesa. Lancamento e chegada sao de cada personagem;
-## Magia Numeral e fonte valem para todos.
+## A tela de efeitos, antes da partida. No alto se escolhe contra quem jogar, e de quem sao os efeitos mostrados: os seus
+## ou os do oponente. Oito abas dizem o que esta equipado; as opcoes da aba aberta giram numa roda,
+## e a do alto e a equipada. Cada escolha se demonstra na propria mesa. Lancamento, chegada, golpe, magia, descarte e a contagem
+## do Coringa sao de cada personagem; Magia Numeral e fonte valem para todos.
 
 signal done
 
-## Nome, se e universal, e as opcoes: nome e lugar na folha de cartas.
+## Nome, se e universal, e as opcoes: nome e lugar na folha de cartas. As do golpe e as da magia mudam com o personagem
+## (Strikes.OWN e Swap.OWN).
 const CATS := [["Lançamento", false, [["Rasante", 55], ["Giro", 56], ["Cometa", 57]]],
 	["Chegada", false, [["Cravar", 58], ["Onda", 59], ["Redesenho", 60]]],
 	["Magia Numeral", true, [["Guilhotina", 61], ["Por baixo", 62]]],
-	["Fonte", true, [["Giz", 63], ["Barlow", 64], ["Fredoka", 65], ["Playfair", 66]]]]
-const HEROES := ["Mago", "Besta"]
+	["Fonte", true, [["Giz", 63], ["Barlow", 64], ["Fredoka", 65], ["Playfair", 66]]],
+	["Golpe", false, []],
+	["Magia", false, []],
+	["Descarte", false, [["Bolinha", 0], ["Aviãozinho", 1], ["Apagador", 2], ["Arremesso", 3]]],
+	["Coringa", false, [["Número", 0], ["Fichas", 1], ["Vela", 2]]]]
+enum {THROW, LANDING, NUMERAL, FONT, STRIKE, SPELL, TOSS, USES}
+const OWN := {THROW: 0, LANDING: 1, STRIKE: 2, SPELL: 3, TOSS: 4, USES: 5}  ## lugar em game.gear do que e de cada personagem
+const STRIKES := preload("res://assets/cards/golpes.png")  ## os desenhos dos golpes, na ordem de Strikes.TITLE
+const SPELLS := preload("res://assets/cards/magias.png")   ## e os das magias: os de Swap.OWN, um personagem depois do outro
+const TOSSES := preload("res://assets/cards/descartes.png")  ## e os dos descartes, na ordem de CATS
+const COUNTS := preload("res://assets/cards/contagem.png")  ## e os da contagem do Coringa, na ordem de Uses
+const RAGES := ["Cisão", "Rugido"]   ## o Monstro da Besta divide a aba Magia com o Q dela: um de cada fica equipado
+const RAGE := 6                       ## o lugar dele em game.gear
+const PITCH := 1046.0 / 8.0           ## de uma aba a outra
 const HUB := Vector2(540, 2350)       ## centro da roda, abaixo do pe da tela
 const RADIUS := 640.0
 const STEP := 0.40                    ## de uma opcao a outra, em radianos
@@ -19,11 +33,13 @@ const WHEEL_TOP := 1526.0
 const TAP := 24.0                     ## menos que isso de arraste e um toque
 
 var game: Node3D
-var hero := 0
+var hero := 0                         ## de quem sao os efeitos na tela: 0 = Mago, 1 = o oponente
 var cat := 0
+var _rages := false                   ## na aba Magia da Besta, a ultima escolha foi do Monstro
 var turn := 0.0                       ## a opcao que esta no alto
 var tabs: Array[Plate] = []
 var faces: Array[Plate] = []
+var foes: Array[Plate] = []           ## contra quem
 var tiles: Array[Tile] = []
 var go: Plate
 var showing := false                  ## uma demonstracao esta na mesa
@@ -37,6 +53,7 @@ var _rim := Control.new()
 var _tab_names: Array[Word] = []
 var _worn: Array[Word] = []
 var _stage: Array[Card] = []
+var _trade: SpellFx                   ## a magia que esta sendo demonstrada
 var _spin: Tween
 var _grab := Vector2.INF
 var _from := 0.0
@@ -46,28 +63,36 @@ class Word extends Control:
 	var text := ""
 	var fs := 40
 	var ink := Kit.CREAM
+	var room := INF              ## a letra encolhe para caber nesta largura
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
 		var w := Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(Kit.FONT, Vector2(-w * 0.5, fs * 0.33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+		var fit := floori(fs * minf(1.0, room / maxf(w, 1.0)))
+		w = Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x
+		draw_string(Kit.FONT, Vector2(-w * 0.5, fit * 0.33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit, ink)
 
 
-## Uma opcao: um desenho da folha de cartas.
+## Uma opcao: um desenho da folha de cartas, dos golpes ou das magias.
 class Tile extends Control:
-	var index := 0
+	var cell := Vector2.ZERO
+	var row: Texture2D           ## a folha propria, de uma fileira so; nula = a de cartas
 	var on := 0.0
 
-	func make(cell: int, wide: float, ink: Color, equipped: bool) -> Tile:
-		index = cell
+	func make(index: int, wide: float, ink: Color, equipped: bool, sheet: Texture2D = null) -> Tile:
+		row = sheet
+		cell = Vector2(index, 0) if row != null else Vector2(index % Kit.ATLAS_COLS, index / Kit.ATLAS_COLS)
 		size = Vector2(wide, wide / 0.7)
 		pivot_offset = size * 0.5
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		on = 1.0 if equipped else 0.0
-		material = Kit.material("folha", {"cell": Vector2(cell % Kit.ATLAS_COLS, cell / Kit.ATLAS_COLS), "ink": ink, "on": on})
+		material = Kit.material("folha", {"cell": cell, "grid": _grid(), "ink": ink, "on": on})
 		return self
+
+	func _grid() -> Vector2:
+		return Vector2(roundf(row.get_width() / (row.get_height() * 0.7)), 1) if row != null else Vector2(Kit.ATLAS_COLS, Kit.ATLAS_ROWS)
 
 	func equip(yes: bool) -> void:
 		var to := 1.0 if yes else 0.0
@@ -76,14 +101,15 @@ class Tile extends Control:
 			on = to
 
 	func _draw() -> void:
-		var cell := Kit.ATLAS.get_size() / Vector2(Kit.ATLAS_COLS, Kit.ATLAS_ROWS)
-		draw_texture_rect_region(Kit.ATLAS, Rect2(Vector2.ZERO, size), Rect2(Vector2(index % Kit.ATLAS_COLS, index / Kit.ATLAS_COLS) * cell, cell))
+		var sheet: Texture2D = row if row != null else Kit.ATLAS
+		var one := sheet.get_size() / _grid()
+		draw_texture_rect_region(sheet, Rect2(Vector2.ZERO, size), Rect2(cell * one, one))
 
 
 func setup(main: Node3D) -> Gear:
 	game = main
 	layer = 2
-	hero = game.role(0)
+	hero = 1 if game.foe_mago else 0
 	return self
 
 
@@ -97,18 +123,30 @@ func _ready() -> void:
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(group)
 	_rim.draw.connect(_draw_rim)
-	_word(_top, "Efeitos", Vector2(170, 70), 76, Kit.CREAM)
+	_word(_top, "Contra", Vector2(170, 70), 76, Kit.CREAM)
+	_word(_top, "Efeitos", Vector2(170, 182), 76, Kit.CREAM)
+	var names := Kit.HEROES.slice(1)
+	var wide := names.map(func(t: String) -> float: return Kit.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x + 44.0)
+	var spare: float = (670.0 - 14.0 * (names.size() - 1) - wide.reduce(func(sum: float, w: float) -> float: return sum + w)) / names.size()
+	var x := 370.0
+	for i in names.size():  # cada nome na sua largura, e a fila inteira sempre no mesmo espaco
+		foes.append(_plate(_top, names[i], Rect2(x, 28, wide[i] + spare, 84), 42, Kit.TONES[i + 1][1]))
+		foes[i].pressed.connect(func() -> void: switch_foe(i + 1))
+		foes[i].chosen = i + 1 == game.foe
+		x += wide[i] + spare + 14.0
 	for i in 2:
-		faces.append(_plate(_top, HEROES[i], Rect2(560 + 250 * i, 28, 230, 84), 42, Kit.ACCENT[i]))
+		faces.append(_plate(_top, Kit.HEROES[game.foe if i == 1 else 0], Rect2(560 + 250 * i, 140, 230, 84), 42, Kit.ACCENT[i]))
 		faces[i].pressed.connect(func() -> void: switch_hero(i))
 		faces[i].chosen = i == hero
-	go = _plate(_top, "Jogar", Rect2(20, 150, 1040, 104), 56, Kit.CREAM)
+	go = _plate(_top, "Jogar", Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
 	go.pressed.connect(leave)
 	for c in CATS.size():
-		tabs.append(_plate(_low, "", Rect2(20 + 262 * c, 1410, 254, 112), 34, ink(c)))
+		tabs.append(_plate(_low, "", Rect2(20 + PITCH * c, 1410, PITCH - 6.0, 112), 34, ink(c)))
 		tabs[c].pressed.connect(func() -> void: open(c))
-		_tab_names.append(_word(_low, CATS[c][0], Vector2(147 + 262 * c, 1440), 30, ink(c)))
-		_worn.append(_word(_low, "", Vector2(147 + 262 * c, 1487), 42, Kit.CREAM))
+		_tab_names.append(_word(_low, CATS[c][0], Vector2(17 + PITCH * (c + 0.5), 1440), 30, ink(c)))
+		_worn.append(_word(_low, "", Vector2(17 + PITCH * (c + 0.5), 1487), 42, Kit.CREAM))
+		_tab_names[c].room = PITCH - 26.0
+		_worn[c].room = PITCH - 26.0
 	get_viewport().size_changed.connect(_place)
 	_place()
 	_turn_table(hero)
@@ -146,8 +184,42 @@ func _word(on: Control, t: String, at: Vector2, fs: int, col: Color) -> Word:
 	return w
 
 
+## O personagem que esta na tela, e o que ele tem equipado.
+func _who() -> int:
+	return game.foe if hero == 1 else 0
+
+
+func _mine() -> Array:
+	return game.gear[_who()]
+
+
+## Quem tem dois efeitos na aba Magia tem duas escolhas nela.
+func _split() -> int:
+	return Swap.OWN[1].size() if _who() == 1 else 99
+
+
+## A opcao que fica no alto quando a aba se abre.
 func worn(c: int) -> int:
-	return game.gear[hero][c] if c < 2 else game.entrance if c == 2 else game.font
+	if c == SPELL and _rages and _who() == 1:
+		return _split() + _mine()[RAGE]
+	return _mine()[OWN[c]] if c in OWN else game.entrance if c == NUMERAL else game.font
+
+
+## Se esta opcao esta equipada.
+func on(c: int, i: int) -> bool:
+	if c == SPELL and _who() == 1:
+		return i == (_mine()[OWN[SPELL]] if i < _split() else _split() + _mine()[RAGE])
+	return i == worn(c)
+
+
+func choices(c: int) -> Array:
+	if c == SPELL:
+		var before: int = Swap.OWN.slice(0, _who()).reduce(func(sum: int, own: Array) -> int: return sum + own.size(), 0)
+		var names: Array = Swap.OWN[_who()] + (RAGES if _who() == 1 else [])
+		return range(names.size()).map(func(i: int) -> Array: return [names[i], before + i])
+	if c != STRIKE:
+		return CATS[c][2]
+	return Strikes.OWN[_who()].map(func(k: String) -> Array: return [Strikes.TITLE[k], Strikes.TITLE.keys().find(k)])
 
 
 func ink(c: int) -> Color:
@@ -168,12 +240,19 @@ func _draw_rim() -> void:
 func open(c: int, anim := true) -> void:
 	if _leaving:
 		return
+	if choices(c).is_empty():  # quem ainda nao tem golpe proprio, ou magia com mais de um efeito
+		c = THROW
+	if cat == STRIKE and c != STRIKE:
+		game.hush()
+	_cut()
 	cat = c
+	game.stand.visible = c == STRIKE  # o golpe se demonstra no rosto do oponente, ou sai dele
 	for t in tiles:
 		t.queue_free()
 	tiles.clear()
-	for i in CATS[c][2].size():
-		var t := Tile.new().make(CATS[c][2][i][1], 226, ink(c), i == worn(c))
+	var all := choices(c)
+	for i in all.size():
+		var t := Tile.new().make(all[i][1], 226, ink(c), on(c, i), {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}.get(c))
 		_low.add_child(t)
 		tiles.append(t)
 	_tell()
@@ -190,7 +269,9 @@ func _tell() -> void:
 		tabs[c].chosen = c == cat
 		tabs[c].color = ink(c)
 		_tab_names[c].ink = ink(c)
-		_worn[c].text = CATS[c][2][worn(c)][0]
+		var all := choices(c)
+		tabs[c].enabled = not all.is_empty()
+		_worn[c].text = all[worn(c)][0] if tabs[c].enabled else ""
 
 
 func _roll(to: float, time: float, trans := Tween.TRANS_BACK) -> void:
@@ -261,39 +342,68 @@ func drop(p: Vector2, canceled := false) -> void:
 
 
 func wear(i: int) -> void:
+	_cut()
 	_roll(i, 0.30)
-	for k in tiles.size():
-		tiles[k].equip(k == i)
 	game.fx.sfx("card-play", 1.1, -7.0)
 	match cat:
-		2:
+		NUMERAL:
 			game.entrance = i
 			game.numeral.entrance = i
-		3:
+		FONT:
 			game.wear_font(i)
 			for t in tiles:
 				t.queue_redraw()
 		_:
-			game.gear[hero][cat] = i
+			_rages = cat == SPELL and i >= _split()
+			if _rages:
+				_mine()[RAGE] = i - _split()
+			else:
+				_mine()[OWN[cat]] = i
+	for k in tiles.size():
+		tiles[k].equip(on(cat, k))
 	_tell()
 	game._show_options()
 	game._save()
-	if cat != 3 or _stage.is_empty():  # com cartas na mesa, os numeros delas ja mudaram
+	if cat != FONT or _stage.is_empty():  # com cartas na mesa, os numeros delas ja mudaram
 		_demonstrate()
 
 
 func switch_hero(who: int) -> void:
 	if _leaving or who == hero:
 		return
+	_cut()
 	hero = who
 	for i in 2:
 		faces[i].chosen = i == who
+	_sweep()
+	create_tween().tween_method(_turn_table, 1.0 - who, float(who), 0.25)
+	open(0)
+
+
+## Outro oponente: a mesa, as cartas e a aba dele mudam de nome e de cor na hora.
+func switch_foe(who: int) -> void:
+	if _leaving or who == game.foe:
+		return
+	_cut()
+	game.hush()
+	game.meet(who)
+	game._save()
+	for i in foes.size():
+		foes[i].chosen = i + 1 == who
+	faces[1].text = Kit.HEROES[who]
+	faces[1].color = Kit.ACCENT[1]
+	_turn_table(hero)
+	if hero == 1:
+		_sweep()
+	open(cat, hero == 1)
+
+
+## A demonstracao que esta na mesa ja nao e de quem esta na tela.
+func _sweep() -> void:
 	if showing:
 		_stale = true
 	else:
 		_clear_stage()
-	create_tween().tween_method(_turn_table, 1.0 - who, float(who), 0.25)
-	open(0)
 
 
 ## 0 = a mesa como na partida; 1 = as duas cores trocadas de lado.
@@ -314,11 +424,16 @@ func _demonstrate() -> void:
 	while _again and not _leaving:
 		_again = false
 		_clear_stage()
-		Kit.swapped = hero == 1
-		if cat == 2:
-			await _show_numeral()
-		else:
-			await _show_throw()
+		Kit.swapped = hero == 1 and cat != STRIKE
+		match cat:
+			NUMERAL: await _show_numeral()
+			SPELL when _who() == 0: await _show_illusion()
+			SPELL when _rages: await _show_rage()
+			SPELL: await _show_swap()
+			USES: await _show_uses()
+			TOSS: await _show_toss()
+			STRIKE: await game.rehearse(0, [1 if _who() == game.role(0) else 0])
+			_: await _show_throw()
 	Kit.swapped = false
 	showing = false
 	if _stale:
@@ -348,7 +463,7 @@ func _card(rank: int, suit: int, px: Vector2) -> Card:
 func _show_throw() -> void:
 	var c := _card(9, 3, Vector2(540, 1600))
 	c.spot = Arena.slot_pos(0, 1)
-	await game.throws.play(c, game.slot_xf(0, 1, false, true), game.gear[hero][0], game.gear[hero][1])
+	await game.throws.play(c, game.slot_xf(0, 1, false, true), _mine()[0], _mine()[1])
 
 
 func _show_numeral() -> void:
@@ -358,18 +473,123 @@ func _show_numeral() -> void:
 	await game.numeral.rehearse(cards)
 
 
+## A magia da Besta, do lado de ca: a carta do slot do outro e a numeral do Cemiterio trocam de lugar.
+func _show_swap() -> void:
+	var magic := _card(11, 0, Vector2(540, 1050))
+	var prey := _card(8, 3, Vector2.ZERO)
+	var numeral := _card(4, 1, Vector2.ZERO)
+	prey.side = 1
+	prey.param("ink", Kit.hot(1, 0.0))
+	prey.spot = Arena.slot_pos(1, 1)
+	prey.global_transform = game.slot_xf(1, 1, false, true)
+	prey.lie_down(Arena.CARD_Y)
+	numeral.spot = Arena.GRAVE
+	numeral.global_transform = Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * Arena.PILE), Arena.GRAVE + Vector3.UP * game._stack(0))
+	numeral.lie_down(numeral.global_position.y)
+	var it := Swap.make(_mine()[OWN[SPELL]])
+	await _perform(it, it.swap.bind(game, magic, prey, numeral, 1, 1))
+	game.field[1].fill(null)
+	game.grave.clear()
+
+
+## O Monstro da Besta: a carta do slot do meio dobra.
+func _show_rage() -> void:
+	var joker := _card(54, 0, Voice.ASIDE)
+	joker.global_transform = game.rig.goal * Transform3D(Basis().scaled(Vector3.ONE * 190.0 * Rig.HALF / 540.0 * Voice.DEEP), game.rig.at(Voice.ASIDE, Voice.DEEP))
+	var pet := _card(8, 3, Vector2.ZERO)
+	pet.spot = Arena.slot_pos(0, 1)
+	pet.global_transform = game.slot_xf(0, 1, false, true)
+	pet.lie_down(Arena.CARD_Y)
+	var it := Rage.of(_mine()[RAGE])
+	await _perform(it, it.roar.bind(game, joker, pet))
+
+
+## A contagem do Coringa: ele chega a Zona Monstro e gasta os tres usos. Outra escolha a interrompe entre um e outro.
+func _show_uses() -> void:
+	var joker := _card(54, 0, Vector2(540, 1600))
+	var count := Uses.new().setup(joker, game.fx, _mine()[OWN[USES]])
+	joker.spot = Arena.monster_pos(0)
+	await game.throws.play(joker, game.monster_home(0), _mine()[0], _mine()[1])
+	count.arrive()
+	for i in 4:
+		await game.fx.wait(0.85)
+		if _again or _leaving or _stale:
+			return
+		if i < 3:
+			count.spend(i + 1)
+
+
+## O descarte: tres cartas saem de baixo, como de uma mao, e acabam no Cemiterio.
+func _show_toss() -> void:
+	var cards: Array[Card] = []
+	for i in 3:
+		cards.append(_card([4, 10, 7][i], [1, 0, 3][i], Vector2(370 + 170 * i, 1330)))
+	var it := Toss.of(_mine()[OWN[TOSS]])
+	await _perform(it, it.throw.bind(game, 0, cards))
+	game.grave.clear()
+
+
+## O Monstro do Mago: o 4 do seu slot copia o 9 do outro.
+func _show_illusion() -> void:
+	var joker := _card(54, 0, Voice.ASIDE)
+	joker.global_transform = game.rig.goal * Transform3D(Basis().scaled(Vector3.ONE * 190.0 * Rig.HALF / 540.0 * Voice.DEEP), game.rig.at(Voice.ASIDE, Voice.DEEP))
+	var source := _card(8, 0, Vector2.ZERO)
+	var target := _card(3, 1, Vector2.ZERO)
+	source.side = 1
+	source.param("ink", Kit.hot(1, 0.0))
+	for at: Array in [[source, 1, 0], [target, 0, 1]]:
+		at[0].spot = Arena.slot_pos(at[1], at[2])
+		at[0].global_transform = game.slot_xf(at[1], at[2], false, true)
+		at[0].lie_down(Arena.CARD_Y)
+	var it := Illusion.of(_mine()[OWN[SPELL]])
+	if it is Puppet:
+		it.room = 290.0  # o Coringa e a cruzeta ficam abaixo dos botões; a partida não muda
+	await _perform(it, it.mimic.bind(game, 0, joker, source, target, 9))
+
+
+## As cartas se desenham na mesa e a magia toca, se ninguem escolher outra antes.
+func _perform(it: SpellFx, play: Callable) -> void:
+	for c in _stage:
+		c.conceal(false)
+		c.tween_param("burn", 1.0, 0.0, 0.25)
+	_trade = it
+	await game.fx.wait(0.45)
+	if _trade == it:
+		await play.call()
+	elif is_instance_valid(it):
+		it.free()
+	if _trade == it:
+		_trade = null
+	for c in _stage:
+		game._held.erase(c)
+		c.visible = true
+
+
+## Outra escolha interrompe a magia que esta na mesa.
+func _cut() -> void:
+	var it := _trade
+	_trade = null
+	if it != null and it.is_inside_tree():
+		it.over = true
+		it.set_process(false)
+		it.finished.emit()
+		it.queue_free()
+
+
 ## Jogar: a tela some e a mesa volta a ser a da partida.
 func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	_cut()
+	game.hush()
 	var tw := create_tween().set_parallel()
 	for group: Control in [_top, _low, _rim]:
 		tw.tween_property(group, "modulate:a", 0.0, 0.25)
 	while showing:
 		await get_tree().process_frame
 	_clear_stage()
-	var back: int = game.role(0)
+	var back := 1 if game.foe_mago else 0
 	if hero != back:
 		create_tween().tween_method(_turn_table, float(hero), 0.0, 0.25)
 	await game.fx.wait(0.30)

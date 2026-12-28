@@ -242,7 +242,7 @@ func _land() -> void:
 func _lay() -> void:
 	var c := _spell
 	c.visible = true
-	c.param("burn", 0.0)
+	c.clean(0.0001)
 	c.param("glow", 0.0)
 	c.spot = Arena.GRAVE
 	var height: float = _game._stack(_game.grave.size())

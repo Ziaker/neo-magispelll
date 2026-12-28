@@ -1,12 +1,12 @@
 extends Node3D
-## A tela da partida, em rabisco: voce e o Mago, em primeira pessoa, contra a Besta.
+## A tela da partida, em rabisco: voce e o Mago, em primeira pessoa, contra a Besta, o Anjo ou o Mosqueteiro.
 ##
-## Quem manda e o motor de regras (scripts/core): a tela pede cada jogada a ele e mostra o que aconteceu. A Besta
-## joga pela IA. Por enquanto o baralho so tem numerais, Ases e Valetes, e a Compra e automatica: as outras magias,
-## o J da Besta, o Monstro e a fase de Compra esperam o visual deles.
+## Quem manda e o motor de regras (scripts/core): a tela pede cada jogada a ele e mostra o que aconteceu. O oponente
+## joga pela IA. Por enquanto so se usa o que ja tem visual (drawn_magic e drawn_numeral de cada personagem), nao ha
+## Coringas no baralho e a Compra e automatica: o Monstro e a fase de Compra esperam o visual deles.
 
 enum View { HIGH, TILTED, LOW }
-enum Phase { BUSY, STRATEGY, PICK }
+enum Phase { BUSY, STRATEGY, PICK, DRAW }
 
 const VIEW_NAMES := ["Alta", "Inclinada", "Baixa"]
 ## Inclinacao em graus, distancia ate a borda de ca, altura dela na tela, e altura e distancia do inimigo.
@@ -32,7 +32,8 @@ const AWAY_FOE := Vector2(0.60, 1.80)
 const SAVE := "user://opcoes.cfg"
 
 var view := View.TILTED
-var gear := [[1, 1], [1, 1]]     ## efeitos do Mago e da Besta: lancamento e chegada
+var gear := [[1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0]]  ## na ordem de Kit.HEROES: lancamento, chegada, golpe, magia (o Monstro do Mago e o Q da Besta), descarte, contagem do Coringa e o Monstro da Besta
+var foe := 1                     ## quem voce enfrenta, na ordem de Kit.HEROES: 1 = Besta, 2 = Anjo, 3 = Mosqueteiro
 var entrance := 0                ## e os universais: entrada da Magia Numeral
 var font := 0                    ## e fonte
 var launch: int:
@@ -41,31 +42,54 @@ var launch: int:
 var landing: int:
 	get:
 		return gear[role(0)][1]
+var toss_by := 0                 ## o descarte da Compra: 0 = tocar e confirmar, 1 = arrastar ao Cemiterio
+var draw_by := 0                 ## e a compra: 0 = automatica, 1 = manual, no baralho
+var by_hand := true              ## a Compra espera por voce; nos roteiros antigos ela se resolve sozinha
+var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
 var _dresses := true             ## a tela de efeitos abre antes de cada partida
-var loss := 0                    ## versao de perder vida
+var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
 var rig := Rig.new()
 var arena := Arena.new()
 var fx := Fx.new()
 var throws := Throws.new()
 var combat := Combat.new()
-var enemy := Enemy.new()
+var enemy: Enemy
 var stand := Node3D.new()
 var holder := Node3D.new()       ## suporte da mao, preso a camera
 var hand: Array[Card] = []
 var field := [[null, null, null], [null, null, null]]
 var extra := [[null, null, null], [null, null, null]]
+var monsters: Array[Card] = [null, null]  ## os Coringas nas Zonas Monstro
+var uses := {}                   ## e quantos usos cada um ja gastou, na tela: Coringa -> Uses
+var summon: Card                 ## o seu Coringa levantado da Zona Monstro, a espera das escolhas
+var mirrored: Card               ## e a primeira escolha da Ilusao Arcana: a carta copiada
+var _float := 0.0                ## quanto ele esta acima da zona, de 0 a 1
 var lives := [3, 3]
 var points := [0, 0]
 ## A mao da Besta, sempre a vista abaixo do rosto: um leque fechado que se abre com o toque (da mesa nova).
 const FOE_CARD := 78.0           ## largura da carta na mao da Besta, em pixels
 const FOE_Y := 700.0             ## e a altura dela na tela
 const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o giro de uma carta para a outra
-const SAVED := ["view", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen"]
+const SAVED := ["view", "foe", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by"]
 const SPELL_TEXT := {"Destruição de Reforço": ["Escolha um slot do oponente que ainda não lutou.", "O reforço dele é destruído."],
 		"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
+	"Benção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
+	"Reforço Angelical": ["Neste turno, você pode posicionar", "mais uma carta horizontal."],
+	"Visão Celestial": ["Escolha uma carta oculta do oponente.", "Ela fica revelada. Se for J, Q, K ou Coringa, também trancada."],
+	"Recuperação Selvagem": ["Pegue até 2 numerais do Cemitério."],
+	"Troca Predatória": ["Troque a carta de um slot por uma numeral do Cemitério.", "A nova entra oculta.", "A antiga vai para o Cemitério."],
+	"Roubo Brutal": ["Troque uma carta oculta sua", "por uma oculta do oponente."],
+	"Ilusão Arcana": ["Copie o valor de uma carta revelada", "para uma numeral do seu campo."],
+	"Tiro de Cobertura": ["Descarte 1 carta da mão.", "Neste turno, cabe mais um reforço."],
+	"Rajada Reveladora": ["Descarte até 3 cartas da mão.", "Revele até a mesma quantidade do oponente."],
+	"Recarga Rápida": ["Neste turno, o próximo J ou Q", "descarta da mão do oponente, às cegas."],
+	"Tiro Certeiro": ["Uma carta do campo do oponente perde 1 por carta", "que suas magias descartaram neste turno e no anterior."],
+	"Proteção Divina": ["Escolha um slot seu.", "Neste turno, as magias do oponente não podem mirá-lo."],
+	"Fúria Selvagem": ["Escolha uma carta do seu campo.", "O valor dela dobra neste turno."],
 	"Substituição Arcana": ["Troque a carta de um slot por uma numeral.", "A nova entra revelada.", "A antiga volta para a mão do dono do slot."]}
+const LOCKED := "Trancada até a próxima Compra"
 const FOE_OPEN := 4.0            ## segundos que ela fica aberta depois do toque
 var foe_hand: Array[Card] = []
 var foe_open := 0.0
@@ -93,6 +117,7 @@ var pace := Pace.WAIT           ## o que o combate faz quando a escolha do slot 
 var pacer: Pace
 var numeral := Numeral.new()
 var keywords := Keywords.new()
+var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
 var _acting := false            ## o oponente esta no meio de uma jogada
 var _round := 0                 ## conta as Estrategias: a IA de uma que ja acabou se cala
@@ -113,12 +138,13 @@ var b_options: Plate
 var menu: Options
 var b_glossary: Plate
 var glossary: Glossary
-var wound := Wound.new()
+var wound := Strikes.new()
 var _samples := 0                ## conta as amostras de perder vida: so a ultima continua
 var _real_loss := false          ## falso quando e so amostra
 var b_ready: Plate
 var b_back: Plate
 var b_swap: Plate
+var b_toss: Plate               ## Descartar, enquanto ha cartas escolhidas na Compra
 var l_phase: Plate
 var toast: Plate
 var foe_tag: Plate               ## "Pronta", ao lado do leque da Besta
@@ -141,18 +167,24 @@ func _ready() -> void:
 		var kv := a.split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	_saves = not args.has("demo")
+	by_hand = _saves or args.has("mao")
+	toss_by = int(args.get("descarte", 0))
+	draw_by = int(args.get("compra", 0))
 	if _saves:
 		_load()
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
+	foe = int(args.get("rival", 1 if foe_mago else foe))
+	Kit.face(foe)
 	reactions = int(args.get("reactions", reactions))
 	pause = int(args.get("pause", pause))
 	for worn: Array in gear:
 		worn[0] = int(args.get("launch", worn[0]))
 		worn[1] = int(args.get("landing", worn[1]))
+		worn[5] = int(args.get("usos", worn[5]))
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
-	_dresses = args.get("demo", "efeitos") == "efeitos"
+	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo"]
 	if font > 0:
 		Kit.use_font(font)
 	var env := Environment.new()
@@ -192,8 +224,7 @@ func _ready() -> void:
 	combat.ui = ui
 	add_child(combat)
 	add_child(stand)
-	stand.add_child(enemy)
-	enemy.setup(rig)
+	_seat_foe()
 	_deck()
 	add_child(numeral.setup(self))
 	add_child(keywords.setup(self))
@@ -209,8 +240,18 @@ func _ready() -> void:
 	_new_match()
 	_status("Compra")
 	_sync()
+	var title: Title
+	if not args.has("demo") or args["demo"] == "titulo":
+		title = Title.new().setup(self, int(args.get("titulo", 0)))
+		add_child(title)
 	await fx.warm_up()
+	if title != null:
+		await title.play()  # Novo Jogo e Partida Rapida levam ao mesmo lugar ate as outras telas existirem
+		title.queue_free()
 	await _dress()
+	if engine.state.players[1].character != Characters.IDS[foe] and not foe_mago:  # escolhido agora, na tela de efeitos
+		_new_match()
+		_sync()
 	_draw_phase(0.8)
 
 
@@ -235,6 +276,7 @@ func _arrange() -> void:
 	pacer.position = Vector2(82, vs.y - PANEL - 192)
 	toast.place(Rect2(vs.x * 0.5 - 380, toast.position.y, 760, 104))
 	foe_tag.place(Rect2(vs.x * 0.5 + 230, FOE_Y + 42.0 + (vs.y - 1920.0) * 0.5, 170, 60))
+	b_toss.place(Rect2(vs.x * 0.5 - 200, vs.y - PANEL - 118, 400, 92))
 	throws.desk = _ref(vs.y - PANEL - 20.0)
 	_place_camera()
 
@@ -279,7 +321,7 @@ func _stand_xf() -> Transform3D:
 	if not Rig.seat.is_empty():
 		# Logo atras da borda de la, com o rosto na altura dos olhos de quem senta.
 		var tip := Basis(Vector3.RIGHT, -deg_to_rad(Rig.seat[2] * 0.80))
-		return Transform3D(tip, _view_xf() * rig.at(Vector2(540, FOE_Y - 85.0 - foe_face * 0.62), 11.4 * 310.0 / foe_face) - tip * enemy.anchor())
+		return Transform3D(tip, _view_xf() * rig.at(enemy.seat(Vector2(540, FOE_Y - 85.0 - foe_face * 0.62)), 11.4 * 310.0 / foe_face) - tip * enemy.anchor())
 	var v: Array = VIEWS[view]
 	var tilt := Basis(Vector3.RIGHT, -deg_to_rad(v[0] * 0.80))
 	# A distancia dela e contada a partir do campo: afastar voce nao a traz para perto da mesa.
@@ -337,6 +379,9 @@ func _interface(playable: bool) -> void:
 	b_back.pressed.connect(_take_back)
 	b_swap = _plate("Trocar", 38, true)
 	b_swap.pressed.connect(_start_swap)
+	b_toss = _plate("Descartar", 44, true)
+	b_toss.visible = false
+	b_toss.pressed.connect(_toss_marked)
 	_close_choice()
 	panels[0].material = _cut
 	b_ready.material = _cut
@@ -346,7 +391,8 @@ func _interface(playable: bool) -> void:
 	foe_tag.color = Kit.ACCENT[1]
 	foe_tag.visible = false
 	var rows := [[3, "Perder vida", Wound.NAMES],
-			[4, "Reações", ["Desligadas", "1", "2", "3"]], [5, "Pausa", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]]]
+			[4, "Reações", ["Desligadas", "1", "2", "3"]], [5, "Pausa", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]],
+			[6, "Descarte", ["Tocar", "Arrastar"]], [7, "Compra", ["Automática", "Manual"]]]
 	var distances := []
 	if Rig.seat.is_empty():  # sentado a mesa, a camera e uma so
 		rows.push_front([0, "Visão", VIEW_NAMES])
@@ -368,7 +414,6 @@ func _interface(playable: bool) -> void:
 	add_child(over)
 	wound.setup(Rect2())
 	wound.visible = false
-	wound.enemy = enemy
 	wound.rig = rig
 	wound.hit.connect(_on_wound)
 	over.add_child(wound)
@@ -404,16 +449,15 @@ func _open_panel() -> void:
 
 ## As opcoes so abrem quando o jogo espera por voce. Elas ficam no lugar da mao.
 func open_menu(on: bool) -> void:
-	if on and (phase == Phase.BUSY or _spell is Voice):
+	if on and (phase == Phase.BUSY or _spell is Voice or _spell is Beam):
 		return
 	if on:
 		open_glossary(false)
 	if not on and menu.visible:
 		_save()
-		_samples += 1
-		wound.stop()
-		_face(true)
+		hush()
 	selected = null
+	unmark()
 	_close_choice()
 	if phase == Phase.STRATEGY:
 		arena.clear_marks()
@@ -425,7 +469,7 @@ func open_menu(on: bool) -> void:
 
 ## O glossario ocupa o mesmo lugar das opcoes: um fecha o outro.
 func open_glossary(on: bool) -> void:
-	if on == glossary.visible or on and (phase == Phase.BUSY or _spell is Voice):
+	if on == glossary.visible or on and (phase == Phase.BUSY or _spell is Voice or _spell is Beam):
 		return
 	if on:
 		open_menu(false)
@@ -454,21 +498,45 @@ func _on_option(row: int, choice: int) -> void:
 		5:
 			pause = choice
 			_show_options()
+		6:
+			toss_by = choice
+			_show_options()
+		7:
+			draw_by = choice
+			_show_options()
+			if phase == Phase.DRAW:
+				_refill(0.0)  # de volta a automatica, a mao enche na hora
 
 
 ## Escolher como se perde vida mostra na hora: primeiro na Besta, depois em voce. Nenhuma vida sai.
 func _sample_loss(choice: int) -> void:
-	_samples += 1
-	var mine := _samples
-	wound.stop()
-	_face(true)  # a amostra cortada pode ter deixado so os cacos
 	loss = choice
 	_show_options()
+	rehearse(loss, [1, 0])
+
+
+## Corta a amostra que estiver no ar. Ela pode ter deixado so os cacos do rosto.
+func hush() -> void:
+	_samples += 1
+	wound.stop()
+	_face(true)
+
+
+## Mostra como cada um destes lados perde uma vida, sem que nenhuma saia.
+func rehearse(version: int, sides: Array) -> void:
+	hush()
+	var mine := _samples
 	_real_loss = false
-	for side in [1, 0]:
-		await wound.play(loss, side, false)
+	for side: int in sides:
+		var kind := _loss(side, version)
+		await _windup(side, kind)
 		if mine != _samples:
 			return
+		await wound.play(kind, side, false, _strike(side))
+		if mine != _samples:
+			return
+		if side == 1 and kind == 1:
+			enemy.mended()
 		_face(true)
 		await fx.wait(0.25)
 		if mine != _samples:
@@ -483,7 +551,7 @@ func _on_distance(who: int, value: float) -> void:
 
 
 func _show_options() -> void:
-	menu.show_values([view, launch, landing, loss, reactions, pause], away)
+	menu.show_values([view, launch, landing, loss, reactions, pause, toss_by, draw_by], away)
 
 
 func _save() -> void:
@@ -502,12 +570,17 @@ func _load() -> void:
 		gear = [before.duplicate(), before]  # guardados quando valiam para os dois
 		for k in SAVED:
 			set(k, file.get_value("opcoes", k, get(k)))
+		while gear.size() < Kit.HEROES.size():
+			gear.append([1, 1])  # guardados antes de este personagem chegar
+		for worn: Array in gear:
+			while worn.size() < 7:
+				worn.append(3 if worn.size() == 4 else 0)  # e antes de cada um ter o seu golpe e o efeito da sua magia
 
 
 func pick_versions(new_launch: int, new_landing: int, both := false) -> void:
-	gear[role(0)] = [new_launch, new_landing]
-	if both:
-		gear[role(1)] = [new_launch, new_landing]
+	for side in 2 if both else 1:
+		gear[role(side)][0] = new_launch
+		gear[role(side)][1] = new_landing
 	_show_options()
 
 
@@ -555,15 +628,18 @@ func _stack(i: int) -> float:
 
 func _new_match() -> void:
 	var config := MatchConfig.new()
-	config.characters.assign(["besta", "mago"] if foe_mago else ["mago", "besta"])
-	config.numerals_only = true  # e os Ases e Valetes
+	config.characters.assign(["besta", "mago"] if foe_mago else ["mago", Characters.IDS[foe]])
+	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
-	# A Magia Numeral da Besta ainda nao tem visual: so o Mago guarda cartas para a dele.
-	ai = AiPlayer.new(engine, 1, {} if foe_mago else {"numeral_reserve_at": 99})
+	# Quem ainda nao tem a sua Magia Numeral desenhada nao guarda cartas para ela.
+	ai = AiPlayer.new(engine, 1, {} if engine.rules_of(1).drawn_numeral else {"numeral_reserve_at": 99})
 	if script_ranks.has("hand"):
 		Demo.rig(engine, 0, script_ranks["hand"])
 	turn = engine.state.turn
+	for side in 2:
+		if not rounds[side].is_inside_tree():
+			rounds[side].setup(self, side)
 	lives = [engine.state.players[0].lives, engine.state.players[1].lives]
 	points = [0, 0]
 
@@ -577,9 +653,37 @@ func _dress() -> void:
 		screen.queue_free()
 
 
-## Quem joga daquele lado: 0 = Mago, 1 = Besta.
+## Quem joga daquele lado, na ordem de Kit.HEROES.
 func role(side: int) -> int:
-	return 1 - side if foe_mago else side
+	return foe if (side == 0) == foe_mago else 0
+
+
+## Poe do outro lado da mesa quem voce vai enfrentar.
+func _seat_foe() -> void:
+	enemy = [null, Beast, Angel, Musketeer][foe].new()
+	stand.add_child(enemy)
+	enemy.setup(rig)
+	wound.enemy = enemy
+
+
+## Troca de oponente entre as partidas: o rosto, o nome e tudo o que tem a cor dele.
+func meet(who: int) -> void:
+	if who == foe:
+		return
+	foe = who
+	Kit.face(who)
+	enemy.queue_free()
+	_seat_foe()
+	stand.global_transform = _stand_xf()
+	_give_room(true)
+	for p: Plate in panels:
+		p.redo()  # os coracoes riscados tem a cor de quem os tirou
+	panels[1].color = Kit.ACCENT[1]
+	foe_tag.color = Kit.ACCENT[1]
+	arena.tint()
+	for c: Card in get_tree().get_nodes_in_group("cards"):
+		if c.side == 1:
+			c.param("ink", Kit.ACCENT[1])
 
 
 func wear_font(i: int) -> void:
@@ -592,31 +696,341 @@ func wear_font(i: int) -> void:
 	glossary.wear_font()
 
 
-## Compra automatica: os dois enchem a mao e a Estrategia comeca.
+## Compra automatica: os dois enchem a mao, o oponente usa a magia de Compra que tiver e a Estrategia comeca.
 func _draw_phase(time: float) -> void:
+	if by_hand:
+		await _draw_by_hand(time)
+		return
+	await _draw_up(time)
+	if not script_ranks.has("hold"):
+		await _foe_blesses()
+		while await _draw_up(0.0):  # magia anulada: as duas maos perderam uma carta, e ainda e a Compra
+			await _foe_blesses()
 	for p in 2:
-		engine.apply({"type": "draw", "player": p, "count": PlayerState.BASE_HAND_LIMIT})
 		engine.apply({"type": "ready", "player": p, "value": true})
-	_status("Compra")
-	var had := [hand.size(), foe_hand.size()]
-	_foe_draws(engine.state.players[1].hand.size() - foe_hand.size())
-	for i in range(had[1], foe_hand.size()):  # sob a Visao Arcana elas ja chegam reveladas
-		var card := engine.state.players[1].hand[i - foe_hand.size()]
-		if card.revealed:
-			_unmask(foe_hand[i], card)
-			foe_hand[i].revealed = true
-			foe_hand[i].conceal(false)
-	_fill(engine.state.players[0].hand.filter(func(card: CardData): return hand.all(func(c: Card): return c.id != card.id)))
-	time = maxf(time, deal(hand.size() - had[0], foe_hand.size() - had[1]))
-	_sync()
-	await fx.wait(time)
 	if not script_ranks.has("fight"):
 		_strategy()
 
 
+## Enche as duas maos. Falso quando ninguem comprou nada.
+## "who" diz de quem e a vez de comprar e "count", ate quantas.
+func _draw_up(time: float, who := [0, 1], count := 99, quick := false) -> bool:
+	var since := engine.events.size()
+	for p: int in who:
+		engine.apply({"type": "draw", "player": p, "count": mini(count, engine.state.players[p].hand_limit())})
+	_status("Compra")
+	var had := [hand.size(), foe_hand.size()]
+	var torn := _burned(since)
+	# As que a Furia Sanguinaria ja descartou tambem chegam, e so depois sao rasgadas.
+	var row: Array[CardData] = _as_drawn(1, since, torn[1])
+	_foe_draws(row.size() - foe_hand.size())
+	for i in range(had[1], foe_hand.size()):  # sob a Visao Arcana elas ja chegam reveladas
+		var card := row[i]
+		if torn[1].has(card):
+			_unmask(foe_hand[i], card)
+		elif card.revealed:
+			_unmask(foe_hand[i], card)
+			foe_hand[i].revealed = true
+			foe_hand[i].conceal(false)
+	_fill(_as_drawn(0, since, torn[0]).filter(func(card: CardData): return hand.all(func(c: Card): return c.id != card.id)))
+	var drew: bool = hand.size() > had[0] or foe_hand.size() > had[1]
+	time = maxf(time, deal(hand.size() - had[0], foe_hand.size() - had[1], quick))
+	_sync()
+	await fx.wait(time)
+	if not (torn[0] + torn[1]).is_empty():
+		await _tear(torn)
+		await _draw_up(0.0, who)  # quem as perdeu compra de novo ate encher a mao
+	return drew
+
+
+# --------------------------------------------------------- a Compra, por voce
+
+## A Compra jogada: cada um descarta ate 4 ocultas, compra ate encher a mao e marca Pronto, na ordem que quiser.
+func _draw_by_hand(time: float) -> void:
+	_status("Compra")
+	await _draw_up(time, [1] if draw_by == 1 else [0, 1])
+	phase = Phase.DRAW
+	_round += 1
+	marked.clear()
+	_update_ready()
+	if draw_by == 1 and engine.check({"type": "draw", "player": 0, "count": 1}) == "":
+		_say("Toque no baralho para comprar", -1, 1.6)
+	if not script_ranks.has("hold"):
+		_foe_draw()
+
+
+## O que ela faz na Compra: a magia de Compra que tiver, os descartes, as compras e o Pronto. Uma coisa por vez, e nunca por cima da sua.
+func _foe_draw() -> void:
+	var mine := _round
+	await fx.wait(0.7)
+	while mine == _round and phase == Phase.DRAW and not engine.state.players[1].ready:
+		while _flying > 0 or _spell != null or not _deals.is_empty() or dragging != null:
+			await get_tree().process_frame
+		if mine != _round or phase != Phase.DRAW:
+			return
+		var action: Dictionary = script_ranks["decide_draw"].call() if script_ranks.has("decide_draw") else ai.decide()
+		_acting = true
+		match action.get("type"):
+			"magic":
+				if engine.state.players[1].character == "besta":
+					await foe_recovers(action)
+				else:
+					await foe_grants(action)
+				await _refill(0.0, true)  # anulada, ela tira uma carta de cada mao
+				await fx.wait(0.4)
+			"discard":
+				await foe_discards(action)
+				await fx.wait(0.2)
+			"draw":
+				await _draw_up(0.0, [1])
+			_:
+				engine.apply({"type": "ready", "player": 1, "value": true})
+				foe_tag.pop(0.5)
+				fx.sfx("card-play", 0.7, -10.0)
+				_acting = false
+				_update_ready()
+				_leave_draw()
+				return
+		_acting = false
+
+
+## Com os dois prontos comeca a Estrategia.
+func _leave_draw() -> void:
+	if phase != Phase.DRAW or engine.state.phase == MatchState.Phase.DRAW:
+		return
+	_close_menus()
+	_let_go()
+	unmark()
+	phase = Phase.BUSY
+	_update_ready()
+	while _flying > 0 or _spell != null or not _deals.is_empty():
+		await get_tree().process_frame
+	_strategy()
+
+
+func _press_draw(p: Vector2) -> void:
+	if _spell != null:
+		return
+	var c := _hand_at(p)
+	if c == null:
+		var at := rig.unproject_position(Arena.DECK)
+		if draw_by == 1 and absf(p.x - at.x) < 120.0 and absf(p.y - at.y) < 130.0:
+			_draw_one()
+		return
+	if _deals.has(c) or _held.has(c):
+		return
+	var why := _why_not(c)
+	if why != "":
+		keywords.after(c, _say.bind(why, -1, 1.3))
+	elif toss_by == 1:
+		dragging = c
+	else:
+		keywords.after(c, _mark.bind(c))
+
+
+## Por que esta carta nao pode ser descartada agora; vazio = pode.
+func _why_not(c: Card) -> String:
+	if c in marked:
+		return ""
+	if engine.state.players[0].ready:
+		return "Você já está pronto"
+	match engine.check({"type": "discard", "player": 0, "cards": (marked + [c]).map(func(m: Card) -> int: return m.id)}):
+		"": return ""
+		"discard_limit": return "Só %d descartes por turno" % engine.config.discard_limit
+		"revealed_card": return "Carta revelada não se descarta"
+	return "Agora não"
+
+
+func _mark(c: Card) -> void:
+	if phase != Phase.DRAW or not c in hand:
+		return
+	if c in marked:
+		marked.erase(c)
+		c.tween_param("glow", 0.55, 0.0, 0.12)
+	else:
+		marked.append(c)
+		c.tween_param("glow", 0.0, 0.55, 0.12)
+	fx.sfx("card-flip", 1.3 if c in marked else 1.1, -12.0)
+	_update_ready()
+
+
+func unmark() -> void:
+	for c in marked:
+		if is_instance_valid(c):
+			c.tween_param("glow", 0.55, 0.0, 0.12)
+	marked.clear()
+	_update_ready()
+
+
+func _over_grave(p: Vector2) -> bool:
+	return (p + DRAG_LIFT).distance_to(rig.unproject_position(Arena.GRAVE)) < 210.0
+
+
+func _toss_marked() -> void:
+	if phase == Phase.DRAW and _spell == null and not marked.is_empty():
+		var cards: Array[Card] = []
+		cards.assign(hand.filter(func(c: Card) -> bool: return c in marked))
+		marked.clear()
+		_toss(cards)
+
+
+## O seu descarte: as regras primeiro, depois a animacao que voce equipou. Na compra automatica a mao enche assim que elas saem.
+func _toss(cards: Array[Card], dropped := false) -> void:
+	if engine.apply({"type": "discard", "player": 0, "cards": cards.map(func(c: Card) -> int: return c.id)}) != "":
+		return
+	for c in cards:
+		hand.erase(c)
+		c.param("glow", 0.0)
+	_sync()
+	await _throw_away(0, cards, dropped)
+
+
+func _throw_away(side: int, cards: Array[Card], dropped := false) -> void:
+	var it := Toss.of(gear[role(side)][4])
+	_flying += 1
+	_update_ready()
+	if side == 0:
+		it.old = cards
+		_refill(it.leaves())
+	await it.throw(self, side, cards, dropped)
+	_flying -= 1
+	_sync()
+	_update_ready()
+
+
+## A compra automatica depois de um descarte. "both" = a dela tambem.
+func _refill(delay: float, both := false) -> void:
+	_flying += 1
+	_update_ready()
+	if delay > 0.0:
+		await fx.wait(delay)
+	while _spell != null:
+		await get_tree().process_frame
+	var who: Array = ([0] if draw_by == 0 else []) + ([1] if both else [])
+	if phase == Phase.DRAW and engine.state.phase == MatchState.Phase.DRAW and not who.is_empty():
+		await _draw_up(0.0, who)
+	_flying -= 1
+	_update_ready()
+
+
+## Um toque no baralho, uma carta.
+func _draw_one() -> void:
+	if engine.state.players[0].ready:
+		_say("Você já está pronto", -1, 1.3)
+		return
+	match engine.check({"type": "draw", "player": 0, "count": 1}):
+		"": pass
+		"hand_full":
+			_say("Mão cheia", -1, 0.9)
+			return
+		_:
+			_say("Não dá para comprar agora", -1, 1.3)
+			return
+	_flying += 1
+	_update_ready()
+	await _draw_up(0.0, [0], 1, true)
+	_flying -= 1
+	_update_ready()
+
+
+## O descarte do oponente: as cartas saem do leque dela e se abrem, porque vao abertas para o Cemiterio.
+func foe_discards(action: Dictionary) -> void:
+	await enemy.calm()
+	var data: Array = action.cards.map(func(id: int) -> CardData: return engine.state.players[1].find_in_hand(id))
+	var error := engine.apply(action)
+	if error != "":
+		push_error("descarte recusado (%s): %s" % [error, action])
+		return
+	var cards: Array[Card] = []
+	for card: CardData in data:
+		var c := _foe_card(card.id)
+		foe_hand.erase(c)
+		_unmask(c, card)
+		cards.append(c)
+	_sync()
+	enemy.react()
+	await _throw_away(1, cards)
+
+
+## As cartas que a Furia Sanguinaria descartou desde "since", de cada jogador.
+func _burned(since: int) -> Array:
+	var out: Array = [[], []]
+	for e: Dictionary in engine.events.slice(since):
+		if e.type == "cards_burned":
+			for shown: Dictionary in e.cards:
+				var found := (engine.state.discard + engine.state.deck).filter(func(card: CardData) -> bool: return card.id == int(shown.id))
+				if not found.is_empty():
+					out[int(e.player)].append(found[0])
+	return out
+
+
+## A mao como ela ficou logo depois da compra, na ordem em que as cartas sairam do baralho, com as que ja foram descartadas.
+func _as_drawn(p: int, since: int, torn: Array) -> Array[CardData]:
+	var out: Array[CardData] = engine.state.players[p].hand.duplicate()
+	if torn.is_empty():
+		return out
+	var ids: Array = []
+	for e: Dictionary in engine.events.slice(since):
+		if e.type == "cards_drawn" and int(e.player) == p:
+			ids.append_array(e.cards.map(func(shown: Dictionary) -> int: return int(shown.id)))
+	var fresh_ones := out.filter(func(card: CardData) -> bool: return card.id in ids) + torn
+	out.assign(out.filter(func(card: CardData) -> bool: return not card.id in ids))
+	fresh_ones.sort_custom(func(a: CardData, b: CardData) -> bool: return ids.find(a.id) < ids.find(b.id))
+	out.append_array(fresh_ones)
+	return out
+
+
+## A Besta rasga as numerais acima de 6 que chegaram a mao de quem sofreu a Furia Sanguinaria.
+func _tear(torn: Array) -> void:
+	for p in 2:
+		var prey: Array[Card] = []
+		for card: CardData in torn[p]:
+			var c: Card = null
+			for v: Card in hand if p == 0 else foe_hand:
+				if v.id == card.id:
+					c = v
+			if c == null and p == 1:  # voltou oculta do campo: a tela ainda nao sabia que carta era
+				var blank := foe_hand.filter(func(v: Card) -> bool: return v.id < 0 and not v in prey)
+				if not blank.is_empty():
+					c = blank[-1]
+					_unmask(c, card)
+			if c != null:
+				_coming_back.erase(c)
+				_deals.erase(c)
+				prey.append(c)
+		if prey.is_empty():
+			continue
+		if dragging in prey:
+			_let_go()
+		if selected in prey:
+			selected = null
+		_flying += 1
+		_update_ready()
+		var claws := Shred.new()
+		_spell = claws
+		await claws.rip(self, 1 - p, prey)
+		_spell = null
+		_flying -= 1
+		_sync()
+		_update_ready()
+
+
+## O J do Anjo e o da Besta sao da Compra. Com dois na mao, o Anjo usa os dois; a Besta, so se ainda couber carta.
+func _foe_blesses() -> void:
+	var action := ai.decide()
+	while action.get("type") == "magic":
+		if engine.state.players[1].character == "besta":
+			await foe_recovers(action)
+		else:
+			await foe_grants(action)
+		await fx.wait(0.4)
+		action = ai.decide()
+
+
 ## As ultimas "mine" da sua mao e as ultimas "foes" da dela saem do baralho em um maco so. O seu abre em leque diante
 ## de voce, vira uma carta apos a outra e desce para a mao; o dela abre ja no lugar. Devolve quanto isso dura.
-func deal(mine: int, foes: int) -> float:
+## "quick" = a que voce puxou com um toque: vem direto para a mao.
+func deal(mine: int, foes: int, quick := false) -> float:
 	var last := 0.0
 	for side in 2:
 		var row: Array[Card] = hand if side == 0 else foe_hand
@@ -625,8 +1039,8 @@ func deal(mine: int, foes: int) -> float:
 			var i := row.size() - n + o
 			var c := row[i]
 			var top := Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * 0.76), Arena.DECK + Vector3.UP * (_stack(6) + 0.02 * (n - o)))
-			var end: float = DEAL_DROP + 0.03 * o + 0.42 if side == 0 else DEAL_PACK + 0.34
-			_deals[c] = {"t0": _time, "o": o, "n": n, "from": rig.goal.affine_inverse() * top, "end": end, "heard": false}
+			var end: float = 0.50 if quick else DEAL_DROP + 0.03 * o + 0.42 if side == 0 else DEAL_PACK + 0.34
+			_deals[c] = {"t0": _time, "o": o, "n": n, "from": rig.goal.affine_inverse() * top, "end": end, "heard": false, "quick": quick}
 			c.front = HAND_FRONT if side == 0 else Card.FLYING
 			last = maxf(last, end + 0.15)
 			_deal_step(c, i)
@@ -653,6 +1067,13 @@ func _deal_step(c: Card, i: int) -> void:
 
 
 func _deal_mine(c: Card, d: Dictionary, t: float, goal: Transform3D) -> Transform3D:
+	if d.quick:
+		var q := smoothstep(0.0, 0.50, t)
+		if t > 0.16 and not d.heard:
+			d.heard = true
+			fx.sfx("card-flip", 1.1, -11.0)
+		c.param("bend", 0.14 * sin(PI * q))
+		return _bow(_seen(d.from), _seen(goal), Vector2(60, -300), Vector2(-60, -330), q, smoothstep(0.08, 0.40, t))
 	var k: float = d.o - (d.n - 1) * 0.5
 	var depth: float = HAND_DEPTH - 0.02 * Rig.FAR * (d.o + 1)
 	var wide := HAND_SCALE / HAND_DEPTH * 0.95
@@ -707,6 +1128,9 @@ func _bow(a: Array, b: Array, ha: Vector2, hb: Vector2, u: float, turn: float) -
 func _fill(cards: Array) -> void:
 	if cards.is_empty():
 		return
+	for old: Variant in uses.keys():
+		if not is_instance_valid(old):
+			uses.erase(old)
 	for card: CardData in cards:
 		var face := Card.face_of(card.rank, card.suit)
 		var c := Card.new().setup(face[0], face[1], 0)
@@ -717,6 +1141,8 @@ func _fill(cards: Array) -> void:
 		holder.add_child(c)
 		c.position = Vector3(-1.6, -2.4, -HAND_DEPTH)
 		c.scale = Vector3.ONE * HAND_SCALE
+		if _places(c) and gear[role(0)][5] == Uses.NUMBER:  # o numero ja aparece na mao
+			uses[c] = Uses.new().setup(c, fx, Uses.NUMBER, card.monster_uses)
 		hand.append(c)
 	fx.sfx("card-flip", 1.0, -10.0)
 
@@ -754,6 +1180,8 @@ func _hand_xf(i: int) -> Transform3D:
 	var pos := Vector3(k * step, -half + 0.36 - k * k * 0.0075, -HAND_DEPTH + i * 0.012 * Rig.FAR)
 	var rot := -k * 0.035
 	pos.y += (0.082 + k * k * 0.0030) * numeral.raised(hand[i])
+	if hand[i] in marked:
+		pos.y += 0.09 + k * k * 0.0050
 	if hand[i] == selected:
 		pos += Vector3(0, 0.13, 0.12)
 		rot = 0.0
@@ -772,6 +1200,9 @@ func _process(delta: float) -> void:
 			continue
 		if _deals.has(c):
 			_deal_step(c, i)
+		elif c == dragging and phase == Phase.DRAW:
+			if drag_pos.distance_to(press_pos) > 24.0:
+				_carry(c, delta)
 		elif c == dragging and not (_seeks(c) and drag_pos.distance_to(press_pos) <= 24.0):  # um toque nao a tira da mao
 			if _seeks(c):
 				_seek(c, delta)
@@ -792,9 +1223,12 @@ func _process(delta: float) -> void:
 			c.forget()
 	foe_open = maxf(0.0, foe_open - delta)
 	_light()
+	_hover(delta)
+	if _casts(dragging) and drag_pos.distance_to(press_pos) > 24.0:  # a magia que estava na mesa pode acabar com o dedo parado
+		_set_model(_prey_at(_seek_px(drag_pos) + Vector2(0, -140)))
 	if _casts(selected) or (_redraws(selected) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
-	foe_tag.visible = _foe_ready and foe_open == 0.0  # o leque aberto usa o mesmo lugar
+	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0  # o leque aberto usa o mesmo lugar
 	for i in foe_hand.size():
 		if _held.has(foe_hand[i]):
 			continue
@@ -812,9 +1246,12 @@ func _process(delta: float) -> void:
 func _carry(c: Card, delta: float) -> void:
 	var v := _velocity(drag_pos)
 	var at := drag_pos + DRAG_LIFT
-	for s in 3:
-		var slot := rig.unproject_position(Arena.slot_pos(0, s))
-		if _can(s) and at.distance_to(slot) < MAGNET:
+	var drop := rig.unproject_position(Arena.GRAVE)
+	if phase == Phase.DRAW and at.distance_to(drop) < MAGNET * 1.3:
+		at = at.lerp(drop, 0.6 * (1.0 - at.distance_to(drop) / (MAGNET * 1.3)))
+	for s in [] if phase == Phase.DRAW else [3] if _places(c) else [0, 1, 2]:
+		var slot := rig.unproject_position(Arena.monster_pos(0) if s == 3 else Arena.slot_pos(0, s))
+		if (s == 3 or _can(s)) and at.distance_to(slot) < MAGNET:
 			at = at.lerp(slot, 0.6 * (1.0 - at.distance_to(slot) / MAGNET))
 			break
 	var over := smoothstep(vs.y - 520.0, vs.y - 820.0, at.y)
@@ -871,6 +1308,12 @@ func _model_at(px: Vector2, ace: Card) -> Card:
 	return best
 
 
+## Trancada pela Visao Celestial do oponente.
+func _locked(c: Card) -> bool:
+	var data := engine.state.players[0].find_in_hand(c.id)
+	return data != null and data.locked
+
+
 ## O J do Mago e a unica magia que ja vai a mesa.
 func _casts(c: Card) -> bool:
 	return c != null and c.side == 0 and c.rank == 10 and engine.state.players[0].character == "mago"
@@ -893,7 +1336,10 @@ func _light() -> void:
 		fresh = null
 	var king := dragging if _breaks(dragging) else selected
 	var breaking := _breaks(king) and _spell == null and phase == Phase.PICK
-	var key := [king if on or breaking else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying]
+	if summon != null and (_spell != null or not phase in [Phase.STRATEGY, Phase.PICK] or selected != null or dragging != null):
+		_lower()
+	var calling := summon != null
+	var key := [king if on or breaking else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying, summon, mirrored]
 	if key == _lit_for:
 		return
 	_lit_for = key
@@ -914,11 +1360,20 @@ func _light() -> void:
 		for option in engine.rules_of(0).magic_options(engine, 0, engine.state.players[0].find_in_hand(king.id)):
 			if engine.check(option.merged({"type": "magic", "player": 0, "card": king.id})) == "":
 				next[_prop(1, option.slot)] = option
+	if calling:
+		for option in engine.rules_of(0).monster_options(engine, 0):
+			var from: Card = field[option.source_player][option.source_slot]
+			var to: Card = field[0][option.slot]
+			if from == to or engine.check(option.merged({"type": "monster", "player": 0})) != "":
+				continue  # copiar a si mesma nao muda nada
+			var c := from if mirrored == null else to if from == mirrored else null
+			if c != null and from.is_in_group("field") and to.is_in_group("field"):
+				next[c] = option
 	for c in _lit:
-		if is_instance_valid(c) and not next.has(c):
+		if is_instance_valid(c) and not next.has(c) and c != mirrored:
 			c.tween_param("glow", 0.5, 0.0, 0.12)
 	for c: Card in next:
-		if not _lit.has(c):
+		if not _lit.has(c) and c != mirrored:
 			c.tween_param("glow", 0.0, 0.5, 0.2)
 	_lit = next
 
@@ -1007,6 +1462,8 @@ func _break(action: Dictionary, magic: Card) -> void:
 	var burst: Card = extra[own][slot]
 	if burst != null:
 		burst.become(event.cards[0].label)
+		for i in burst.mates.size():
+			burst.mates[i].become(event.cards[i + 1].label)
 		extra[own][slot] = null
 	_spell = Swarm.new()
 	_flying += 1
@@ -1018,11 +1475,725 @@ func _break(action: Dictionary, magic: Card) -> void:
 	_sync()
 
 
+## O J ou o K do Anjo, quando ele e o oponente.
+func foe_grants(action: Dictionary) -> void:
+	await enemy.calm()
+	await _grant(action, _foe_card(int(action.card)))
+
+
+## As magias do Anjo que nao miram nada, nos dois sentidos: anuncio e, se ninguem anular, os Portais (J) ou a Vaga Alada (K).
+func _grant(action: Dictionary, magic: Card) -> void:
+	var since := engine.events.size()
+	if not _begin(action, magic) or not await _announce(magic, null, engine.events[since].name):
+		return
+	_flying += 1
+	_update_ready()
+	if magic.rank == 10:
+		var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "ace_fetched")[0]
+		_spell = Portals.new()
+		await _spell.play(self, magic, engine.state.players[magic.side].find_in_hand(int(event.cards[0].id)))
+	else:
+		_spell = Winged.new()
+		await _spell.play(self, magic)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A Recuperação Selvagem do oponente.
+func foe_recovers(action: Dictionary) -> void:
+	await enemy.calm()
+	await _recover(action, _foe_card(int(action.card)))
+
+
+## O J da Besta nos dois sentidos: anuncio sem alvo e, se ninguem o anular, o Rasgo traz as numerais do Cemiterio para a mao.
+func _recover(action: Dictionary, magic: Card) -> void:
+	var since := engine.events.size()
+	if not _begin(action, magic) or not await _announce(magic, null, engine.events[since].name):
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_recovered")[0]
+	var prizes: Array[Card] = []
+	for shown: Dictionary in event.cards:
+		prizes.append(_unearth(engine.state.players[magic.side].find_in_hand(int(shown.id))))
+	_flying += 1
+	_update_ready()
+	_spell = Rend.new()
+	await _spell.play(self, magic, prizes)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A carta deste slot ainda esta a caminho dele. Le a mesa a cada vez: durante a espera ela pode ter sido trocada.
+func _arriving(side: int, slot: int) -> bool:
+	return field[side][slot] != null and not field[side][slot].is_in_group("field")
+
+
+## O Q da Besta, quando ela e o oponente. Se a carta do slot mudou enquanto ela esperava, ela pensa de novo.
+func foe_trades(action: Dictionary) -> void:
+	await enemy.calm()
+	while _spell != null or _arriving(int(action.target_player), int(action.slot)):
+		await get_tree().process_frame  # a carta do slot ainda esta chegando nele, ou uma magia sua comecou antes
+	if engine.check(action) != "":
+		return
+	await _trade(action, _foe_card(int(action.card)))
+
+
+## O Q da Besta nos dois sentidos: anuncio com a carta do slot como alvo e, se ninguem o anular, o efeito equipado.
+func _trade(action: Dictionary, magic: Card) -> void:
+	var own := int(action.get("target_player", action.player))
+	var slot := int(action.slot)
+	var old: Card = field[own][slot]
+	var since := engine.events.size()
+	if not _begin(action, magic) or not await _announce(magic, old, engine.events[since].name):
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "card_swapped")[0]
+	old.id = int(event.discarded[0].id)
+	old.become(event.discarded[0].label)
+	var numeral := _unearth(engine.state.players[own].field[slot].main)
+	_flying += 1
+	_update_ready()
+	var trade := Swap.make(gear[role(magic.side)][3])
+	_spell = trade
+	await trade.swap(self, magic, old, numeral, own, slot)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## Tira do monte da tela a carta que as regras tiraram do descarte. O monte so guarda as ultimas: as outras saem do fundo dele.
+func _unearth(card: CardData) -> Card:
+	var c: Card = null
+	for i in range(grave.size() - 1, -1, -1):
+		if grave[i].id == card.id or grave[i].label == card.label():
+			c = grave[i]
+			break
+	if c == null:
+		c = Card.new().setup(1, 0, 0)
+		add_child(c)
+		c.global_transform = Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * Arena.PILE), Arena.GRAVE)
+		c.param("rim", 0.3)
+	grave.erase(c)
+	keywords.forget(c)
+	c.id = card.id
+	c.become(card.label())
+	c.revealed = true
+	c.conceal(false)
+	return c
+
+
+## A magia entra nas regras. A do oponente mostra que carta e, e voce larga o que tiver na mao. Falso se foi recusada.
+func _begin(action: Dictionary, magic: Card) -> bool:
+	var since := engine.events.size()
+	var error := engine.apply(action) if _spell == null else "busy"
+	if error != "":
+		if magic.side == 1:
+			push_error("jogada recusada (%s): %s" % [error, action])
+		return false
+	if magic.side == 1:
+		if not magic in monsters:
+			magic.become(engine.events[since].cards[0].label)
+		if menu.visible or glossary.visible:
+			_close_menus()  # voce pode precisar reagir
+		_let_go()
+		selected = null
+		_close_choice()
+		arena.clear_marks()
+	return true
+
+
+## O Q do Anjo, quando ele e o oponente. Se a carta mudou de lugar enquanto ele esperava, ele pensa de novo.
+func foe_sees(action: Dictionary) -> void:
+	await enemy.calm()
+	var there := int(action.get("slot", -1))
+	while there >= 0 and field[0][there] != null and not field[0][there].is_in_group("field"):
+		await get_tree().process_frame  # a carta do slot ainda esta chegando nele
+	if engine.check(action) != "":
+		return
+	await _see(action, _foe_card(int(action.card)), field[0][there] if there >= 0 else hand.filter(func(c: Card): return c.id == int(action.target))[0])
+
+
+## O Q do Anjo nos dois sentidos: anuncio com a carta escolhida como alvo e, se ninguem o anular, o Facho.
+func _see(action: Dictionary, magic: Card, prey: Card) -> void:
+	var since := engine.events.size()
+	if not _begin(action, magic) or not await _announce(magic, prey, engine.events[since].name):
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_revealed")[0]
+	prey.id = int(event.cards[0].id)
+	prey.become(event.cards[0].label)
+	_raised[prey] = true  # ninguem a pega ate o fim
+	_flying += 1
+	_update_ready()
+	_spell = Beam.new()
+	await _spell.play(self, magic, prey, event.locked)
+	_raised.erase(prey)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+# ------------------------------------------------------------------- o Coringa
+
+func _places(c: Card) -> bool:
+	return c != null and c.side == 0 and c.rank == 54
+
+
+## Por que ele nao pode ir para a Zona Monstro agora; "" = pode.
+func _refused(c: Card) -> String:
+	return engine.check({"type": "place_monster", "player": 0, "card": c.id})
+
+
+func _near_zone(at: Vector3) -> bool:
+	return Vector2(at.x - Arena.monster_pos(0).x, at.z - Arena.monster_pos(0).z).length() < 1.1
+
+
+## Solto perto da Zona Monstro ou arremessado para a mesa: ela e o unico lugar aonde ele vai.
+func _aims_zone(p: Vector2, v: Vector2) -> bool:
+	return _near_zone(_table_at(p + lift())) or (v.length() >= FLICK and v.y < -0.35 * v.length())
+
+
+## O primeiro toque o levanta na mao e acende a zona; o segundo o lanca.
+func _tap_joker(c: Card) -> void:
+	var why := _refused(c)
+	if why != "":
+		selected = null
+		_say({"zone_taken": "A Zona Monstro já está ocupada", "monster_spent": "Este Coringa já gastou os 3 usos"}.get(why, "Não dá agora"), -1, 1.3)
+	elif selected == c:
+		_place_joker(c)
+	else:
+		arena.clear_marks()
+		selected = c
+		arena.mark_monster(true)
+
+
+func _place_joker(c: Card, flick := Vector2.ZERO) -> void:
+	if engine.apply({"type": "place_monster", "player": 0, "card": c.id}) != "":
+		_tap_joker(c)
+		return
+	hand.erase(c)
+	if selected == c:
+		selected = null
+	arena.clear_marks()
+	_sync()
+	await _to_zone(c, [launch, landing], flick)
+
+
+## Da mao para a Zona Monstro, com o lancamento e a chegada equipados.
+func _to_zone(c: Card, style: Array, flick := Vector2.ZERO) -> void:
+	var side := c.side
+	monsters[side] = c
+	c.revealed = true  # ele vai aberto
+	c.reparent(self)
+	c.tween_param("rim", 0.3, 1.0, 0.12)
+	c.spot = Arena.monster_pos(side)
+	_flying += 1
+	_update_ready()
+	if side == 0:
+		_launched = c
+	if not uses.has(c):
+		uses[c] = Uses.new().setup(c, fx, gear[role(side)][5], engine.state.players[side].monster.monster_uses)
+	await throws.play(c, monster_home(side), style[0], style[1], flick, Callable())
+	c.revealed = false
+	uses[c].arrive()
+	_flying -= 1
+	if _launched == c:
+		_launched = null
+	if side == 0 and phase == Phase.STRATEGY:
+		enemy.react()
+	_update_ready()
+
+
+func foe_places(action: Dictionary) -> void:
+	await enemy.calm()
+	var error := engine.apply(action)
+	if error != "":
+		push_error("jogada recusada (%s): %s" % [error, action])
+		return
+	var style: Array = gear[role(1)]
+	var given := _foe_card(int(action.card))
+	foe_hand.erase(given)
+	var c := Card.new().setup(54, 0, 1)
+	c.id = int(action.card)
+	c.become("JOKER")
+	c.revealed = true
+	add_child(c)
+	given.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(given.queue_free)
+	_sync()
+	await enemy.wind_up(c, style[0])
+	await _to_zone(c, style)
+
+
+## O seu Coringa na mesa, debaixo do dedo.
+func _joker_at(p: Vector2) -> bool:
+	var c := monsters[0]
+	if c == null or _held.has(c) or c == _launched:
+		return false
+	var at := monster_home(0).affine_inverse() * _table_at(p)
+	return absf(at.x) < Card.W * 0.5 + 0.08 and absf(at.y) < Card.H * 0.5 + 0.12
+
+
+## Toque no Coringa da zona ou, com ele levantado, numa das cartas acesas. Falso quando o toque nao era para ele.
+func _touch_joker(p: Vector2) -> bool:
+	if _joker_at(p):
+		if summon != null:
+			_lower()
+			return true
+		if _spell != null:
+			return true
+		_close_choice()
+		selected = null
+		arena.clear_marks()
+		if engine.state.players[0].monster.monster_used:
+			_say("%s só uma vez por turno" % engine.rules_of(0).monster_name, -1, 1.3)
+			return true
+		summon = monsters[0]
+		summon.pick_up()
+		fx.sfx("card-flip", 1.2, -10.0)
+		_light()
+		_say("Escolha a carta copiada" if not _lit.is_empty() else "Nada para copiar agora", -1, 1.3, TOAST_LOW)
+		return true
+	if summon == null:
+		return false
+	for side in 2:
+		var s := Arena.nearest_slot(_table_at(p), side)
+		var c: Card = field[side][s] if s >= 0 else null
+		if c == null:
+			continue
+		if c == mirrored:  # tocar de novo desfaz a escolha
+			_mirror(null)
+			return true
+		if _lit.has(c):
+			if mirrored == null:
+				_mirror(c)
+				_say("Escolha a sua numeral", -1, 1.3, TOAST_LOW)
+			else:
+				_mimic_by_hand(_lit[c])
+			return true
+	_lower()
+	return true
+
+
+## A carta copiada fica acesa e um pouco para fora do slot, com o reforco dela.
+func _mirror(c: Card) -> void:
+	for was: Array in [[mirrored, 0.0], [c, 0.22]]:
+		if was[0] != null:
+			var side: int = was[0].side
+			for one: Card in [was[0]] + pile(side, field[side].find(was[0])):
+				one.create_tween().tween_property(one, "global_position:y", one.rest + was[1], 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if mirrored != null:
+		mirrored.tween_param("glow", 0.8, 0.0, 0.12)
+	mirrored = c
+	if c != null:
+		c.tween_param("glow", 0.5, 0.8, 0.12)
+	_light()
+
+
+## Ele desiste e volta a zona.
+func _lower() -> void:
+	summon = null
+	_mirror(null)
+
+
+func _mimic_by_hand(option: Dictionary) -> void:
+	var joker := summon
+	_lower()
+	_float = 0.0  # daqui em diante quem o leva e o anuncio
+	toast.visible = false
+	await _mimic(option.merged({"type": "monster", "player": 0}), joker)
+	if not _held.has(joker) and not joker.is_in_group("field"):
+		at_home(joker, true)  # recusada: ele volta para a zona
+
+
+## Levantado, o Coringa flutua acima da zona e se inclina para quem joga.
+func _hover(delta: float) -> void:
+	var joker := monsters[0]
+	if joker == null or _held.has(joker) or (_float == 0.0 and summon == null):
+		return
+	_float = move_toward(_float, 1.0 if summon != null else 0.0, delta / 0.16)
+	var u := _float * _float * (3.0 - 2.0 * _float)
+	var home := monster_home(0)
+	joker.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.45 * u) * home.basis.scaled(Vector3.ONE * (1.0 + 0.10 * u)), home.origin + Vector3(-0.10, 0.50, 0.0) * u)
+	joker.param("glow", 0.35 * u)
+	if _float == 0.0:
+		joker.lie_down(home.origin.y)
+
+
+## A contagem deste Coringa. Quem chega a mesa sem passar pela mao ganha a sua aqui.
+func _count(joker: Card) -> Uses:
+	if not uses.has(joker):
+		uses[joker] = Uses.new().setup(joker, fx, gear[role(joker.side)][5], engine.state.players[joker.side].monster.monster_uses)
+		uses[joker].settle(true)
+	return uses[joker]
+
+
+## O efeito de Monstro do oponente, seja quem for.
+func foe_monster(action: Dictionary) -> void:
+	match engine.state.players[1].character:
+		"mago": await foe_mimics(action)
+		"besta": await foe_rages(action)
+		"anjo": await foe_shields(action)
+		"mosqueteiro": await foe_reloads(action)
+
+
+## A Furia Selvagem do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.
+func foe_rages(action: Dictionary) -> void:
+	await enemy.calm()
+	while _spell != null or _arriving(1, int(action.slot)):
+		await get_tree().process_frame
+	if engine.check(action) != "":
+		return
+	await _rage(action, monsters[1])
+
+
+## O Monstro da Besta nos dois sentidos: anuncio com a carta marcada, sem reacao e sem timer, e o efeito equipado.
+func _rage(action: Dictionary, joker: Card) -> void:
+	var pet := _lying(int(action.player), int(action.target))
+	if not _begin(action, joker):
+		return
+	joker.pick_up()
+	_count(joker).settle(false)
+	_raised[pet] = true  # o selo da Furia so aparece quando o efeito acabar
+	await _announce(joker, null, "Fúria Selvagem", [], [pet])
+	_flying += 1
+	_update_ready()
+	var it := Rage.of(gear[role(joker.side)][6])
+	_spell = it
+	await it.roar(self, joker, pet)
+	_raised.erase(pet)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A Protecao Divina do oponente.
+func foe_shields(action: Dictionary) -> void:
+	await enemy.calm()
+	while _spell != null or _arriving(1, int(action.slot)):
+		await get_tree().process_frame
+	if engine.check(action) != "":
+		return
+	await _shield(action, monsters[1])
+
+
+## O Monstro do Anjo nos dois sentidos: anuncio com a carta do slot marcada, sem reacao e sem timer, e o brasao, que sai do Coringa.
+func _shield(action: Dictionary, joker: Card) -> void:
+	var who := int(action.player)
+	var kept: Card = field[who][int(action.slot)]
+	if not _begin(action, joker):
+		return
+	joker.pick_up()
+	_count(joker).settle(false)
+	var chain: Array[Card] = []
+	if kept != null:
+		chain.append(kept)
+		_raised[kept] = true  # o selo so aparece quando o efeito acabar
+	await _announce(joker, null, "Proteção Divina", [], chain)
+	_flying += 1
+	_update_ready()
+	var crest := Crest.new()
+	_spell = crest  # o anuncio se apaga sozinho enquanto o Coringa volta
+	await _go_home(joker)
+	await crest.play(self, who, int(action.slot), joker)
+	_raised.erase(kept)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A Recarga Rapida do oponente.
+func foe_reloads(action: Dictionary) -> void:
+	await enemy.calm()
+	await _reload(action, monsters[1])
+
+
+## O Monstro do Mosqueteiro nos dois sentidos: anuncio sem alvo, sem reacao e sem timer, e as capsulas.
+func _reload(action: Dictionary, joker: Card) -> void:
+	if not _begin(action, joker):
+		return
+	joker.pick_up()
+	_count(joker).settle(false)
+	await _announce(joker, null, "Recarga Rápida")
+	_flying += 1
+	_update_ready()
+	var shells := Reload.new()
+	_spell = shells  # o anuncio se apaga sozinho enquanto o Coringa volta
+	await _go_home(joker)
+	await shells.reload(self, joker)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+
+
+## Depois do anuncio, o Coringa bate de volta na Zona Monstro.
+func _go_home(joker: Card) -> void:
+	var a := _seen(rig.goal.affine_inverse() * joker.global_transform)
+	var tw := joker.create_tween()
+	tw.tween_method(func(u: float) -> void: fly_home(joker, a, u), 0.0, 1.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	at_home(joker)
+
+
+func monster_home(side: int) -> Transform3D:
+	return Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * Arena.MONSTER_SIZE), Arena.monster_pos(side))
+
+
+## O Coringa a caminho da Zona Monstro: "a" e onde ele estava, visto da camera, e "u" vai de 0 a 1.
+func fly_home(joker: Card, a: Array, u: float) -> void:
+	joker.global_transform = rig.goal * _bow(a, _seen(rig.goal.affine_inverse() * monster_home(joker.side)), Vector2(0, -90), Vector2(0, -170), u, clampf(u, 0.0, 1.0))
+
+
+func at_home(joker: Card, fade := false) -> void:
+	joker.global_transform = monster_home(joker.side)
+	joker.spot = joker.global_position
+	joker.lie_down(joker.spot.y)
+	_held.erase(joker)
+	if uses.has(joker) and engine.state.players[joker.side].monster != null:
+		uses[joker].settle(true)
+		uses[joker].spend(engine.state.players[joker.side].monster.monster_uses)
+	if fade:
+		joker.tween_param("glow", 0.35, 0.0, 0.3)
+	fx.sfx("card-play", 0.8, -4.0)
+
+
+## A Ilusao Arcana do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.
+func foe_mimics(action: Dictionary) -> void:
+	await enemy.calm()
+	while _spell != null or _arriving(int(action.source_player), int(action.source_slot)) or _arriving(1, int(action.slot)):
+		await get_tree().process_frame  # a carta do slot ainda esta chegando nele, ou uma magia sua comecou antes
+	if engine.check(action) != "":
+		return
+	await _mimic(action, monsters[1])
+
+
+## O Monstro do Mago nos dois sentidos: anuncio com a carta copiada e a que recebe, sem reacao e sem timer, e o efeito equipado.
+func _mimic(action: Dictionary, joker: Card) -> void:
+	var who := int(action.player)
+	var source: Card = field[int(action.source_player)][int(action.source_slot)]
+	var target: Card = field[who][int(action.slot)]
+	var since := engine.events.size()
+	if not _begin(action, joker):
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "value_copied")[0]
+	joker.pick_up()
+	_count(joker).settle(false)
+	await _announce(joker, null, "Ilusão Arcana", [], [source, target])
+	_flying += 1
+	_update_ready()
+	var trick := Illusion.of(gear[role(who)][3])
+	_spell = trick
+	await trick.mimic(self, who, joker, source, target, int(event.value))
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## O Tiro de Cobertura do oponente. Com a Recarga Rapida, a carta sai da sua mao.
+func foe_covers(action: Dictionary) -> void:
+	await enemy.calm()
+	if engine.check(action) != "":
+		return
+	var magic := _foe_card(int(action.card))
+	var mine := _my_card(int(action.cards[0]))
+	await _cover(action, magic, mine if mine != null else _foe_card(int(action.cards[0]), magic))
+
+
+## O J do Mosqueteiro nos dois sentidos: anuncio com a carta descartada como alvo e, se ninguem o anular, o Ricochete.
+func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
+	var since := engine.events.size()
+	var error := engine.apply(action) if _spell == null else "busy"
+	if error != "":
+		if magic.side == 1:
+			push_error("jogada recusada (%s): %s" % [error, action])
+		return
+	if magic.side == 1:
+		magic.become(engine.events[since].cards[0].label)
+		if menu.visible or glossary.visible:
+			_close_menus()  # voce pode precisar reagir
+		_let_go()
+		selected = null
+		_close_choice()
+		arena.clear_marks()
+	if prey.side == 0:
+		_raised[prey] = true  # ninguem a pega ate o fim
+	var goes := await _announce(magic, prey, engine.events[since].name)
+	_raised.erase(prey)
+	if not goes:
+		return
+	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_discarded")[0]
+	prey.id = int(event.cards[0].id)
+	prey.become(event.cards[0].label)
+	_spell = Ricochet.new()
+	_flying += 1
+	_update_ready()
+	await _spell.play(self, magic, prey)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A Rajada Reveladora do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.
+func foe_bursts(action: Dictionary) -> void:
+	await enemy.calm()
+	for id: int in action.reveals:
+		var c := _my_card(id)
+		while is_instance_valid(c) and not hand.has(c) and not c.is_in_group("field"):
+			await get_tree().process_frame  # a carta do slot ainda esta chegando nele
+	if engine.check(action) != "":
+		return
+	var magic := _foe_card(int(action.card))
+	var spent: Array[Card] = []
+	for id: int in action.cards:
+		var mine := _my_card(id)
+		if mine == null:
+			var known := foe_hand.filter(func(c: Card) -> bool: return c.id == id)
+			mine = known[0] if not known.is_empty() else foe_hand.filter(func(c: Card) -> bool: return c.id < 0 and c != magic and not spent.has(c)).pick_random()
+		spent.append(mine)
+	var marks: Array[Card] = []
+	for id: int in action.reveals:
+		marks.append(_my_card(id))
+	await _burst(action, magic, spent, marks)
+
+
+## Uma carta sua, na mao ou nos slots.
+func _my_card(id: int) -> Card:
+	var all: Array = hand + field[0] + pile(0, 0) + pile(0, 1) + pile(0, 2)
+	for c: Card in all:
+		if c != null and c.id == id:
+			return c
+	return null
+
+
+## O Q do Mosqueteiro nos dois sentidos: anuncio com todos os alvos marcados e, se ninguem o anular, a Rajada.
+func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Card]) -> void:
+	var since := engine.events.size()
+	if not _begin(action, magic):
+		return
+	for c in marks:
+		_raised[c] = true  # ninguem a pega ate o fim
+		c.param("prey", Color(Kit.hot(magic.side, 0.15), 1.0))
+	for c in spent:
+		if c.side == 0:
+			_raised[c] = true
+	var lying := marks.filter(func(c: Card) -> bool: return c.is_in_group("field"))
+	var goes := await _announce(magic, lying[0] if not lying.is_empty() else marks[0], engine.events[since].name, marks.duplicate())
+	for c in marks:
+		c.param("prey", Color(0, 0, 0, 0))
+		if goes:
+			_raised[c] = true
+		else:
+			_raised.erase(c)
+	for c in spent:
+		_raised.erase(c)
+	if not goes:
+		return
+	for event: Dictionary in engine.events.slice(since):
+		if event.type in ["cards_discarded", "cards_revealed"]:
+			var cards := spent if event.type == "cards_discarded" else marks
+			for i in event.cards.size():
+				cards[i].id = int(event.cards[i].id)
+				cards[i].become(event.cards[i].label)
+	marks.sort_custom(func(a: Card, b: Card) -> bool: return rig.unproject_position(a.global_position).x < rig.unproject_position(b.global_position).x)
+	_flying += 1
+	_update_ready()
+	var volley := Volley.new()
+	_spell = volley
+	await volley.fire(self, magic, spent, marks)
+	for c in marks:
+		_raised.erase(c)
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## O Roubo Brutal do oponente.
+func foe_robs(action: Dictionary) -> void:
+	await enemy.calm()
+	await _rob(action, _foe_card(int(action.card)))
+
+
+## O K da Besta nos dois sentidos: anuncio com as duas cartas marcadas e, se ninguem o anular, o Naco.
+func _rob(action: Dictionary, magic: Card) -> void:
+	var who := magic.side
+	var slots := [int(action.slot), int(action.target_slot)]
+	var given: Card = field[who][slots[0]]
+	var taken: Card = field[1 - who][slots[1]]
+	var since := engine.events.size()
+	if not _begin(action, magic):
+		return
+	pacer.close()
+	if not await _announce(magic, null, engine.events[since].name, [], [given, taken]):
+		return
+	# A que passa a ser sua continua oculta, mas a tela precisa saber qual e quando ela lutar.
+	var mine: CardData = engine.state.players[0].field[slots[who]].main
+	var comes: Card = taken if who == 0 else given
+	comes.id = mine.id
+	comes.become(mine.label())
+	_flying += 1
+	_update_ready()
+	var heist := Heist.new()
+	_spell = heist
+	await heist.steal(self, magic, given, taken, slots[0], slots[1])
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## O Tiro Certeiro do oponente.
+func foe_snipes(action: Dictionary) -> void:
+	await enemy.calm()
+	await _snipe(action, _foe_card(int(action.card)))
+
+
+## O K do Mosqueteiro nos dois sentidos: anuncio com o alvo marcado e, se ninguem o anular, a bala que volta.
+func _snipe(action: Dictionary, magic: Card) -> void:
+	var prey := _lying(1 - magic.side, int(action.target))
+	var since := engine.events.size()
+	if not _begin(action, magic):
+		return
+	pacer.close()
+	if not await _announce(magic, prey, engine.events[since].name):
+		return
+	var spent: Array = engine.state.players[magic.side].spell_discards
+	_flying += 1
+	_update_ready()
+	var shot := Sniper.new()
+	_spell = shot
+	await shot.snipe(self, magic, prey, spent[0] + spent[1])
+	_spell = null
+	_flying -= 1
+	_update_ready()
+	_sync()
+
+
+## A carta da mesa que as regras chamam por este numero: a dele, oculta, nao sabe o proprio.
+func _lying(side: int, id: int) -> Card:
+	for s in 3:
+		var slot: FieldSlot = engine.state.players[side].field[s]
+		if slot.main != null and slot.main.id == id:
+			return field[side][s]
+		for i in slot.horizontals.size():
+			if slot.horizontals[i].id == id:
+				return pile(side, s)[i]
+	return null
+
+
 ## O Q do oponente.
 func foe_redraws(action: Dictionary) -> void:
 	await enemy.calm()
-	while not field[action.target_player][action.slot].is_in_group("field"):
-		await get_tree().process_frame  # a carta do slot ainda esta chegando nele
+	while _spell != null or _arriving(int(action.target_player), int(action.slot)):
+		await get_tree().process_frame  # a carta do slot ainda esta chegando nele, ou uma magia sua comecou antes
+	if engine.check(action) != "":
+		return
 	var id := int(action.numeral)
 	var mine := hand.filter(func(c: Card): return c.id == id)
 	var magic := _foe_card(int(action.card))
@@ -1070,6 +2241,7 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 	_flying -= 1
 	_update_ready()
 	_sync()
+	await _tear(_burned(since))
 
 
 ## O As e o J nao vao a mesa: procuram outra carta.
@@ -1080,6 +2252,8 @@ func _seeks(c: Card) -> bool:
 ## A carta da mao da Besta mais perto deste ponto da tela.
 func _prey_at(px: Vector2) -> Card:
 	var best: Card = null
+	if _spell != null:  # outra magia ainda esta na mesa: nenhuma carta se acende como alvo
+		return best
 	var gap := 170.0
 	for i in foe_hand.size():
 		var c := foe_hand[i]
@@ -1137,20 +2311,28 @@ func foe_casts(action: Dictionary) -> void:
 	_raised.erase(prey)
 
 
-## Anuncio, alvo, aviso com timer e reacao. Falso quando a magia foi anulada: as duas cartas ja estao no Cemiterio.
-func _announce(magic: Card, prey: Card, title: String) -> bool:
+## Anuncio, alvo (se houver), aviso com timer e reacao. Falso quando a magia foi anulada: as duas cartas ja estao no Cemiterio.
+## "chain" sao os alvos na mesa marcados um depois do outro.
+func _announce(magic: Card, prey: Card, title: String, also: Array[Card] = [], chain: Array[Card] = []) -> bool:
 	var voice := Voice.new()
+	voice.also = also
 	voice.game = self
+	voice.aside = magic in monsters
 	_spell = voice
 	_flying += 1
 	_update_ready()
 	add_child(voice)
 	await voice.announce(magic.side, magic, title, SPELL_TEXT[title])
-	voice.aside = prey.is_in_group("field")
-	if magic.side == 0 or voice.aside:
+	if prey != null:
+		voice.aside = prey.is_in_group("field")
+		if magic.side == 0 or voice.aside:
+			await voice.open_target()
+		await voice.pick(prey)
+	if not chain.is_empty():
+		voice.aside = voice.aside or prey == null  # so alvos da mesa
 		await voice.open_target()
-	await voice.pick(prey)
-	if pause > 0:
+		await voice.pick_each(chain)
+	if pause > 0 and not magic in monsters:
 		await voice.pause(pause)
 	var reply: Card = null
 	if not engine.state.pending.is_empty():
@@ -1254,7 +2436,7 @@ func _hold(c: Card, i: int, delta: float) -> void:
 	var fast := 1.0 - exp(-delta * 36.0)
 	var home := _hand_xf(i)
 	c.pull = c.pull.lerp(Giro.give(drag_pos - press_pos), fast)
-	c.tilt = lerpf(c.tilt, -1.0 if _aim(drag_pos, _velocity(drag_pos)) == 0 else 1.0, 1.0 - exp(-delta * 12.0))
+	c.tilt = lerpf(c.tilt, -1.0 if not _places(c) and _aim(drag_pos, _velocity(drag_pos)) == 0 else 1.0, 1.0 - exp(-delta * 12.0))
 	var k := c.pull.length() / Giro.LEASH.y
 	var depth := lerpf(-c.position.z, HAND_DEPTH - 0.27 * Rig.FAR, 1.0 - exp(-delta * 22.0))
 	var lean := Quaternion(Vector3.RIGHT, -deg_to_rad(13.0) * k) * Quaternion(Vector3.BACK, -deg_to_rad(6.0) * k * c.tilt)
@@ -1377,6 +2559,9 @@ func press(p: Vector2) -> void:
 	if phase == Phase.PICK:
 		_press_pick(p)
 		return
+	if phase == Phase.DRAW:
+		_press_draw(p)
+		return
 	if phase != Phase.STRATEGY:
 		return
 	if numeral.touches(p):
@@ -1386,18 +2571,22 @@ func press(p: Vector2) -> void:
 	var c := _hand_at(p)
 	if _redraws(selected) and _touch_redraw(p, c):
 		return
+	if c == null and _touch_joker(p):
+		return
 	if c != null:
 		_hide_choice()
 		if _held.has(c) or _raised.has(c):
 			pass  # o Carimbo ainda esta com ela
 		elif selected != null and selected.raw_ace() and c != selected and c.playable():
 			_copy(selected, c)
+		elif _locked(c):
+			keywords.after(c, _say.bind(LOCKED, -1, 1.3))
 		elif _redraws(c):  # so por toque: ele nao sai da mao
 			keywords.after(c, _raise_queen.bind(c))
 		elif _seeks(c):
 			_close_choice()
 			dragging = c
-		elif c.playable():
+		elif c.playable() or _places(c):
 			dragging = c
 			# Pega ela de onde estiver, mesmo a caminho da mao.
 			c.pull = rig.px_from(Transform3D.IDENTITY, c.position) - rig.px_from(Transform3D.IDENTITY, _hand_xf(hand.find(c)).origin)
@@ -1410,6 +2599,11 @@ func press(p: Vector2) -> void:
 		if prey != null:
 			_cast(selected, prey)
 		selected = null
+	elif _places(selected):
+		if _near_zone(_table_at(p)):
+			_place_joker(selected)
+		selected = null
+		arena.clear_marks()
 	elif selected != null:
 		var s := Arena.nearest_slot(_table_at(p), 0)
 		if selected.raw_ace():
@@ -1424,13 +2618,15 @@ func press(p: Vector2) -> void:
 
 
 func _raise_queen(c: Card) -> void:
-	if phase != Phase.STRATEGY or _held.has(c) or not c in hand:
+	if phase != Phase.STRATEGY or _held.has(c) or not c in hand or _spell is Voice:
 		return
 	_close_choice()
 	arena.clear_marks()
 	selected = null if selected == c else c
+	while selected == c and _spell != null:  # outra magia ainda esta na mesa: a escolha se acende quando ela acabar
+		await get_tree().process_frame
 	_light()
-	if selected != null:
+	if selected == c:
 		_say("Escolha a carta que entra" if not _lit.is_empty() else "Nada para trocar agora", -1, 1.3, TOAST_LOW)
 
 
@@ -1439,7 +2635,11 @@ func _press_pick(p: Vector2) -> void:
 	if _spell != null:
 		return
 	var c := _hand_at(p)
-	if _breaks(c):
+	if c == null and not _breaks(selected) and _touch_joker(p):
+		pass
+	elif c != null and _locked(c):
+		keywords.after(c, _say.bind(LOCKED, -1, 1.3))
+	elif _breaks(c):
 		dragging = c
 	elif _breaks(selected):
 		var prey := _prop_at(p)
@@ -1455,6 +2655,10 @@ func drag(p: Vector2) -> void:
 	_path.append([_pulse, p])
 	if _path.size() > 24:
 		_path.pop_front()
+	if phase == Phase.DRAW:
+		if dragging != null:
+			arena.mark_grave(0.0 if p.distance_to(press_pos) <= 24.0 else 1.0 if _over_grave(p) else 0.5)
+		return
 	if dragging != null and p.distance_to(press_pos) > 24.0:
 		if selected == dragging:
 			# O lugar dela desce ao deixar de estar escolhida, mas a carta nao pula.
@@ -1470,6 +2674,8 @@ func drag(p: Vector2) -> void:
 			_set_model(_prey_at(_seek_px(p) + Vector2(0, -140)))  # a que aponta acima dele, para ele nao a tapar
 		elif dragging.raw_ace():
 			_set_model(_model_at(_seek_px(p), dragging))
+		elif _places(dragging):
+			arena.mark_monster(_aims_zone(p, _velocity(p)) and _refused(dragging) == "")
 		else:
 			_marks(_aim(p, _velocity(p)))
 
@@ -1482,16 +2688,27 @@ func _let_go() -> void:
 		_set_model(null)
 		_drop_tail()
 		arena.clear_marks()
+		arena.mark_grave(0.0)
 
 
 func release(p: Vector2) -> void:
 	var c := dragging
 	var model := _model
 	_let_go()
+	if c != null and phase == Phase.DRAW:
+		if p.distance_to(press_pos) > 24.0:
+			_coming_back.append(c)
+			if _over_grave(p) and _why_not(c) == "":
+				var one: Array[Card] = [c]
+				_toss(one, true)
+		return
 	if c == null:
 		keywords.tap()
 		return
 	if p.distance_to(press_pos) <= 24.0:
+		if _places(c):
+			_tap_joker(c)
+			return
 		if swapping >= 0:
 			_swap(c)
 			return
@@ -1514,6 +2731,10 @@ func release(p: Vector2) -> void:
 				_copy(c, model)
 		return
 	var v := _velocity(p)
+	if _places(c):
+		if _aims_zone(p, v) and phase == Phase.STRATEGY:
+			_place_joker(c, v.limit_length(FULL_FLICK) / FULL_FLICK)
+		return
 	var s := _aim(p, v)
 	if s >= 0 and phase == Phase.STRATEGY and swapping >= 0:
 		_swap(c, v.limit_length(FULL_FLICK) / FULL_FLICK)
@@ -1539,6 +2760,8 @@ func _marks(only: int) -> void:
 
 func _try_place(c: Card, s: int, flick := Vector2.ZERO) -> void:
 	var sideways: bool = field[0][s] != null
+	if sideways and _held.has(field[0][s]):
+		return  # uma magia levantou a carta deste slot
 	match engine.apply({"type": "play", "player": 0, "card": c.id, "slot": s, "horizontal": sideways}):
 		"": pass
 		"horizontal_limit":
@@ -1546,7 +2769,7 @@ func _try_place(c: Card, s: int, flick := Vector2.ZERO) -> void:
 			return
 		_: return
 	hand.erase(c)
-	to_field(c, 0, s, sideways, [launch, landing], flick)
+	to_field(c, 0, s, sideways, [launch, landing], flick, sideways and _covered(0))
 	_sync()
 
 
@@ -1612,6 +2835,7 @@ func _take_back() -> void:
 	var s := chosen
 	var sideways := chosen_extra
 	_close_choice()
+	var since := engine.events.size()
 	if phase != Phase.STRATEGY or s < 0 or engine.apply(_undo(s, sideways)) != "":
 		return
 	for row in [extra] if sideways else [field, extra]:
@@ -1620,6 +2844,7 @@ func _take_back() -> void:
 			row[0][s] = null
 	_sync()
 	_update_ready()
+	_tear(_burned(since))
 
 
 func _start_swap() -> void:
@@ -1633,6 +2858,7 @@ func _start_swap() -> void:
 func _swap(c: Card, flick := Vector2.ZERO) -> void:
 	var s := swapping
 	_close_choice()
+	var since := engine.events.size()
 	if engine.apply({"type": "swap", "player": 0, "card": c.id, "slot": s}) != "":
 		return
 	var old: Card = field[0][s]
@@ -1640,6 +2866,10 @@ func _swap(c: Card, flick := Vector2.ZERO) -> void:
 	to_field(c, 0, s, false, [launch, landing], flick)
 	_to_hand(old)
 	_sync()
+	var torn := _burned(since)
+	while _launched == c and torn != [[], []]:  # a que entra pousa antes de a Besta rasgar a que voltou
+		await get_tree().process_frame
+	_tear(torn)
 
 
 ## Da mesa para a ponta da mao, de onde ela estiver: quem a leva e o mesmo movimento que arruma a mao.
@@ -1659,9 +2889,15 @@ func _to_hand(c: Card) -> void:
 	fx.sfx("card-flip", 1.0, -8.0)
 
 
-## Lanca a carta de onde ela esta ate o slot. "style" = versao de lancar e versao de chegar.
-func to_field(c: Card, side: int, s: int, sideways: bool, style: Array, flick := Vector2.ZERO) -> void:
-	(extra if sideways else field)[side][s] = c
+## Lanca a carta de onde ela esta ate o slot. "style" = versao de lancar e versao de chegar; "shot" = ela leva um tiro
+## do Mosqueteiro no ar e chega quicando.
+func to_field(c: Card, side: int, s: int, sideways: bool, style: Array, flick := Vector2.ZERO, shot := false) -> void:
+	var goal := slot_xf(side, s, sideways, c.revealed)
+	if sideways and extra[side][s] != null:  # mais um no mesmo slot: um pouco para o lado do dono, por cima
+		extra[side][s].mates.append(c)
+		goal.origin += Vector3(0, 0.03, 0.26 * Arena.toward(side)) * extra[side][s].mates.size()
+	else:
+		(extra if sideways else field)[side][s] = c
 	c.reparent(self)
 	if side == 0:
 		c.tween_param("rim", 0.3, 1.0, 0.12)
@@ -1670,7 +2906,8 @@ func to_field(c: Card, side: int, s: int, sideways: bool, style: Array, flick :=
 	_update_ready()
 	if side == 0:
 		_launched = c
-	await throws.play(c, slot_xf(side, s, sideways, c.revealed), style[0], style[1], flick)
+	var way := func(enter: Transform3D) -> void: await CoverThrow.new().fly(self, c, c.global_transform, enter, s)
+	await throws.play(c, goal, style[0], style[1], flick, way if shot else Callable())
 	c.conceal(not c.revealed)
 	_flying -= 1
 	if _launched == c:
@@ -1690,8 +2927,11 @@ func slot_xf(side: int, s: int, sideways: bool, face_up := false) -> Transform3D
 
 func _update_ready() -> void:
 	var fight := _waiting()
-	b_ready.enabled = not numeral.busy and (_flying == 0 and _spell == null and fight or phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY)
-	b_ready.text = "Lutar" if fight else "Esperando" if phase == Phase.STRATEGY and engine.state.players[0].ready else "Pronto"
+	var buying := phase == Phase.DRAW and engine.state.phase == MatchState.Phase.DRAW
+	b_ready.enabled = not numeral.busy and (_flying == 0 and _spell == null and (fight or buying) or phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY)
+	b_ready.text = "Lutar" if fight else "Esperando" if (phase == Phase.STRATEGY or buying) and engine.state.players[0].ready else "Pronto"
+	b_toss.visible = buying and not marked.is_empty() and not menu.visible and not glossary.visible
+	b_toss.enabled = _spell == null
 
 
 ## Pausado antes de um combate em que a sua carta iria sozinha.
@@ -1753,6 +2993,41 @@ func _opponent() -> void:
 			_acting = false
 			await fx.wait(0.4)
 			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "anjo" and _foe_rank(int(action.card)) == CardData.KING:
+			await foe_grants(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "anjo" and _foe_rank(int(action.card)) == CardData.QUEEN:
+			await foe_sees(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "besta" and _foe_rank(int(action.card)) == CardData.QUEEN:
+			await foe_trades(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "place_monster":
+			await foe_places(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "monster":
+			await foe_monster(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "mosqueteiro" and _foe_rank(int(action.card)) == CardData.JACK:
+			await foe_covers(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
+		if action.get("type") == "magic" and engine.state.players[1].character == "mosqueteiro" and _foe_rank(int(action.card)) == CardData.QUEEN:
+			await foe_bursts(action)
+			_acting = false
+			await fx.wait(0.4)
+			continue
 		if action.get("type") != "ready":
 			push_error("a tela ainda nao mostra esta jogada da Besta: %s" % action)
 		foe_ready()
@@ -1803,8 +3078,7 @@ func _table_hit() -> void:
 	for c in foe_hand:
 		c.global_position += rig.goal.basis.y * randf_range(0.15, 0.55)
 	for s in 3:
-		for row in [field, extra]:
-			var c: Card = row[1][s]
+		for c: Card in [field[1][s]] + pile(1, s):
 			if c != null:
 				c.hop(0.55, 0.40, 0.10 + 0.03 * s, 0.25, true)
 				c.tween_param("glow", 0.0, 0.8, 0.30, 0.15)
@@ -1814,8 +3088,8 @@ func _table_hit() -> void:
 
 func _drop_ready() -> void:
 	_foe_ready = false
-	for row in [field, extra]:
-		for c: Card in row[1]:
+	for s in 3:
+		for c: Card in [field[1][s]] + pile(1, s):
 			if c != null:
 				c.tween_param("glow", 0.8, 0.0, 0.20)
 
@@ -1879,8 +3153,17 @@ func foe_throws(action: Dictionary) -> void:
 		c.conceal(false)
 	given.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(given.queue_free)
 	_sync()
+	if bool(action.horizontal) and _covered(1):
+		c.global_transform = given.global_transform
+		await to_field(c, 1, int(action.slot), true, style, Vector2.ZERO, true)
+		return
 	await enemy.wind_up(c, style[0])
 	await to_field(c, 1, int(action.slot), bool(action.horizontal), style)
+
+
+## Este reforco so entrou por causa de um Tiro de Cobertura.
+func _covered(side: int) -> bool:
+	return engine.state.players[side].horizontal_count() > 1 and get_children().any(func(n: Node) -> bool: return n is Ricochet and n.side == side)
 
 
 ## O toque no botao. Uma jogada dela que ja comecou termina antes, e pode ate levar uma das tres cartas.
@@ -1930,13 +3213,12 @@ func _numeral(who: int) -> void:
 		var c: Card = _foe_card(card.id) if who == 1 else hand.filter(func(c: Card) -> bool: return c.id == card.id)[0]
 		if who == 1:
 			_unmask(c, card)
-			c.conceal(false)
 		cards.append(c)
 	if who == 0:
 		_unmask_all()
 	var since := engine.events.size()
 	engine.apply({"type": "numeral", "player": who})
-	await numeral.play(who, cards, engine.events[since].name)
+	await numeral.play(who, cards, engine.events[since].name, engine.events.slice(since))
 	_drop_ready()
 	_status("Fim")
 	await _end_turn()
@@ -1948,14 +3230,24 @@ func _unmask(c: Card, card: CardData) -> void:
 	c.become(card.label())
 
 
+## Os reforcos de um slot, do primeiro ao ultimo.
+func pile(side: int, s: int) -> Array[Card]:
+	var out: Array[Card] = []
+	if extra[side][s] != null:
+		out.append(extra[side][s])
+		out.append_array(extra[side][s].mates)
+	return out
+
+
 ## Tudo o que ela tem vai ser revelado: campo e mao.
 func _unmask_all() -> void:
 	var foe := engine.state.players[1]
 	for s in 3:
 		if field[1][s] != null:
 			_unmask(field[1][s], foe.field[s].main)
-		if extra[1][s] != null:
-			_unmask(extra[1][s], foe.field[s].horizontals[0])
+		var over := pile(1, s)
+		for i in over.size():
+			_unmask(over[i], foe.field[s].horizontals[i])
 	var known := foe_hand.map(func(c: Card) -> int: return c.id)
 	var rest := foe.hand.filter(func(card: CardData) -> bool: return not known.has(card.id))
 	for c in foe_hand:
@@ -1967,6 +3259,12 @@ func _unmask_all() -> void:
 func _on_ready() -> void:
 	if _waiting() and b_ready.enabled:
 		picked = engine.automatic_slot(0)
+		return
+	if phase == Phase.DRAW and b_ready.enabled:
+		unmark()
+		engine.apply({"type": "ready", "player": 0, "value": not engine.state.players[0].ready})
+		_update_ready()
+		_leave_draw()
 		return
 	if phase != Phase.STRATEGY or not b_ready.enabled or engine.state.phase != MatchState.Phase.STRATEGY:
 		return
@@ -2036,7 +3334,7 @@ func _show_fight(fight: Dictionary) -> void:
 		var s: int = fight.slots[side]
 		if field[side][s] != null:
 			slots[side] = s
-	var foe := [field[1][fight.slots[1]], extra[1][fight.slots[1]]].filter(func(c): return c != null)
+	var foe := ([field[1][fight.slots[1]]] + pile(1, fight.slots[1])).filter(func(c): return c != null)
 	for i in foe.size():
 		foe[i].become(fight.cards[1][i].label)
 	await _clash(slots[0], slots[1], fight.values)
@@ -2049,10 +3347,19 @@ func _opp_pick(round_i: int) -> int:
 	if script_ranks.has("picks"):
 		return script_ranks["picks"][round_i]
 	while true:
-		var action := ai.decide()
+		var action: Dictionary = script_ranks["decide"].call() if script_ranks.has("decide") else ai.decide()
+		if action.get("type") == "monster":
+			await foe_monster(action)
+			await fx.wait(0.3)
+			continue
 		if action.get("type") != "magic":
 			return int(action.get("slot", 0))
-		await foe_breaks(action)
+		if action.has("target"):
+			await foe_snipes(action)
+		elif action.has("target_slot"):
+			await foe_robs(action)
+		else:
+			await foe_breaks(action)
 		await fx.wait(0.3)
 	return 0
 
@@ -2065,12 +3372,13 @@ func _player_pick() -> int:
 	var shown := ""
 	while picked < 0:
 		var only := engine.automatic_slot(0)
-		if only >= 0 and pace == Pace.SKIP and _spell == null and _held.is_empty():
+		var reading := menu.visible or glossary.visible  # com as opcoes abertas a luta espera
+		if only >= 0 and pace == Pace.SKIP and _spell == null and _held.is_empty() and not reading:
 			await fx.wait(0.35)
-			if pace == Pace.SKIP and _held.is_empty():
+			if pace == Pace.SKIP and _held.is_empty() and not menu.visible and not glossary.visible:
 				picked = only
 			continue
-		var now := "" if _spell != null or _waiting() else "marcas"
+		var now := "" if _spell != null or summon != null or _waiting() or only >= 0 and pace == Pace.SKIP else "marcas"
 		if now != shown:
 			shown = now
 			for i in 3:
@@ -2090,6 +3398,7 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 	var slots := [mine, opp]
 	var cards := [null, null]
 	var extras := [null, null]
+	var mates := [[], []]
 	toast.visible = false
 	for side in 2:
 		var s: int = slots[side]
@@ -2097,9 +3406,10 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 			continue
 		cards[side] = field[side][s]
 		extras[side] = extra[side][s]
+		mates[side] = pile(side, s).slice(1)
 		field[side][s] = null
 		extra[side][s] = null
-		for c: Card in [cards[side], extras[side]]:
+		for c: Card in [cards[side], extras[side]] + mates[side]:
 			if c != null:
 				c.pick_up()
 	_stage(true)
@@ -2112,8 +3422,9 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 	_stage(false)
 	# Quem perdeu sai primeiro, e o reforco antes da principal: a vencedora fica no topo do monte.
 	var top := maxi(win, 0)
-	var leaving := [extras[1 - top], cards[1 - top], extras[top], cards[top]].filter(func(c): return c != null)
+	var leaving: Array = (mates[1 - top] + [extras[1 - top], cards[1 - top]] + mates[top] + [extras[top], cards[top]]).filter(func(c): return c != null)
 	for i in leaving.size():
+		leaving[i].mates.clear()
 		_bury(leaving[i], i, 0.30 if decisive else 0.0)
 	if decisive:
 		return  # a vida sai agora, sem esperar as cartas
@@ -2176,39 +3487,73 @@ func _bury(c: Card, order: int, delay := 0.0) -> void:
 func _trim_grave() -> void:
 	while grave.size() > 12:
 		grave.pop_front().queue_free()
+	settle_grave()
+
+
+func settle_grave() -> void:
 	for i in grave.size():
 		grave[i].rest = _stack(i)
 		create_tween().tween_property(grave[i], "global_position:y", _stack(i), 0.2)
 
 
 func _lose_life(side: int) -> void:
-	if side == 1:
+	if side == 1 or enemy.blow(side)[1] > 0.0:
 		_face(true)
-		await fx.wait(0.14)  # o rosto dela volta antes de apanhar
+		await fx.wait(0.14)  # o rosto dela volta antes de apanhar ou de bater
 	_real_loss = true
 	var last: bool = lives[side] == 1
-	await wound.play(loss, side, last)
-	_face(not (last and side == 1))
-	await fx.wait(1.5 if last else 0.25)
+	var version := _loss(side, loss)
+	await _windup(side, version)
+	await wound.play(version, side, last, _strike(side))
+	if side == 1 and version == 1 and not last:
+		enemy.mended()
+	_face(true)
+	if not (last and await enemy.finale(side)):
+		await fx.wait(1.5 if last else 0.25)
+
+
+## O golpe equipado por quem tira a vida deste lado.
+func _strike(side: int) -> String:
+	var who := role(1 - side)
+	return "" if Strikes.OWN[who].is_empty() else Strikes.OWN[who][gear[who][2]]
+
+
+## O Mosqueteiro ainda nao tem golpe proprio: ate la, a vida que ele tira se parte como Coracao.
+func _loss(side: int, version: int) -> int:
+	return 2 if version == 0 and _strike(side) == "" else version
+
+
+## Quem tem um gesto de bater comeca antes, para o golpe cair em voce no instante certo dele.
+func _windup(side: int, version: int) -> void:
+	var blow: Array = enemy.blow(side)
+	var early: float = blow[1] - Strikes.delay(version, _strike(side))
+	if side == 0 and early > 0.0:
+		var mine := _samples
+		while enemy.throwing():  # a amostra do menu Opcoes espera a carta sair da mao dele
+			await get_tree().process_frame
+			if mine != _samples:
+				return
+		enemy.act(blow[0])
+		await fx.wait(early)
 
 
 ## O instante do golpe: a vida sai do painel junto com ele.
 func _on_wound(side: int, last: bool) -> void:
-	if not enemy.throwing():
-		enemy.act("hurt" if side == 1 else "laugh")
+	var blow: Array = enemy.blow(side)
+	if not enemy.throwing() and (side == 1 or blow[1] == 0.0):  # o outro ja esta no meio do dele
+		enemy.act(blow[0], blow[1])
 	if side == 1:
 		enemy.flash()
-		if loss == 1:
+		if wound.kind == 1:
 			enemy.appear(false, 0.01)  # quem aparece agora sao os cacos
-		elif last:
-			enemy.appear(false, 0.45)
 	else:
 		for c in hand:
 			c.position += Vector3(randf_range(-0.16, 0.16), randf_range(-0.22, -0.05), 0)
 			c.rotate_z(randf_range(-0.35, 0.35))
 	rig.shake(0.30 if last else 0.22, 0.45)
 	fx.sfx("card-shatter", 0.7, -1.0)
-	fx.sfx("besta-k", 0.8 if side == 1 else 1.1, -3.0)
+	if foe == 1:  # e o rugido dela
+		fx.sfx("besta-k", 0.8 if side == 1 else 1.1, -3.0)
 	panels[side].pop(1.25)
 	if not _real_loss:
 		return
@@ -2224,34 +3569,68 @@ func _on_wound(side: int, last: bool) -> void:
 
 ## O rosto da Besta, que durante um golpe continua apagado. Os cacos ja o entregam inteiro.
 func _face(on: bool) -> void:
-	enemy.appear(on and not _fighting, 0.01 if loss == 1 else 0.12)
+	enemy.appear(on and not _fighting, 0.01 if wound.kind == 1 else 0.12)
 
 
 func _end_turn() -> void:
 	await clear_table()
 	if engine.state.winner >= 0:
 		_face(true)
-		for c: Card in hand + foe_hand:
-			c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.queue_free)
+		for c: Card in hand + foe_hand + monsters:
+			if c != null:
+				c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.queue_free)
 		hand.clear()
 		foe_hand.clear()
+		monsters.fill(null)
+		uses.clear()
 		await _dress()
 		_new_match()
 	turn = engine.state.turn
 	_draw_phase(0.4)
 
 
+## As que sobraram ocultas no campo dela vao abertas para o Cemiterio: as regras dizem agora quais eram.
+func _name_leftovers() -> void:
+	var blank: Array[Card] = []
+	var known := []
+	for side in 2:
+		for s in 3:
+			for c: Card in [field[side][s]] + pile(side, s):
+				if c != null:
+					known.append_array([c.id, c.label])
+					if side == 1 and c.id < 0 and c.label == "":
+						blank.append(c)
+	var gone := engine.events.filter(func(e: Dictionary) -> bool: return e.type == "field_cleared")
+	if blank.is_empty() or gone.is_empty():
+		return
+	var rest: Array = gone[-1].cards.filter(func(shown: Dictionary) -> bool: return not int(shown.id) in known and not shown.label in known)
+	for i in mini(blank.size(), rest.size()):
+		blank[i].id = int(rest[i].id)
+		blank[i].become(rest[i].label)
+
+
 ## O que sobrou nos campos vai para o Cemiterio.
 func clear_table() -> void:
+	_name_leftovers()
 	var order := 0
 	for side in 2:
 		for s in 3:
 			for row in [field, extra]:
 				if row[side][s] != null:
-					row[side][s].pick_up()
-					_bury(row[side][s], order)
+					for c: Card in [row[side][s]] + row[side][s].mates:
+						c.pick_up()
+						_bury(c, order)
+						order += 1
+					row[side][s].mates.clear()
 					row[side][s] = null
-					order += 1
+	for side in 2:  # o Coringa que gastou os 3 usos sai agora
+		if monsters[side] != null and engine.state.players[side].monster == null:
+			monsters[side].pick_up()
+			_count(monsters[side]).leave(0.18 + 0.07 * order)
+			uses.erase(monsters[side])
+			_bury(monsters[side], order)
+			monsters[side] = null
+			order += 1
 	points = [0, 0]
 	_sync()
 	await fx.wait(0.55 + 0.07 * order)

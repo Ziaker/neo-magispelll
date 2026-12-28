@@ -2,6 +2,7 @@ class_name Enemy
 extends Node3D
 ## A Besta. O modelo 3D nao e desenhado: ele move o icone, preso aos ossos do rosto, e a carta na mao.
 ## As acoes foram animadas no Blender (tools/animate_besta.py), conferidas com o Motion Lens.
+## O Anjo (Angel) ocupa o mesmo lugar: troca o corpo, o desenho e o jeito de segurar a carta.
 
 const SCENE := preload("res://assets/models/besta.glb")
 const SIZE := 2.1
@@ -16,6 +17,7 @@ const HELD := 1.45                     ## tamanho da carta na mao dela
 const HELD_SIDE := [-1.0, 1.0, -1.0]   ## de que lado do rosto a carta fica em cada gesto
 const ANYWHERE := Vector2(-INF, INF)
 const SIDES := Vector2(28, 1052)       ## limites dos lados, em pixels
+const BOX := Rect2(-0.95, -0.72, 1.90, 1.58)  ## contorno do icone no desenho original
 
 var rig: Rig
 var room := ANYWHERE                   ## topo e pe do espaco dela na tela, em pixels
@@ -36,18 +38,24 @@ var _gaze := Vector2.ZERO
 var _time := 0.0
 var _reveal := 1.25
 var _fade: Tween
+var _from := []                       ## a pose em que um gesto foi largado no meio
+var _back := 0.0                      ## ha quanto tempo ele volta dela
+var _into := "idle"              ## e para qual clipe, em quanto tempo
+var _back_time := 0.35
+var _casting := ""                    ## o gesto da magia que ela esta usando
 
 
 func setup(camera: Rig) -> Enemy:
 	rig = camera
 	scale = Vector3.ONE * SIZE
-	_model = SCENE.instantiate()
+	_model = _scene().instantiate()
 	add_child(_model)
 	# Nem como sombra: a mao passando na frente do rosto comia pedacos do sorriso.
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mi.visible = false
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
 	_anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	_anim.mixer_applied.connect(_return)
 	_anim.playback_default_blend_time = 0.15
 	for clip in ["idle", "look"]:
 		_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
@@ -55,6 +63,10 @@ func setup(camera: Rig) -> Enemy:
 	_anim.mixer_applied.connect(_keep_in_room)
 	_anim.play("idle")
 	return self
+
+
+func _scene() -> PackedScene:
+	return SCENE
 
 
 ## Cada peca do icone segue o seu osso; no repouso o conjunto fica exatamente como no original.
@@ -95,6 +107,25 @@ func anchor() -> Vector3:
 	return transform * FACE
 
 
+## Em que ponto da tela esse centro fica.
+func seat(at: Vector2) -> Vector2:
+	return at
+
+
+## As pecas do icone em repouso e o contorno delas, para o golpe que o parte em cacos.
+func parts() -> Array[PackedVector2Array]:
+	return Shapes.beast_icon()
+
+
+func box() -> Rect2:
+	return BOX
+
+
+## Em quantos cacos esta peca se parte.
+func shards(part: PackedVector2Array) -> int:
+	return 9 if part.size() < 20 else 6
+
+
 ## Distancia de um ponto ate a camera.
 static func _depth(view: Transform3D, at: Vector3) -> float:
 	return -(view.affine_inverse() * at).z
@@ -131,14 +162,79 @@ func _keep_in_room() -> void:
 	_model.global_position += (eye.x * _push.x - eye.y * _push.y) * _depth(rig.goal, face) * Rig.HALF / 540.0
 
 
-func act(clip: String) -> void:
-	_anim.play(clip, 0.05)
+## "skip" pula o comeco do gesto.
+func act(clip: String, skip := 0.0) -> void:
+	if _anim.current_animation == clip:
+		_leave_for(clip, 0.08)
+	else:
+		_anim.play(clip, 0.05)
 	_anim.queue("idle")
+	if skip > 0.0:
+		_anim.advance(skip)
 
 
-## Susto quando a sua carta bate na mesa. Nao corta um lancamento dela no meio.
+## O gesto de uma magia, para quem tem um.
+func cast(clip: String) -> void:
+	if _anim.has_animation(clip):
+		_casting = clip
+		act(clip)
+
+
+## Larga no meio o gesto de uma magia que ja fez tudo o que tinha de fazer.
+func drop_cast(clip: String) -> void:
+	if _anim.current_animation == clip:
+		_leave_for("idle", 0.35)
+
+
+## Sai de onde esta e comeca um clipe do zero, mesmo que seja o que ja esta tocando: o play() so continuaria.
+func _leave_for(clip: String, time: float) -> void:
+	_from = _posed()
+	_back = 0.0
+	_into = clip
+	_back_time = time
+	_anim.stop(true)
+	_anim.clear_queue()
+	_anim.play(clip, 0.0)
+
+
+func _posed() -> Array:
+	return range(_skeleton.get_bone_count()).map(func(b: int) -> Array:
+		return [_skeleton.get_bone_pose_position(b), _skeleton.get_bone_pose_rotation(b), _skeleton.get_bone_pose_scale(b)])
+
+
+## Os cacos do Estilhaco remontam o rosto parado; dali ele entra no gesto que ja esta tocando.
+func mended() -> void:
+	pass
+
+
+## Cada osso volta pelo caminho mais curto; a mistura do AnimationPlayer dava a volta por tras do rosto.
+func _return() -> void:
+	if _from.is_empty():
+		return
+	_back += get_process_delta_time()
+	var k := smoothstep(0.0, _back_time, _back)
+	if k >= 1.0 or _anim.current_animation != _into:
+		_from.clear()
+		return
+	for b in _from.size():
+		_skeleton.set_bone_pose_position(b, (_from[b][0] as Vector3).lerp(_skeleton.get_bone_pose_position(b), k))
+		_skeleton.set_bone_pose_rotation(b, (_from[b][1] as Quaternion).slerp(_skeleton.get_bone_pose_rotation(b), k))
+		_skeleton.set_bone_pose_scale(b, (_from[b][2] as Vector3).lerp(_skeleton.get_bone_pose_scale(b), k))
+
+
+## O gesto de quando ela perde uma vida (side = 1) ou tira uma sua, e o instante dele em que o golpe cai.
+func blow(side: int) -> Array:
+	return ["hurt" if side == 1 else "laugh", 0.0]
+
+
+## O gesto do fim da partida. Falso para quem nao tem um: a tela so espera um pouco.
+func finale(_side: int) -> bool:
+	return false
+
+
+## Susto quando a sua carta bate na mesa. Nao corta no meio um lancamento nem o gesto de uma magia.
 func react() -> void:
-	if not throwing():
+	if not throwing() and not startled() and _anim.current_animation != _casting:
 		act("react")
 
 
@@ -181,7 +277,7 @@ func appear(on: bool, time := 0.28) -> void:
 		_param("reveal", v), _reveal, 1.25 if on else 0.0, time)
 
 
-func _param(name: String, v: float) -> void:
+func _param(name: String, v: Variant) -> void:
 	for m in _mats:
 		m.set_shader_parameter(name, v)
 

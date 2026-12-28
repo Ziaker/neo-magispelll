@@ -9,6 +9,8 @@ Regras do criador para qualquer agente neste repositório, no PC ou na nuvem. Re
 - **Efeitos contidos:** poucas faíscas, pouco brilho, quase sem tremor.
 - **Teste com debug curto:** uma cena de `scripts/debug/demo.gd` que abre direto na situação, um Godot por vez. Nada de gravar uma partida inteira para conferir um ajuste.
 - **Visual novo começa por protótipo.** O jogo só muda depois que o criador escolher.
+- **Na nuvem** (`CLAUDE_CODE_REMOTE=true`): o Godot já vem instalado por `tools/nuvem/prepara.sh`, como `godot`. Vídeo de uma cena: `bash tools/nuvem/filma.sh NOME demo=...`; folha de quadros: `python3 tools/nuvem/folha.py`. Detalhes no [README](README.md#trabalhar-na-nuvem).
+- **Páginas de revisão não vão para o GitHub (28/12/2026):** vídeos, imagens e páginas de protótipo ficam em `docs/art-previews/`, que o Git ignora.
 
 > **PERGUNTE TODA AMBIGUIDADE (determinação do criador, 2026-12-20).** Se não souber, estiver em dúvida ou houver mais de uma interpretação possível — valor, nome, cor, forma, movimento, escopo, alvo, custo, default, "recomendação", texto, arte, som, regra — **PERGUNTE ao criador antes de decidir, implementar ou entregar**. Uma pergunta por decisão; nunca presuma nem decida pelo criador. Esta regra vale para cada linha de todo arquivo, todo `AGENTS.md`, todo `decisions.md`, todo código, todo doc e toda resposta. (Criador: "É PRA VC PERGUNTAR TODA E QUALQUER MERDA DE AMBIGUIDADE É A PORRA DE SUA OBRIGAÇÃO".)
 

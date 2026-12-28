@@ -26,7 +26,8 @@ var _main: Card                  ## a principal, que fica
 var _side := 0                   ## de quem e o K
 var _from: Transform3D           ## onde o anuncio o deixou
 var _goal: Vector3
-var _base: Transform3D           ## onde o reforco se partiu
+var _pile: Array[Card] = []      ## ele e os outros do mesmo slot: o ultimo missil leva todos
+var _bases: Array[Transform3D] = []  ## onde cada caco se partiu
 var _shell := MeshInstance3D.new()
 var _bolts: Array[Bolt] = []
 var _pieces: Array[Card] = []
@@ -46,9 +47,13 @@ func play(game: Node3D, spell: Card, extra: Card, main: Card) -> void:
 	_goal = (extra if extra != null else main).global_position + Vector3.UP * 0.05
 	game._held[spell] = self
 	if extra != null:
-		extra.pick_up()
-		extra.front = Card.ON_TABLE + 0.2
-		game._held[extra] = self
+		_pile.append(extra)
+		_pile.append_array(extra.mates)
+		extra.mates.clear()
+	for c in _pile:
+		c.pick_up()
+		c.front = Card.ON_TABLE + 0.2
+		game._held[c] = self
 	_shell.mesh = _sheet()
 	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shell.material_override = Kit.material("tira", {"atlas": Kit.ATLAS, "cell": spell._face, "ink": Kit.ACCENT[_side], "paper": Kit.VOID, "front": 99.0})
@@ -92,8 +97,9 @@ func _step() -> void:
 		_swarm()
 	if _t >= HIT:
 		_scatter(_t - HIT)
-	if _extra != null and _once("grave", HIT + 0.34):
-		_lay(_extra)
+	if _once("grave", HIT + 0.34):
+		for c in _pile:
+			_lay(c)
 	if _once("spell", HIT + 0.62):
 		_lay(_spell)
 	if _t >= END:
@@ -202,8 +208,8 @@ func _tap(at: Vector3, i: int) -> void:
 
 
 func _smash() -> void:
-	if _extra != null:
-		_split()
+	for c in _pile:
+		_split(c)
 	_game.fx.sfx("card-shatter", 0.95, -3.0)
 	_game.fx.sfx("combat-tie", 0.8, -5.0)
 	_game.rig.shake(0.055, 0.18)
@@ -216,14 +222,14 @@ func _smash() -> void:
 # ------------------------------------------------------------------ os cacos
 
 ## Cada caco e a carta inteira, mostrando so o que esta mais perto do centro dele que do dos outros.
-func _split() -> void:
+func _split(from: Card) -> void:
 	for i in SHARDS.size():
-		var c := Card.new().setup(_extra.rank, 0, _extra.side)
+		var c := Card.new().setup(from.rank, 0, from.side)
 		_game.add_child(c)
-		c._face = _extra._face
-		c.copied = _extra.copied
-		c._printed = _extra._printed
-		c.conceal(not _extra.revealed)
+		c._face = from._face
+		c.copied = from.copied
+		c._printed = from._printed
+		c.conceal(not from.revealed)
 		c.front = 6.0
 		var planes := []
 		for j in SHARDS.size():
@@ -233,8 +239,8 @@ func _split() -> void:
 		c.param("cuts", planes)
 		c.tween_param("glow", 0.9, 0.0, 0.3)
 		_pieces.append(c)
-	_extra.visible = false
-	_base = _extra.global_transform
+		_bases.append(from.global_transform)
+	from.visible = false
 
 
 ## "s" = segundos desde a quebra.
@@ -243,11 +249,13 @@ func _scatter(s: float) -> void:
 	var gone := smoothstep(0.42, 0.84, s)
 	for i in _pieces.size():
 		var c := _pieces[i]
-		var off := Vector3(SHARDS[i].x, SHARDS[i].y, 0.0)
-		var p := _base * off + PUSH[i] * s + Vector3.DOWN * 4.5 * s * s
+		var k := i % SHARDS.size()
+		var base := _bases[i]
+		var off := Vector3(SHARDS[k].x, SHARDS[k].y, 0.0)
+		var p := base * off + PUSH[k] * s + Vector3.DOWN * 4.5 * s * s
 		p.y = maxf(p.y, 0.10)
-		var turn := Basis(Quaternion(SPIN[i].normalized(), SPIN[i].length() * s))
-		c.global_transform = Transform3D((turn * _base.basis).scaled(Vector3.ONE * big), p) * Transform3D(Basis.IDENTITY, -off)
+		var turn := Basis(Quaternion(SPIN[k].normalized(), SPIN[k].length() * s))
+		c.global_transform = Transform3D((turn * base.basis).scaled(Vector3.ONE * big), p) * Transform3D(Basis.IDENTITY, -off)
 		c.param("burn", gone)
 		c.visible = gone < 0.98
 
@@ -255,6 +263,7 @@ func _scatter(s: float) -> void:
 ## Reaparece deitada no Cemiterio, desenhando-se.
 func _lay(c: Card) -> void:
 	c.visible = true
+	c.clean(0.0001)
 	c.param("glow", 0.0)
 	c.param("rim", 0.3)
 	c.revealed = true

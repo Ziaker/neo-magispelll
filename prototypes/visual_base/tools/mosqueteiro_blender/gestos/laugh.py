@@ -1,0 +1,45 @@
+"""Venceu: ergue o chapeu com a ponta do mosquete, ri, da dois tiros para o alto e veste o chapeu de novo."""
+G = Gesto(dur=3.0)
+G.k(.08, "corpo.z -.06 olhos.feliz 0", "vai")
+G.k(.20, "olhos.feliz 1", "vai")
+# enfia o cano por baixo do chapeu e levanta
+G.k(.26, "cano.x -.33 cano.z -.93 cano.gira 6 cano.mira 6", "vai")
+G.k(.28, "chapeu.z 0 chapeu.gira 0")
+G.k(.46, "cano.z -.39 cano.gira 2 chapeu.z .46 chapeu.gira 8 chapeu.x 0 corpo.z .08", "sai")
+# ri: quatro solavancos, o chapeu balanca na ponta
+for i in range(4):
+    t = .56 + i * .17
+    s = 1 if i % 2 else -1
+    G.k(t, "corpo.z 0 corpo.sz .95 corpo.sx 1.03")
+    G.k(t + .08, "corpo.z .13 corpo.sz 1.03 corpo.sx .99 corpo.gira %d" % (3 * s), "sai")
+    G.k(t + .04, "chapeu.gira %d cano.gira %d" % (8 + 7 * s, 2 + 3 * s))
+G.k(1.24, "corpo.z 0 corpo.sz 1 corpo.sx 1 corpo.gira 0 chapeu.gira 6 chapeu.z .46 cano.gira 2 cano.z -.39")
+# joga o chapeu para o alto e atira duas vezes
+G.k(1.34, "corpo.z -.12 corpo.sz .90 corpo.sx 1.05 cano.z -.78 chapeu.z .30", "vai")
+G.k(1.52, "chapeu.z .74 corpo.z .10 corpo.sz 1.03 corpo.sx .99", "sai")
+G.k(1.34, "cano.x -.33 cano.mira 6")
+G.k(1.52, "cano.x .30 cano.z -.44 cano.gira 42 cano.mira 4", "vai")
+G.k(1.44, "chapeu.gira 0")
+G.k(2.22, "chapeu.gira 720", "lin")
+G.k(1.58, "cano.z -.42 olhos.z 0")
+G.tiro(1.60)
+G.k(1.66, "cano.z -.68 corpo.z -.02 cano.gira 38", "sai")
+G.k(1.66, "olhos.z .05")
+G.k(1.80, "cano.gira -40 cano.z -.44 cano.x -.42 corpo.z .08", "vai")
+G.tiro(1.88)
+G.k(1.87, "cano.z -.42")
+G.k(1.94, "cano.z -.68 corpo.z -.02 cano.gira -36", "sai")
+G.k(1.72, "chapeu.z .78")
+G.k(2.22, "chapeu.z -.09", "entra")
+G.k(2.22 + 1 / 60, "chapeu.gira 0", "salto")
+G.k(2.12, "cano.gira -36 cano.x -.42 cano.z -.62 corpo.sz 1 corpo.sx 1 corpo.z .04")
+G.k(2.28, "corpo.z -.10 corpo.sz .90 corpo.sx 1.05", "sai")
+G.k(2.34, "chapeu.z .05", "vai")
+G.k(2.44, "chapeu.z 0 corpo.z .04 corpo.sz 1.02 corpo.sx 1", "vai")
+# mosquete no ombro, uma piscadela
+G.k(2.50, "cano.gira 24 cano.x .86 cano.z -.52 cano.mira 0", "vai")
+G.k(2.44, "olhos.feliz 1 olhos.z 0")
+G.k(2.52, "olhoD.feliz 0 olhoE.feliz 1", "vai")
+G.k(2.70, "olhoE.feliz 1 cano.gira 22 cano.x .86 cano.z -.52 corpo.z 0 corpo.sz 1")
+G.k(2.84, "olhoE.feliz 0", "vai")
+G.k(3.0, "cano.gira 152 cano.x 0 cano.z 0 cano.mira 63", "vai")

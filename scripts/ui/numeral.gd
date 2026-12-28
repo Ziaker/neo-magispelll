@@ -29,11 +29,13 @@ var _tw: Tween
 var _view: Transform3D
 var _from: Array[Transform3D] = []
 var _to_slot: Array[Transform3D] = []
+var _shut: Array[bool] = []             ## as que saem de costas, porque voce ainda nao as conhecia
 var _hand := 1.0               ## distancia da mao ate a camera
 var _trail: Array[Ribbon] = []
 var _clock := 0.0
 var _watch := {}               ## quem o Motion Lens acompanha agora: nome -> carta
 var _leaping := false
+var cry: Voice                 ## o nome da magia, enquanto e dito
 
 
 func setup(main: Node3D) -> Numeral:
@@ -165,9 +167,9 @@ func give_up() -> void:
 
 
 ## A animacao inteira. "cards" sao as tres que estao na mao de quem ativa.
-func play(who: int, cards: Array[Card], title: String) -> void:
+func play(who: int, cards: Array[Card], title: String, said: Array = []) -> void:
 	await _enter(who, cards)
-	await effect(title)
+	await effect(title, said)
 
 
 ## So a entrada, para a tela de efeitos: as cartas dela nao sao da partida.
@@ -191,11 +193,14 @@ func _enter(who: int, cards: Array[Card]) -> void:
 	_watch.clear()
 	_from.clear()
 	_to_slot.clear()
+	_shut.clear()
 	_view = game.rig.goal
 	_hand = game.HAND_DEPTH - 0.27 * Rig.FAR
 	for i in 3:
 		game._held[nines[i]] = true
 		_from.append(nines[i].global_transform)
+		_shut.append(side == 1 and nines[i].concealed)
+		nines[i].conceal(false)
 		_to_slot.append(game.slot_xf(side, i, false, true))
 	if entrance == UNDER:
 		await _under()
@@ -205,10 +210,10 @@ func _enter(who: int, cards: Array[Card]) -> void:
 		game._held.erase(c)
 
 
-## Depois do golpe, com as tres ja no campo: o nome e dito e a magia acontece.
-func effect(title: String) -> void:
+## Depois do golpe, com as tres ja no campo: o nome e dito e a magia acontece. "said" = o que as regras avisaram.
+func effect(title: String, said: Array = []) -> void:
 	await wait(0.16)
-	var cry := Voice.new()
+	cry = Voice.new()
 	cry.game = game
 	cry.mid_y = 1290.0
 	cry.side = side
@@ -216,19 +221,32 @@ func effect(title: String) -> void:
 	game.add_child(cry)
 	game.fx.sfx("phase-change", 1.1 if side == 0 else 0.8, -8.0)
 	cry.go("ink", 1.0, 0.60, Tween.TRANS_LINEAR)
-	await wait(0.62)
-	var scene: Node = {"Visão Arcana": Vision}[title].new()
-	game.add_child(scene)
-	await scene.play(self)
+	await wait(0.22)
+	if side == 1:
+		game.enemy.cast("numeral")
+	await wait(0.40)
+	var scene: Node = {"Visão Arcana": Vision, "Benção Eterna": Sun, "Munição Infinita": Drum, "Fúria Sanguinária": Saw}[title].new()
+	if scene is Drum:
+		await scene.count(self)
+	elif scene is Saw:
+		await scene.unleash(self, said)
+	else:
+		await scene.play(self)
 	scene.queue_free()
-	create_tween().tween_property(cry.page, "modulate:a", 0.0, 0.30)
-	await wait(0.32)
-	cry.queue_free()
+	if cry != null:
+		hush()
+		await wait(0.32)
 	_forget()
 	held = 1.0
 	_leaping = false
 	busy = false
 	on = false
+
+
+## O nome dito some.
+func hush() -> void:
+	create_tween().tween_property(cry.page, "modulate:a", 0.0, 0.30).finished.connect(cry.queue_free)
+	cry = null
 
 
 ## A cena so do efeito, para os testes: as tres ja estao no campo.
@@ -377,7 +395,7 @@ func _run(keys: Array, end: float, cues: Array, since := 0.0, extra := Callable(
 		for i in 3:
 			var p := _track(keys[i], t)
 			var turn := _view.basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, p[4]) * Quaternion(Vector3.RIGHT, p[5])
-			if side == 1:  # sai de costas da mao dele e vira no salto
+			if _shut[i]:  # sai de costas da mao dele e vira no salto; a que voce ja conhecia vem de frente
 				turn = turn * Quaternion(Vector3.UP, PI * (1.0 - smoothstep(0.07 + i * 0.10, 0.27 + i * 0.10, t)))
 			turn = turn.slerp(_to_slot[i].basis.get_rotation_quaternion(), clampf(p[6], 0.0, 1.0))
 			nines[i].front = 99.0 + i
@@ -482,14 +500,22 @@ func _blow() -> void:
 
 # --------------------------------------------------------------- pecas dos efeitos
 
-## As cartas do campo do outro lado: principal e reforco, de slot em slot.
+## As cartas do outro lado: principal e reforco, de slot em slot, e o Coringa da Zona Monstro.
 func theirs() -> Array[Card]:
 	var out: Array[Card] = []
 	for s in 3:
 		for line in [game.field, game.extra]:
 			if line[1 - side][s] != null:
 				out.append(line[1 - side][s])
+				out.append_array(line[1 - side][s].mates)
+	if game.monsters[1 - side] != null:
+		out.append(game.monsters[1 - side])
 	return out
+
+
+## O que volta junto com o slot "s": o Coringa vai com o slot vizinho da zona dele.
+func beside(s: int) -> Array[Card]:
+	return theirs().filter(func(c: Card) -> bool: return s == 2 if c in game.monsters else absf(c.global_position.x - Arena.slot_pos(0, s).x) < 0.5)
 
 
 func row() -> Array:
@@ -511,6 +537,20 @@ func fly_home(c: Card, delay: float, time: float, high: float, flips: int) -> vo
 		var s: int = line[c.side].find(c)
 		if s >= 0:
 			line[c.side][s] = null
+	if c in game.monsters:
+		game.monsters[c.side] = null
+		if game.uses.has(c):
+			game.uses[c].leave(0.10)
+		var kept: CardData = game.engine.state.players[c.side].find_in_hand(c.id)
+		if kept == null:  # com os 3 usos gastos ele vai para o Cemiterio
+			c.pick_up()
+			game.uses.erase(c)
+			game._held[c] = true
+			await game._bury(c, 0)
+			game._held.erase(c)
+			return
+		c.revealed = kept.revealed
+	c.mates.clear()  # os outros reforcos do slot voam por conta propria
 	c.pick_up()
 	game._held[c] = true
 	if c.side == 0:

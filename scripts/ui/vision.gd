@@ -34,6 +34,7 @@ func play(numeral: Numeral) -> void:
 	n = numeral
 	game = n.game
 	side = n.side
+	game.add_child(self)
 	_open_page()
 	var px := Vector2(540, 1050 if side == 0 else 880)
 	var depth := 3.0
@@ -74,10 +75,9 @@ func play(numeral: Numeral) -> void:
 		gaze.call(there, 0.12 if s == 0 else 0.10)
 		await n.wait(0.12)
 		state["on"] = 1.0
-		for c in n.theirs():
-			if absf(c.global_position.x - Arena.slot_pos(0, s).x) < 0.5:
-				c.tween_param("glow", 1.0, 0.0, 0.3)
-				n.fly_home(c, 0.03, 0.44, 0.9 if side == 1 else 0.35, 1)
+		for c in n.beside(s):
+			c.tween_param("glow", 1.0, 0.0, 0.3)
+			n.fly_home(c, 0.03, 0.44, 0.9 if side == 1 else 0.35, 1)
 	await n.wait(0.16)
 	state["on"] = 0.0
 	await n.wait(0.14)

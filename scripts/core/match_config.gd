@@ -14,7 +14,7 @@ var discard_limit := MIN_DISCARD_LIMIT
 ## Cards each player may draw per turn; 0 = no limit besides the hand.
 var draw_limit := 0
 var auto_shuffle := true
-## Temporary (creator, 2026-12-23): only cards 2-10, Aces, Jacks, Queens and Kings, and only Mago's spells and Magia Numeral, until the other cards have their visuals.
+## Temporary (creator, 2026-12-23): limits which spells, monsters and Magias Numerais can be used to those that already have their visual; the deck does not change.
 var numerals_only := false
 ## Reactions each player may make per phase; 0 = variant off.
 var reactions := 0
