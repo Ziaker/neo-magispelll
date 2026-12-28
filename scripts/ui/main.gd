@@ -47,6 +47,7 @@ var draw_by := 0                 ## e a compra: 0 = automatica, 1 = manual, no b
 var by_hand := true              ## a Compra espera por voce; nos roteiros antigos ela se resolve sozinha
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
+var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
 var _dresses := true             ## a tela de efeitos abre antes de cada partida
 var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
@@ -632,6 +633,8 @@ func _new_match() -> void:
 	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
+	if _saves and not foe_mago:  # nem os roteiros nem o teste foe=mago contam
+		stats.follow(engine)
 	# Quem ainda nao tem a sua Magia Numeral desenhada nao guarda cartas para ela.
 	ai = AiPlayer.new(engine, 1, {} if engine.rules_of(1).drawn_numeral else {"numeral_reserve_at": 99})
 	if script_ranks.has("hand"):
@@ -3561,7 +3564,8 @@ func _on_wound(side: int, last: bool) -> void:
 	lives[side] -= 1
 	_sync()
 	if last:
-		fx.sfx("victory")
+		if side == 1:
+			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
 		_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)
 	else:
 		_say("%s perde 1 vida" % Kit.NAMES[side].capitalize(), 1 - side, 1.1)
@@ -3576,11 +3580,15 @@ func _end_turn() -> void:
 	await clear_table()
 	if engine.state.winner >= 0:
 		_face(true)
-		for c: Card in hand + foe_hand + monsters:
+		for c: Card in hand + foe_hand + monsters + grave:
 			if c != null:
 				c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.queue_free)
 		hand.clear()
 		foe_hand.clear()
+		grave.clear()  # antes da tela de efeitos, que demonstra o descarte neste mesmo monte
+		for n in get_children():
+			if n is Crest:
+				n.leave()  # as regras param na ultima vida, com a protecao ainda valendo
 		monsters.fill(null)
 		uses.clear()
 		await _dress()
