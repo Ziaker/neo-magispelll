@@ -104,20 +104,21 @@ func _draw_chumbo() -> void:
 
 ## O respingo da borda, torto de proposito.
 func _lobe(a: float) -> float:
-	return 0.085 * sin(a * 7.0 + 1.0) + 0.07 * sin(a * 4.0 + 2.2) + 0.05 * sin(a * 11.0 + 0.4) + 0.05 * sin(a * 2.0 + 0.7)
+	return 0.085 * sin(a * 7.0 + 1.0) + 0.07 * sin(a * 4.0 + 2.2) + 0.035 * sin(a * 13.0 + 0.4) + 0.05 * sin(a * 2.0 + 0.7)
 
 
 ## Bala de chumbo riscada: bola quando voa, bolacha torta quando se achata.
 func _ball(at: Vector2, rx: float, ry: float, turn: float, flat: float, alpha := 1.0) -> void:
 	var rim := PackedVector2Array()
-	for i in 44:
-		var a := TAU * i / 44.0
+	var n := 96 if flat > 0.0 else 40
+	for i in n:
+		var a := TAU * i / n
 		var lobe := _lobe(a)
 		rim.append(at + Vector2(cos(a) * rx, sin(a) * ry) * (1.0 + lobe * flat))
 	var r := maxf(rx, ry)
 	var w := clampf(r * 0.045, 2.5, 14.0)
 	_ribbon(rim, w * 2.6, Color(Kit.VOID, 0.9 * alpha), true)
-	_fill(rim, Color(Kit.VOID, 0.95 * alpha))
+	_fill(rim, Color(Kit.VOID, 0.985 * alpha))
 	var axis := Vector2.from_angle(-turn)
 	for i in 6:  # os paralelos giram com ela
 		var k := (i - 2.5) / 3.0
@@ -127,7 +128,7 @@ func _ball(at: Vector2, rx: float, ry: float, turn: float, flat: float, alpha :=
 			var s := (j / 10.0 - 0.5) * 2.0
 			var p := axis * (s * half) + axis.orthogonal() * (k + 0.20 * (1.0 - s * s) * (1.0 - flat * 0.5))
 			line.append(at + Vector2(p.x * rx, p.y * ry) * 0.93)
-		_ribbon(line, w * 0.62, _ink(0.0, 0.7 * alpha), false, true)
+		_ribbon(line, w * 0.62, _ink(0.0, (0.75 - 0.35 * flat) * alpha), false, true)
 	if flat < 0.98:  # o brilho some quando ela se achata
 		_ribbon(_oval(at, rx * 0.72, ry * 0.72, 0.0, 0.01, -1.15, -0.25), w * 1.3 * (1.0 - flat), _ink(0.9, alpha), false, true)
 	if flat > 0.05:  # amassada: as pregas correm da borda para dentro, e a sombra fica embaixo
@@ -135,10 +136,16 @@ func _ball(at: Vector2, rx: float, ry: float, turn: float, flat: float, alpha :=
 			var a := TAU * i / 13.0 + 0.2
 			var way := Vector2(cos(a) * rx, sin(a) * ry)
 			_blade(at + way * (0.97 + _lobe(a) * flat), at + way * (0.56 if i % 3 == 0 else 0.72), 0.03, w * 1.2 * flat, 0.0, 1.0, _ink(0.2, alpha), true)
-		for i in 9:
-			var a := 0.15 + 1.5 * i / 8.0
-			var rim_at := at + Vector2(cos(a) * rx, sin(a) * ry) * (0.96 + _lobe(a) * flat)
-			_ribbon(PackedVector2Array([rim_at, rim_at + Vector2(-0.16 * rx, 0.05 * ry - 0.30 * ry * sin(a))]), w * 0.6 * flat, _ink(0.0, 0.8 * alpha), false, true)
+		var x := at.x - r * 0.35
+		while x < at.x + r * 2.2:  # a sombra riscada, como a das cartas, do meio para baixo
+			for slash in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(x - r * 1.4, at.y + r * 1.4), Vector2(x + r * 1.4, at.y - r * 1.4)]), rim):
+				var from: Vector2 = slash[0].lerp(slash[-1], 0.02)
+				_ribbon(PackedVector2Array([from, from.lerp(slash[-1], 0.5), slash[-1].lerp(from, 0.02)]), w * 0.42 * flat, _ink(0.0, 0.6 * alpha))
+			x += r * 0.105
+		var again := PackedVector2Array()  # o giz passa duas vezes na borda
+		for i in n:
+			again.append(at + (rim[i] - at) * (0.965 + 0.022 * sin(i * 0.9 + _tick % 3)))
+		_ribbon(again, w * 0.45, _ink(0.0, 0.8 * alpha * flat), true)
 	_ribbon(rim, w, _ink(0.35, alpha), true)
 
 
