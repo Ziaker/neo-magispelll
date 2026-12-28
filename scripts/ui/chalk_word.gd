@@ -1,15 +1,15 @@
+class_name ChalkWord
 extends MeshInstance3D
-## PROTOTIPO da tela de fim. Uma palavra a giz no mundo, com o meio na origem.
+## Uma palavra a giz no mundo, com o meio na origem.
 
-const SHADER := preload("res://scripts/debug/fim/letra.gdshader")
 const FS := 128
 
-var mat := ShaderMaterial.new()
+var mat := Kit.material("letra")
 var wide := 0.0
 
 
 ## "em" e a altura da fonte no mundo; a palavra encolhe para caber em "room".
-func make(text: String, em: float, ink: Color, font: Font, room := INF, thick := 0.0) -> MeshInstance3D:
+func make(text: String, em: float, ink: Color, font: Font, room := INF, thick := 0.0) -> ChalkWord:
 	var shape := TextMesh.new()
 	shape.text = text
 	shape.font = font
@@ -27,7 +27,6 @@ func make(text: String, em: float, ink: Color, font: Font, room := INF, thick :=
 		mesh = _repassed(shape, thick * em)
 	var box := mesh.get_aabb()
 	wide = box.size.x
-	mat.shader = SHADER
 	for p: Array in [["ink", ink], ["em", em], ["box", Vector4(box.position.x, box.end.y, box.size.x, box.size.y)], ["drawn", 0.0]]:
 		mat.set_shader_parameter(p[0], p[1])
 	material_override = mat

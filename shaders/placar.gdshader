@@ -1,5 +1,5 @@
 shader_type spatial;
-// PROTOTIPO da tela de fim: a mesa do jogo (shaders/table.gdshader), em que o desenho da partida se apaga e os botoes sao riscados.
+// A mesa da tela de fim: o mesmo tampo de table.gdshader, em que o desenho da partida se apaga e os botoes sao riscados.
 // Mesa riscada a giz. O desenho mora nas coordenadas do tampo (UV = x, z), entao acompanha a
 // perspectiva e viaja com cada caco quando a mesa quebra.
 //
@@ -34,11 +34,11 @@ uniform float shade_near = 1.0;     // quanto da hachura fica em cada metade
 uniform float shade_far = 1.0;
 uniform vec4 boxes[3];              // botoes: centro e metade do tamanho, no tampo
 uniform float box_on[3];            // 0 a 1: quanto de cada um ja foi riscado
-uniform float box_lit[3];           // 1 = tocado
+uniform float box_lit[3];           // 1 = tocado; -1 = ainda nao responde
 uniform vec4 box_ink : source_color = vec4(0.94, 0.91, 0.84, 1.0);
 uniform vec4 clear_a = vec4(0.0);   // onde ha letra nao ha hachura: centro e metade do tamanho
-uniform vec4 clear_b = vec4(0.0);
 uniform float cleared = 0.0;
+uniform float gone = 0.0;           // o giz da mesa inteira se apaga em graos
 
 varying vec2 tp;
 varying vec3 shard;
@@ -135,7 +135,7 @@ void fragment() {
 	shade *= 1.0 - inside * step(vnoise(tp * 4.0 + 9.0), old_slots * 1.01) * step(0.001, old_slots);
 	shade *= tp.y < 0.0 ? shade_far : shade_near;
 	float fray = (vnoise(tp * 3.0 + 7.0) - 0.5) * 0.30;
-	shade *= 1.0 - cleared * max(inside_of(clear_a, tp + fray, 0.10), inside_of(clear_b, tp + fray, 0.10));
+	shade *= 1.0 - cleared * inside_of(clear_a, tp + fray, 0.10);
 	float frame = 0.0;
 	float fillet = 0.0;
 	for (int i = 0; i < 3; i++) {
@@ -148,9 +148,9 @@ void fragment() {
 		for (int p = 0; p < 2; p++) {
 			vec2 j = (vec2(vnoise(tp * 2.7 + float(p) * 13.0 + b * 1.7), vnoise(tp * 2.7 + float(p) * 13.0 + 40.0 + b * 1.3)) - 0.5) * 0.050;
 			vec2 g = abs(tp + j - boxes[i].xy) - boxes[i].zw;
-			frame = max(frame, stroke(max(g.x, g.y), 2.6 * k) * shown);
+			frame = max(frame, stroke(max(g.x, g.y), 2.6 * k) * shown * (box_lit[i] < 0.0 ? 0.38 : 1.0));
 		}
-		fillet = max(fillet, in_box * shown * box_lit[i] * max(hatch(tp, 0.80, 0.085, 1.9, 12.0, 8.0, b, k), 0.0));
+		fillet = max(fillet, in_box * shown * max(box_lit[i], 0.0) * max(hatch(tp, 0.80, 0.085, 1.9, 12.0, 8.0, b, k), 0.0));
 	}
 
 	// Giz apagado pela passagem das cartas. Volta aos pedacos, como quem redesenha.
@@ -210,6 +210,10 @@ void fragment() {
 		col = mix(col, mix(ink, vec3(1.0), 0.55), crack);
 		col = mix(col, mix(ink, vec3(1.0), 0.55), cross_hatch * blast);
 	}
+	if (gone > 0.0) {
+		float dust = vnoise(tp * 6.0 + 3.0) * 0.65 + vnoise(tp * 23.0) * 0.35;
+		col = mix(paper.rgb, col, step(gone * 1.02, dust + 0.01));
+	}
 	// Laterais: os riscos do topo escorrem pela parede do caco.
-	ALBEDO = mix(col, paper.rgb + ink * (0.10 + 0.45 * shade), wall * 0.85);
+	ALBEDO = mix(col, paper.rgb + ink * (0.10 + 0.45 * shade), wall * 0.85 * (1.0 - gone));
 }

@@ -62,7 +62,7 @@ extends CanvasLayer
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
 ## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
-## demo=fim opcao=1 venceu=1 rival=1  prototipo da tela de fim de partida; as opcoes estao em fim/ensaio.gd
+## demo=fim vence=0 rival=1 toque=1  a tela de fim, do golpe final ao botao; as opcoes estao em magias/ensaio_fim.gd
 
 var game: Node3D                 ## main.gd
 var args := {}
@@ -2628,9 +2628,10 @@ func descarte() -> void:
 	await draft.run(self)
 
 
-## Prototipo da tela de fim. Nada disto esta ligado ao jogo.
 func fim() -> void:
-	var draft: Node = load("res://scripts/debug/fim/ensaio.gd").new()
+	finger.visible = false
+	await _until_strategy()
+	var draft: Node = load("res://scripts/debug/magias/ensaio_fim.gd").new()
 	add_child(draft)
 	await draft.run(self)
 

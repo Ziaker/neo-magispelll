@@ -48,7 +48,8 @@ var by_hand := true              ## a Compra espera por voce; nos roteiros antig
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
 var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
-var _dresses := true             ## a tela de efeitos abre antes de cada partida
+var _dresses := true             ## a tela de efeitos abre antes da primeira partida e ao sair do titulo
+var _ends := true                ## e a de fim, depois de cada uma
 var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
 var rig := Rig.new()
@@ -186,6 +187,7 @@ func _ready() -> void:
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
 	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo"]
+	_ends = args.get("demo", "fim") == "fim"
 	if font > 0:
 		Kit.use_font(font)
 	var env := Environment.new()
@@ -3511,7 +3513,9 @@ func _lose_life(side: int) -> void:
 	if side == 1 and version == 1 and not last:
 		enemy.mended()
 	_face(true)
-	if not (last and await enemy.finale(side)):
+	if last and _ends and engine.state.winner >= 0:
+		await fx.wait(0.25)  # o Venceu ou o Perdeu dele e na tela de fim
+	elif not (last and await enemy.finale(side)):
 		await fx.wait(1.5 if last else 0.25)
 
 
@@ -3566,7 +3570,8 @@ func _on_wound(side: int, last: bool) -> void:
 	if last:
 		if side == 1:
 			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
-		_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)
+		if not _ends:
+			_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)  # a tela de fim ja diz
 	else:
 		_say("%s perde 1 vida" % Kit.NAMES[side].capitalize(), 1 - side, 1.1)
 
@@ -3591,10 +3596,34 @@ func _end_turn() -> void:
 				n.leave()  # as regras param na ultima vida, com a protecao ainda valendo
 		monsters.fill(null)
 		uses.clear()
-		await _dress()
-		_new_match()
+		if _ends:
+			await _finish()
+		else:
+			await _dress()
+			_new_match()
 	turn = engine.state.turn
 	_draw_phase(0.4)
+
+
+## A tela de fim: a Revanche comeca direto, contra o mesmo oponente e com os mesmos efeitos; o titulo recomeca do inicio.
+func _finish() -> void:
+	var ending := Ending.new()
+	var next: int = await ending.open(self, engine.state.winner, Ending.summary(engine))
+	if next == Ending.REMATCH:
+		_new_match()
+		_status("Compra")
+		_sync()
+		await ending.close()
+		return
+	await ending.close()
+	var title := Title.new().setup(self)
+	add_child(title)
+	await title.play()
+	title.queue_free()
+	await _dress()
+	_new_match()
+	_status("Compra")
+	_sync()
 
 
 ## As que sobraram ocultas no campo dela vao abertas para o Cemiterio: as regras dizem agora quais eram.
