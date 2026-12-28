@@ -30,6 +30,11 @@ fi
 # Python das folhas de quadros e dos geradores de desenho
 python3 -c "import cv2, numpy, PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages opencv-python-headless numpy pillow >> "$LOG" 2>&1 || falha "pacotes do Python"
 
+# DeepSeek Flash (Command Code), só quando a chave foi configurada no ambiente da nuvem
+if [ -n "$COMMAND_CODE_API_KEY" ]; then
+	bash "$RAIZ/tools/nuvem/deepseek.sh" || true
+fi
+
 # a primeira importação do projeto
 if [ ! -f "$RAIZ/.godot/global_script_class_cache.cfg" ]; then
 	timeout 400 godot --headless --path "$RAIZ" --import >> "$LOG" 2>&1

@@ -80,4 +80,14 @@ bash tools/nuvem/blender.sh
 blender-py tools/nuvem/testa_blender.py
 ```
 
+Para usar o DeepSeek Flash (Command Code) na nuvem, libere `api.commandcode.ai` na rede do ambiente em `claude.ai/code` e configure a chave da API como `COMMAND_CODE_API_KEY` (ou como Network Secret para `api.commandcode.ai`, com um valor não vazio em `COMMAND_CODE_API_KEY` — nunca coloque a chave no Git). Com a variável definida, `prepara.sh` já instala o CLI e cria o comando `deepseek-cmd`:
+
+```bash
+# instala (se ainda não rodou) e testa a chave e a conexão com api.commandcode.ai
+bash tools/nuvem/deepseek.sh
+
+# chama o DeepSeek V4.1 Flash com esforço high (padrão; sobrescreva com DEEPSEEK_MODEL e DEEPSEEK_EFFORT)
+deepseek-cmd -p "escreva os testes para ..."
+```
+
 As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.
