@@ -3613,6 +3613,8 @@ func _name_leftovers() -> void:
 	var blank: Array[Card] = []
 	var known := []
 	for side in 2:
+		if monsters[side] != null:
+			known.append(monsters[side].id)  # o Coringa gasto sai na mesma lista
 		for s in 3:
 			for c: Card in [field[side][s]] + pile(side, s):
 				if c != null:
