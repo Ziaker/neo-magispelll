@@ -3568,7 +3568,7 @@ func _on_wound(side: int, last: bool) -> void:
 	lives[side] -= 1
 	_sync()
 	if last:
-		if side == 1:
+		if side == 1 and not _ends:  # com a tela de fim, ele toca quando a mesa trava
 			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
 		if not _ends:
 			_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)  # a tela de fim ja diz

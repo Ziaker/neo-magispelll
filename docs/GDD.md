@@ -571,7 +571,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | Data | Decisão |
 |---|---|
 | 28/12/2026 | **Tela de fim = Mesa Erguida,** escolhida entre três; Cara a Cara e Sete Cartas foram descartadas. Na vitória a mesa sobe reta, na sua cor, e o oponente chora atrás dela; na derrota ele a tomba sobre você, torta e rachada, na cor dele, e ri por cima. A faixa "vence o duelo!" deixou de existir. O criador deixou os outros dados do resumo a cargo do agente: entraram os combates vencidos e o maior golpe. O comportamento está em 12.3. |
-| 28/12/2026 | **Sons do fim da partida:** vitória e derrota terão sons equivalentes, do mesmo par. Três pares em escolha: Sinos, Alaúde e Trompas (`prototypes/sons_fim/gera.py`). Até lá, a vitória toca o som antigo e a derrota não toca nada. A tela de fim não tem sons de carta (pedido do criador). |
+| 28/12/2026 | **Sons do fim da partida:** vitória e derrota terão sons equivalentes, do mesmo par. Três pares em escolha: Sinos, Alaúde e Trompas (`prototypes/sons_fim/gera.py`). Até lá, a vitória toca o som antigo e a derrota não toca nada. A tela de fim não tem sons de carta (pedido do criador). O som do fim cai quando a mesa trava e a palavra começa a ser escrita, e não no golpe (pedido do criador). |
 | 23/12/2026 | **Todo efeito funciona nas duas direções:** quando você o usa contra o oponente e quando o oponente o usa contra você. Vale para todas as animações, as que já existem e as próximas. |
 | 23/12/2026 | **Efeitos contidos:** sem exagero de faíscas, brilho ou tremor. |
 | 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |

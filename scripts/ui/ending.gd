@@ -7,6 +7,7 @@ extends SpellFx
 ## Na Revanche ela deita de volta e a partida nova comeca; para o titulo, o giz se apaga.
 
 signal chosen(which: int)
+signal landed
 
 enum {REMATCH, CHARACTERS, TITLE}
 
@@ -20,6 +21,7 @@ const WORD_Z := -2.76
 const DATA := [Vector2(-1.10, -1.86), Vector2(1.10, -1.86), Vector2(-1.10, -0.70), Vector2(1.10, -0.70)]  ## o numero de cada dado; o nome fica embaixo
 const NAME_Z := 0.46
 const RISE := 0.30                     ## a mesa comeca a subir
+const LANDS := [1.10, 0.92]            ## e trava em pe, na vitoria e na derrota
 const READY := 3.0                     ## daqui em diante os botoes respondem
 const BACK := 0.60                     ## e isto depois do toque, tudo o que era da tela ja saiu
 const LIE := 0.60                      ## tempo de a mesa deitar de volta
@@ -181,8 +183,12 @@ func step() -> void:
 	if pressed < 0 or _closing < 0.0:
 		var size := lerpf(1.0, (1.45 if won else 2.25) * (0.78 if tall else 1.0), u)
 		game.stand.global_transform = Transform3D(rig.goal.basis.scaled_local(Vector3.ONE * size), rig.goal * rig.at(_home.lerp(Vector2(540, top.y - up), u), 18.0))
-	if not won and once("bate", RISE + 0.62):
-		rig.shake(0.10, 0.22)
+	if once("bate", LANDS[0 if won else 1]):  # a mesa trava e a palavra comeca: e aqui que cai o som do fim
+		landed.emit()
+		if won:
+			fx.sfx("victory")  # a derrota ainda nao tem som proprio
+		else:
+			rig.shake(0.10, 0.22)
 
 
 func _raise(back: float) -> void:
@@ -226,7 +232,7 @@ func _paint(back: float, stays: float) -> void:
 
 
 func _tell(stays: float) -> void:
-	_word.draw_to(_part(1.10, 0.50))
+	_word.draw_to(_part(LANDS[0 if won else 1], 0.50))
 	_word.param("gone", 1.0 - stays)
 	for i in _said.size():
 		_said[i].draw_to(_part(1.55 + i * 0.09, 0.20))

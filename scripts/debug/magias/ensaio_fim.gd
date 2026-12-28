@@ -45,8 +45,9 @@ func run(d: Demo) -> void:
 				screen = n
 		await get_tree().process_frame
 	d.mark("tela")
+	screen.landed.connect(func() -> void: d.mark("trava"))
 	game.fx.child_entered_tree.connect(func(n: Node) -> void:
-		need(not n is AudioStreamPlayer or not _ended(), "tocou um som na tela de fim"))
+		need(not n is AudioStreamPlayer or n.stream == Fx.SOUNDS["victory"] or not _ended(), "tocou um som na tela de fim"))
 	need(screen.won == (win == 0) and screen.facts.turnos == game.turn, "o resumo nao e o desta partida: %s" % screen.facts)
 	need(screen.facts.vidas == game.lives[win], "as vidas do resumo nao batem")
 	for i in 6:  # toques antes da hora nao valem

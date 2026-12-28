@@ -8,7 +8,7 @@ import numpy as np
 
 SR = 44100
 DUR = 2.6
-VOLUME = -15.0
+VOLUME = -17.0
 N = int(SR * DUR)
 rng = np.random.default_rng(3)
 
