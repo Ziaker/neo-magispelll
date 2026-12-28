@@ -60,6 +60,7 @@ extends CanvasLayer
 ## demo=bordas qual=susto rival=2  as bordas das magias do Anjo no jogo: susto, aberta, rei_aberto, pular ou amostra
 ## demo=maratona turns=12          joga sozinho, ao acaso, para achar travamentos (rode com --headless)
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
+## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
 
 var game: Node3D                 ## main.gd
@@ -83,7 +84,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2626,6 +2627,14 @@ func descarte() -> void:
 	await draft.run(self)
 
 
+func revanche() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_revanche.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
 func _to_grave(rank: int, side: int) -> void:
 	var state: MatchState = game.engine.state
 	var card: CardData = state.deck.filter(func(c: CardData) -> bool: return Card.face_of(c.rank, c.suit)[0] == rank)[0]
@@ -3445,6 +3454,8 @@ func _gear_rush(g: Gear) -> void:
 		await wait(0.5)
 		if game.engine.state.players[1].character != Characters.IDS[game.foe] or game.enemy is Angel != (game.foe == 2) or game.panels[1].color != Kit.TONES[game.foe][1]:
 			push_error("o oponente escolhido nao e o da partida")
+		if not game.grave.is_empty():
+			push_error("o Cemiterio comecou a partida com %d cartas" % game.grave.size())
 		if not game.find_children("*", "Gear", false, false).is_empty() or Kit.swapped or not game.ui.visible or game.numeral.busy:
 			push_error("sobrou algo da tela de efeitos")
 		var spare: int = get_tree().get_nodes_in_group("cards").size() - game.hand.size() - game.foe_hand.size() - fixed
@@ -3584,6 +3595,9 @@ func _look_up(players: Array) -> void:
 	await _push(game.b_glossary)
 	await wait(0.6)
 	mark("glossario")
+	if game.glossary._shown != range(Keywords.WORDS.size()).filter(func(i: int) -> bool: return not i in Keywords.WAITING):
+		push_error("o glossario mostra palavras que ainda nao tem regra, ou esconde as que tem: %s" % [game.glossary._shown])
+	await wait(1.2)
 	await _filter()
 	await wait(1.3)
 	for side in 2:  # o x2 sai da mesa, e a Rainha da mao e destrancada

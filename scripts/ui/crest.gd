@@ -64,6 +64,11 @@ func rest() -> void:
 		queue_free()
 
 
+## A partida acabou: o contorno se apaga, mesmo com a protecao ainda valendo nas regras.
+func leave() -> void:
+	_gone = maxf(_gone, 0.001)
+
+
 func _here() -> Transform3D:
 	return Transform3D(Basis(Quaternion(Vector3.RIGHT, -PI * 0.5)), Arena.slot_pos(side, _slot) + Vector3.UP * 0.06)
 
