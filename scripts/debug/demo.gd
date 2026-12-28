@@ -62,6 +62,7 @@ extends CanvasLayer
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
 ## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
+## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
 
 var game: Node3D                 ## main.gd
 var args := {}
@@ -84,7 +85,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "erros"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2631,6 +2632,14 @@ func revanche() -> void:
 	finger.visible = false
 	await _until_strategy()
 	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_revanche.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
+func erros() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_erros.gd").new()
 	add_child(rehearsal)
 	await rehearsal.run(self)
 

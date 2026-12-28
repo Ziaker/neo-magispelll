@@ -18,21 +18,24 @@ var _scar: Scar
 func snipe(main: Node3D, magic: Card, target: Card, counted: int) -> void:
 	spell = magic
 	prey = target
-	count = maxi(counted, 1)
+	count = counted  # com zero as regras nao poem marcador: nao ha tiro, furo nem numero
 	home_spell = magic.global_transform
 	home_prey = target.global_transform
 	magic.front = ABOVE
 	main._held[magic] = self
 	main._held[target] = self
-	target.param("prey", Color(Kit.hot(magic.side, 0.15), 1.0))
+	target.param("prey", Color(Kit.hot(magic.side, 0.15), 1.0) if count > 0 else Color(0, 0, 0, 0))
 	_shot = 1.15 if magic.side == 0 else 1.58
 	_lap = minf(LAP, LONG / maxi(count - 1, 1))
-	_scar = Scar.of(main, target, magic.side)
+	if count > 0:
+		_scar = Scar.of(main, target, magic.side)
 	await _open(main, magic.side, _laps(PLANS.data["certeiro_seu" if magic.side == 0 else "certeiro"]))
 
 
 ## O plano tem tres passagens: as do meio se repetem, ou somem, ate dar uma por carta contada.
 func _laps(base: Dictionary) -> Dictionary:
+	if count == 0:
+		return base
 	var hit := _shot + FLIGHT
 	var out := {"gesto": base.gesto, "fim": base.fim + _lap * (count - 1) - LAP * 2.0, "pecas": {"J": base.pecas.J, "B": [], "T": [], "N": []}}
 	for q in int(ceil(out.fim * 60.0)) + 2:
@@ -60,6 +63,12 @@ func lingers() -> bool:
 
 func step() -> void:
 	_arm()
+	if count == 0:
+		if side == 1 and once("recolhe", _shot - 0.10):
+			game.enemy.drop_cast("magic_k")
+		if once("assenta", _shot):
+			game._held.erase(prey)
+		return
 	var v := piece("T")
 	if not _done.has("assenta"):
 		prey.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(v[5])) * home_prey.basis * Basis.from_scale(Vector3.ONE * v[3]),
@@ -114,7 +123,7 @@ func _arm() -> void:
 			lay(spell)
 		return
 	if not _done.has("deita"):
-		var v := piece("J")
+		var v := piece("J") if count > 0 else piece_at("J", minf(t, _shot - 0.15))  # sem tiro, sem coice
 		var down := smoothstep(0.0, 0.36, t)
 		var here := px(home_spell.origin).lerp(STAND, down)
 		var a := (px(home_prey.origin) - here).normalized()
