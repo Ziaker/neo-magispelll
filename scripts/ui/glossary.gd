@@ -88,23 +88,28 @@ func _light(step: float) -> void:
 	for i in _cells.size():
 		_lit[i] = move_toward(_lit[i], 1.0 if i in seen else DARK, step)
 		_cells[i].modulate = Color(_lit[i], _lit[i], _lit[i])
-		if not only_seen or _lit[i] > DARK:  # a que sai de cena apaga antes de sumir
+		if not i in Keywords.WAITING and (not only_seen or _lit[i] > DARK):  # a que sai de cena apaga antes de sumir
 			now.append(i)
 	if now != _shown or b_filter.text == "":
 		_shown = now
 		_arrange()
 
 
-## Duas colunas, a primeira cheia antes da segunda.
+## Duas colunas, a primeira cheia antes da segunda. Com a lista inteira e em numero impar, a ultima fica no meio da linha dela.
 func _arrange() -> void:
 	var rows := maxi(1, ceili(_shown.size() / 2.0))
 	var high := 24.0 + LINE * rows + FOOT
 	super.place(Rect2(_floor.position + Vector2(0, _floor.size.y - high), Vector2(_floor.size.x, high)))
 	var wide := (size.x - 24.0) / 2.0
+	var last := _shown.size() - 1
+	var alone := last > 0 and last % 2 == 0 and _shown.size() == _cells.size() - Keywords.WAITING.size()
+	var deep := rows - 1 if alone else rows
 	for i in _cells.size():
 		var k := _shown.find(i)
 		_cells[i].visible = k >= 0
-		_cells[i].position = Vector2(22.0 + wide * (k / rows), 18.0 + LINE * (k % rows))
+		_cells[i].position = Vector2(22.0 + wide * (k / deep), 18.0 + LINE * (k % deep))
+		if alone and k == last:
+			_cells[i].position = Vector2(22.0 + wide * 0.5, 18.0 + LINE * deep)
 	_none.visible = _shown.is_empty()
 	_none.position = Vector2(0, 12)
 	_none.size = Vector2(size.x, LINE)

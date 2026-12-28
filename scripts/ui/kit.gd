@@ -51,11 +51,16 @@ const SHADERS := {
 }
 
 
+## Quem se senta deste lado da mesa: 0 = o seu, 1 = o outro.
+static func sit(side: int, who: int) -> void:
+	NAMES[side] = HEROES[who].to_upper()
+	PRIMARY[side] = TONES[who][0]
+	ACCENT[side] = TONES[who][1]
+
+
 ## Quem se senta do outro lado.
 static func face(who: int) -> void:
-	NAMES[1] = HEROES[who].to_upper()
-	PRIMARY[1] = TONES[who][0]
-	ACCENT[1] = TONES[who][1]
+	sit(1, who)
 
 
 ## A fonte equipada vale para os textos e para os numeros das cartas.

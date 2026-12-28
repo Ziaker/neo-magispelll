@@ -82,7 +82,7 @@ func setup(main: Node3D, who := 0) -> Title:
 	game = main
 	layer = 2
 	_foe = game.foe
-	game.meet(who if who > 0 else randi_range(1, Kit.HEROES.size() - 1))
+	game.meet(who if who > 0 else range(1, Kit.HEROES.size()).filter(func(i: int) -> bool: return i != game.me).pick_random())
 	return self
 
 

@@ -135,9 +135,10 @@ func _ready() -> void:
 		foes.append(_plate(_top, names[i], Rect2(x, 28, wide[i] + spare, 84), 42, Kit.TONES[i + 1][1]))
 		foes[i].pressed.connect(func() -> void: switch_foe(i + 1))
 		foes[i].chosen = i + 1 == game.foe
+		foes[i].enabled = game.foe_mago or i + 1 != game.me  # ninguem enfrenta a si mesmo
 		x += wide[i] + spare + 14.0
 	for i in 2:
-		faces.append(_plate(_top, Kit.HEROES[game.foe if i == 1 else 0], Rect2(560 + 250 * i, 140, 230, 84), 42, Kit.ACCENT[i]))
+		faces.append(_plate(_top, Kit.HEROES[_seated(i)], Rect2(560 + 250 * i, 140, 230, 84), 42, Kit.ACCENT[i]))
 		faces[i].pressed.connect(func() -> void: switch_hero(i))
 		faces[i].chosen = i == hero
 	go = _plate(_top, "Jogar", Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
@@ -189,7 +190,11 @@ func _word(on: Control, t: String, at: Vector2, fs: int, col: Color) -> Word:
 
 ## O personagem que esta na tela, e o que ele tem equipado.
 func _who() -> int:
-	return game.foe if hero == 1 else 0
+	return _seated(hero)
+
+
+func _seated(i: int) -> int:
+	return game.foe if i == 1 else 0 if game.foe_mago else game.me
 
 
 func _mine() -> Array:
@@ -385,7 +390,7 @@ func switch_hero(who: int) -> void:
 
 ## Outro oponente: a mesa, as cartas e a aba dele mudam de nome e de cor na hora.
 func switch_foe(who: int) -> void:
-	if _leaving or who == game.foe:
+	if _leaving or who == game.foe or not foes[who - 1].enabled:
 		return
 	_cut()
 	game.hush()

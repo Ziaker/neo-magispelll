@@ -16,13 +16,13 @@ Respostas suas de 22/12/2026, na conversa "Magispelll 3D mobile":
 | Tema | Situação |
 |---|---|
 | Motor e plataforma | Godot, 3D, foco em celular |
-| Personagens | **Mago, Besta e Anjo** (os 3 originais) e **Mosqueteiro**, por ora só como oponente e sem magias |
+| Personagens | **Mago, Besta e Anjo** (os 3 originais) e **Mosqueteiro**, com as 5 magias de cada um. Por ora você joga de Mago, e os outros três são os oponentes |
 | Regras | Iguais às do original, com as mudanças abaixo |
 | Primeiro modo de jogo | Contra a IA |
 | Orientação | "Em geral é de pé"; a definição depende de protótipos |
 | O que é 3D | Em aberto; protótipo com as 3 opções (mesa e cartas; mesa, cartas e personagens; personagens que lutam) |
 
-Os outros 5 personagens estão documentados na [seção 9](#9-personagens-fora-do-escopo-atual) porque já existem e funcionam no original. Eles não fazem parte da primeira entrega.
+Os outros 5 personagens estão documentados na [seção 9](#9-os-outros-5-personagens) porque já existem e funcionam no original. Desses, só o Mosqueteiro já está no Neo, como oponente. Palhaço, Piromante, Druida e Glacial não fazem parte da primeira entrega.
 
 ### Mudanças em relação ao original
 
@@ -280,9 +280,9 @@ Acumula vantagens permanentes e protege o próprio campo.
 
 ---
 
-## 9. Personagens fora do escopo atual
+## 9. Os outros 5 personagens
 
-Já funcionam no original. Documentados para quando entrarem no Neo.
+Já funcionam no original. O Mosqueteiro já está no Neo como oponente, com J, Q, K, Monstro e Magia Numeral; ainda falta o golpe próprio dele. Os outros 4 estão documentados para quando entrarem.
 
 ### 9.1 Mosqueteiro: descarte e precisão
 
@@ -490,7 +490,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - Quantidade de cartas na mão e limite, baralho e Cemitério (consultável).
 - Prontidão dos dois jogadores.
 - Efeitos em vigor e quanto duram; a última magia de cada jogador.
-- **Palavras-chave** (estados da carta): Revelada, Ás Transformado, Trancada, Congelada, Fusão, Proteção Divina, Spotlight (+ e −) e marcadores. No original, cada uma é um selo com ícone na carta, que explica o que significa; vários podem aparecer juntos. Segurar uma carta do campo por 1,5 s abre a inspeção, com todos os efeitos e a conta do valor. No Neo o visual é o **Selo** (escolhido em 2026-12-25): selos redondos carimbados na borda esquerda da carta; segurar a carta a traz para perto, com o nome e a explicação de cada selo ao lado. Cada palavra-chave tem uma cor só dela (escolhida em 2026-12-25): Revelada turquesa `3FE0D0`, Ás Transformado verde `6CD67A`, Trancada laranja-dourado `F0A92E`, Proteção Divina rosa `FF9BD5`, Fusão roxo `B184FF`, Spotlight + amarelo-limão `F4EC4A`, Spotlight − cinza `9BA0B5`, Fúria Selvagem laranja forte `FF7A2F`. Na carta oculta o selo fica no verso e passa para a face quando ela vira no combate. O toque longo está em 0,30 s, como no protótipo (no original, 1,5 s); o tempo ainda não foi confirmado. **Glossário** (pedido em 2026-12-25): botão abaixo de Opções que mostra o que cada palavra-chave faz, com as que o jogador não vê em nenhuma carta escurecidas. Contam os dois campos e as duas mãos (na do oponente, só as reveladas). Um botão no próprio Glossário oculta as que não estão à vista e volta a mostrar todas; a escolha fica guardada e o jogo começa mostrando todas. Está no jogo, aprovado pelo criador em 2026-12-25.
+- **Palavras-chave** (estados da carta): Revelada, Ás Transformado, Trancada, Congelada, Fusão, Proteção Divina, Spotlight (+ e −) e marcadores. No original, cada uma é um selo com ícone na carta, que explica o que significa; vários podem aparecer juntos. Segurar uma carta do campo por 1,5 s abre a inspeção, com todos os efeitos e a conta do valor. No Neo o visual é o **Selo** (escolhido em 2026-12-25): selos redondos carimbados na borda esquerda da carta; segurar a carta a traz para perto, com o nome e a explicação de cada selo ao lado. Cada palavra-chave tem uma cor só dela (escolhida em 2026-12-25): Revelada turquesa `3FE0D0`, Ás Transformado verde `6CD67A`, Trancada laranja-dourado `F0A92E`, Proteção Divina rosa `FF9BD5`, Fusão roxo `B184FF`, Spotlight + amarelo-limão `F4EC4A`, Spotlight − cinza `9BA0B5`, Fúria Selvagem laranja forte `FF7A2F`. Na carta oculta o selo fica no verso e passa para a face quando ela vira no combate. O toque longo está em 0,30 s, como no protótipo (no original, 1,5 s); o tempo ainda não foi confirmado. **Glossário** (pedido em 2026-12-25): botão abaixo de Opções que mostra o que cada palavra-chave faz, com as que o jogador não vê em nenhuma carta escurecidas. Contam os dois campos e as duas mãos (na do oponente, só as reveladas). Um botão no próprio Glossário oculta as que não estão à vista e volta a mostrar todas; a escolha fica guardada e o jogo começa mostrando todas. Fusão e Spotlight (+ e −) ficam fora dele até as regras existirem no Neo (28/12/2026). Está no jogo, aprovado pelo criador em 2026-12-25.
 - Valor final da carta com a conta detalhada: **verde** se subiu, **vermelho** se caiu.
 - **Inspeção:** segurar uma carta do campo por 1,5 s abre a carta ampliada com cada efeito explicado e pausa o jogo. Não vale para cartas ocultas da IA.
 - Log de ações filtrável, usando os nomes dos personagens.

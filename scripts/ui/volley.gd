@@ -72,17 +72,17 @@ func _arm() -> void:
 		melt(spell, home_spell, lerpf(1.08, 0.5, smoothstep(0.14, 0.40, t)))
 		if once("deita", 0.60):
 			lay(spell)
-		if marks.size() < 3 and once("recolhe", SHOTS[marks.size() - 1] + 0.20):
+		if marks.size() < 3 and once("recolhe", SHOTS[marks.size() - 1] + 0.20 if not marks.is_empty() else SHOTS[0] - 0.10):  # sem alvo, antes do primeiro tiro
 			game.enemy.drop_cast("magic_q")
 		return
 	if not _done.has("deita"):
 		var v := piece("J")
 		var down := smoothstep(0.0, 0.32, t)  # desce para junto da mao: nao tapa os alvos do campo
 		var here := px(home_spell.origin).lerp(STAND, down)
-		var a := (px(place(0).origin) - here).normalized()
+		var a := (px(place(0).origin) - here).normalized() if not marks.is_empty() else Vector2.UP
 		for i in range(1, marks.size()):
 			a = a.lerp((px(place(i).origin) - here).normalized(), smoothstep(SHOTS[i] - 0.20, SHOTS[i] - 0.04, t))
-		var last: float = SHOTS[marks.size() - 1]
+		var last: float = SHOTS[marks.size() - 1] if not marks.is_empty() else 0.0
 		var lean := Vector2.UP.angle_to(a) * 0.55 * smoothstep(0.05, 0.35, t) * (1.0 - smoothstep(last + 0.11, last + 0.31, t))
 		var kick := v if t < last + 0.25 else PackedFloat32Array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
 		spell.global_transform = Transform3D(Basis(rig.goal.basis.z.normalized(), -lean) * home_spell.basis * Basis.from_scale(Vector3.ONE * kick[3] * lerpf(1.0, 0.78, down)),

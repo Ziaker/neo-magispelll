@@ -9,7 +9,7 @@ Refação do Magispelll em Godot 4.7 (GDScript), para celular. As regras estão 
 | Pasta | O que tem |
 |---|---|
 | `scripts/core/` | Motor de regras, sem nada visual. `MatchEngine` é a única autoridade: valida (`check`), executa (`apply`) e avisa por eventos (`event_emitted`) |
-| `scripts/characters/` | Um arquivo por personagem: Mago, Besta e Anjo |
+| `scripts/characters/` | Um arquivo por personagem: Mago, Besta, Anjo e Mosqueteiro |
 | `scripts/ai/` | IA, portada do original. Só usa o que um humano veria |
 | `main.tscn` + `scripts/ui/` + `shaders/` | O jogo em si: mesa, cartas, lançamentos e efeitos |
 | `scripts/debug/` + `tools/ai_lab.gd` | Laboratório de testes da IA |
@@ -88,6 +88,12 @@ bash tools/nuvem/deepseek.sh
 
 # chama o DeepSeek V4.1 Flash com esforço high (padrão; sobrescreva com DEEPSEEK_MODEL e DEEPSEEK_EFFORT)
 deepseek-cmd -p "escreva os testes para ..."
+```
+
+Para jogar de outro personagem, só por debug: `voce=0` (Mago), `1` (Besta), `2` (Anjo) ou `3` (Mosqueteiro), junto com `rival=`. Vale no jogo aberto e em qualquer cena, e não grava opções nem estatísticas:
+
+```bash
+godot --path . -- voce=2 rival=3
 ```
 
 As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.

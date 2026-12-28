@@ -60,7 +60,13 @@ extends CanvasLayer
 ## demo=bordas qual=susto rival=2  as bordas das magias do Anjo no jogo: susto, aberta, rei_aberto, pular ou amostra
 ## demo=maratona turns=12          joga sozinho, ao acaso, para achar travamentos (rode com --headless)
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
+## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
+## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
+##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
+## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
+
+const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
 var game: Node3D                 ## main.gd
 var args := {}
@@ -83,7 +89,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "erros", "toque"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2626,6 +2632,30 @@ func descarte() -> void:
 	await draft.run(self)
 
 
+func revanche() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_revanche.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
+func toque() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_toque.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
+func erros() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_erros.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
+
+
 func _to_grave(rank: int, side: int) -> void:
 	var state: MatchState = game.engine.state
 	var card: CardData = state.deck.filter(func(c: CardData) -> bool: return Card.face_of(c.rank, c.suit)[0] == rank)[0]
@@ -2745,15 +2775,14 @@ func maratona() -> void:
 				game.pacer.touch(0)
 				game.pacer.touch(randi() % 3)
 			var pick := me.decide()
-			if pick.type == "monster":
+			if pick.type in ["magic", "monster"] and game.engine.state.players[0].character != "mago":
+				await TOUCHES.use(self, pick)
+			elif pick.type == "monster":
 				await _illude(pick)
 			elif pick.type == "magic":
 				var king: Card = game.hand.filter(func(c): return c.id == int(pick.card))[0]
 				kings += 1
-				if pick.has("target_slot"):
-					await game._rob(pick.merged({"player": 0}), king)
-				else:
-					await game._break_by_hand(king, int(pick.slot))
+				await game._break_by_hand(king, int(pick.slot))
 			elif game._waiting():
 				game._update_ready()
 				game.b_ready.press()
@@ -2805,6 +2834,10 @@ func maratona() -> void:
 				game._place_joker(game.hand.filter(func(c: Card) -> bool: return c.id == int(action.card))[0], Vector2.from_angle(randf_range(-PI, 0.0)) * randf())
 				while game._flying > 0:
 					await get_tree().process_frame
+				check(1)
+				continue
+			if action.type in ["magic", "monster"] and game.engine.state.players[0].character != "mago" and game.phase == game.Phase.STRATEGY:
+				await TOUCHES.use(self, action)
 				check(1)
 				continue
 			if action.type == "monster" and game.phase == game.Phase.STRATEGY:
@@ -2875,9 +2908,6 @@ func maratona() -> void:
 
 ## A Ilusao Arcana na maratona, com os mesmos toques de quem joga.
 func _illude(action: Dictionary) -> void:
-	if not action.has("source_player"):  # so o debug foe=mago poe voce de Besta, sem tela para o Monstro dela
-		game.engine.state.players[0].monster.monster_used = true
-		return
 	var at := func(side: int, s: int) -> Vector2: return game.rig.unproject_position(Arena.slot_pos(side, s))
 	for c: Card in [game.field[int(action.source_player)][int(action.source_slot)], game.field[0][int(action.slot)]]:
 		if game._spell != null or c == null or not c.is_in_group("field"):
@@ -3004,6 +3034,8 @@ func _answering() -> void:
 		seen = voice
 		if randf() < 0.5:
 			await wait(randf_range(0.1, 2.5))
+			if not is_instance_valid(voice) or voice.options.is_empty():
+				continue  # com mao=1, um toque ao acaso da Compra ja respondeu
 			var c: Card = voice.options.pick_random()
 			game.press(game.rig.unproject_position(c.global_transform * Vector3(-0.22, 0.25, 0)))
 			game.release(game.press_pos)
@@ -3445,6 +3477,8 @@ func _gear_rush(g: Gear) -> void:
 		await wait(0.5)
 		if game.engine.state.players[1].character != Characters.IDS[game.foe] or game.enemy is Angel != (game.foe == 2) or game.panels[1].color != Kit.TONES[game.foe][1]:
 			push_error("o oponente escolhido nao e o da partida")
+		if not game.grave.is_empty():
+			push_error("o Cemiterio comecou a partida com %d cartas" % game.grave.size())
 		if not game.find_children("*", "Gear", false, false).is_empty() or Kit.swapped or not game.ui.visible or game.numeral.busy:
 			push_error("sobrou algo da tela de efeitos")
 		var spare: int = get_tree().get_nodes_in_group("cards").size() - game.hand.size() - game.foe_hand.size() - fixed
@@ -3584,6 +3618,9 @@ func _look_up(players: Array) -> void:
 	await _push(game.b_glossary)
 	await wait(0.6)
 	mark("glossario")
+	if game.glossary._shown != range(Keywords.WORDS.size()).filter(func(i: int) -> bool: return not i in Keywords.WAITING):
+		push_error("o glossario mostra palavras que ainda nao tem regra, ou esconde as que tem: %s" % [game.glossary._shown])
+	await wait(1.2)
 	await _filter()
 	await wait(1.3)
 	for side in 2:  # o x2 sai da mesa, e a Rainha da mao e destrancada
