@@ -61,6 +61,7 @@ extends CanvasLayer
 ## demo=maratona turns=12          joga sozinho, ao acaso, para achar travamentos (rode com --headless)
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
+## demo=fim opcao=1 venceu=1 rival=1  prototipo da tela de fim de partida; as opcoes estao em fim/ensaio.gd
 
 var game: Node3D                 ## main.gd
 var args := {}
@@ -83,7 +84,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "fim"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2622,6 +2623,13 @@ func fera() -> void:
 func descarte() -> void:
 	finger.visible = false
 	var draft: Node = load("res://scripts/debug/magias/ensaio_descarte.gd").new()
+	add_child(draft)
+	await draft.run(self)
+
+
+## Prototipo da tela de fim. Nada disto esta ligado ao jogo.
+func fim() -> void:
+	var draft: Node = load("res://scripts/debug/fim/ensaio.gd").new()
 	add_child(draft)
 	await draft.run(self)
 
