@@ -321,7 +321,13 @@ func close() -> void:
 			game.create_tween().tween_property(n, "modulate:a", _faded[n], 0.25)
 		await fx.wait(LIE * 0.4 + 0.05)
 	else:
-		_piles(game, true)
+		for i in 4:  # na hora: o titulo ja vai pinta-los com a cor de quem ele sortear
+			game.arena._piles[i].set_shader_parameter("ink", [Kit.CREAM, Kit.CREAM, Kit.PRIMARY[0], Kit.PRIMARY[1]][i])
+		for n: Node in game.arena.get_children():
+			if n is MeshInstance3D and n.material_override in game.arena._piles:
+				n.visible = true
+		for c: Card in get_tree().get_nodes_in_group("cards"):
+			c.param("burn", 0.0)
 		game.arena.visible = false
 		for n: CanvasItem in _faded:
 			n.modulate.a = _faded[n]

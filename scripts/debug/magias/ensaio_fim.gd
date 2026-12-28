@@ -82,6 +82,7 @@ func run(d: Demo) -> void:
 					title = n
 			await get_tree().process_frame
 		d.mark("titulo")
+		need(game.arena._piles[3].get_shader_parameter("ink") == Kit.PRIMARY[1], "a Zona Monstro dele tem a cor de outro no titulo")
 		need(game.find_children("*", "Ending", false, false).is_empty(), "sobrou a tela de fim no titulo")
 		await d.wait(0.4)
 		await d._click(title.card_px(1))
