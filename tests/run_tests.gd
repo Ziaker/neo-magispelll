@@ -19,7 +19,8 @@ class ErrorCounter extends Logger:
 
 	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String,
 			_editor_notify: bool, _error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
-		count += 1
+		if not (_code + _rationale).contains("ConfigFile parse error at %s" % STATS_FILE):  # broken on purpose
+			count += 1
 
 
 func _init() -> void:
@@ -1434,3 +1435,90 @@ func test_replay_is_identical() -> void:
 			ok(false, "replay accepts every action", action)
 			return
 	ok(e.events == runner.engine.events and e.state.winner == runner.engine.state.winner, "same events after a JSON round trip")
+
+
+# ---------------------------------------------------------------- §12.3, match stats
+
+const STATS_FILE := "user://estatisticas_teste.cfg"  ## never the player's own file
+
+
+func fresh_stats() -> MatchStats:
+	if FileAccess.file_exists(STATS_FILE):
+		DirAccess.remove_absolute(STATS_FILE)
+	return MatchStats.new(STATS_FILE)
+
+
+## A followed match in which `winner` takes the last life of the other side.
+func finished_match(stats: MatchStats, mine: String, foe: String, winner: int) -> MatchEngine:
+	var sides := [{"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}, {"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}]
+	sides[winner].field = [{"main": "9"}, {"main": "10"}]
+	var e := setup(mine, foe, {"phase": "combat", "players": sides})
+	stats.follow(e)
+	fight(e, 0, 0)
+	ok(stats.wins(mine) + stats.losses(mine) == 0, "nothing is recorded before the end")
+	fight(e, 1, 1)
+	ok(e.state.winner == winner, "the match ended", e.state.winner)
+	return e
+
+
+func test_stats_win_and_loss() -> void:
+	var stats := fresh_stats()
+	ok(stats.wins("mago") == 0 and stats.losses("mago") == 0, "a missing file reads as zero")
+	finished_match(stats, "mago", "besta", 0)
+	ok(stats.wins("mago") == 1 and stats.losses("mago") == 0, "a win counts for the player's character")
+	ok(stats.wins("besta") == 0 and stats.losses("besta") == 0, "the opponent's character gets nothing")
+	stats = fresh_stats()
+	finished_match(stats, "mago", "besta", 1)
+	ok(stats.wins("mago") == 0 and stats.losses("mago") == 1, "a loss counts for the player's character")
+	ok(stats.wins("besta") == 0 and stats.losses("besta") == 0, "the AI's win is not recorded")
+	fresh_stats()
+
+
+func test_stats_two_characters_and_reload() -> void:
+	var stats := fresh_stats()
+	stats.record("mago", true)
+	stats.record("mago", true)
+	stats.record("anjo", false)
+	stats.record("mago", false)
+	var again := MatchStats.new(STATS_FILE)
+	ok(again.wins("mago") == 2 and again.losses("mago") == 1, "the Mago's numbers survive a reload")
+	ok(again.wins("anjo") == 0 and again.losses("anjo") == 1, "the Anjo has numbers of his own")
+	fresh_stats()
+
+
+func test_stats_left_halfway() -> void:
+	var stats := fresh_stats()
+	var e := setup("mago", "besta", {"phase": "combat", "players": [
+		{"field": [{"main": "9"}, {"main": "10"}]}, {"field": [{"main": "3"}, {"main": "4"}]}]})
+	stats.follow(e)
+	fight(e, 0, 0)
+	fight(e, 1, 1)
+	ok(e.state.players[1].lives == 2 and e.state.winner == -1, "a life was lost and the match goes on")
+	e = null
+	ok(not FileAccess.file_exists(STATS_FILE), "leaving halfway writes nothing")
+
+
+func test_stats_count_once() -> void:
+	var stats := fresh_stats()
+	var e := setup("mago", "besta", {"phase": "combat", "players": [
+		{"field": [{"main": "9"}, {"main": "10"}]}, {"lives": 1, "field": [{"main": "3"}, {"main": "4"}]}]})
+	stats.follow(e)
+	stats.follow(e)
+	fight(e, 0, 0)
+	fight(e, 1, 1)
+	ok(act(e, 0, "select", {"slot": 2}) != "", "no action is accepted after the end")
+	ok(act(e, 0, "ready") != "", "not even ready")
+	ok(stats.wins("mago") == 1 and stats.losses("mago") == 0, "followed twice, counted once", stats.wins("mago"))
+	fresh_stats()
+
+
+func test_stats_broken_file() -> void:
+	for text: String in ["[mago", "\u0001\u0002 lixo", "", "[mago]\nvitorias=\"dez\"\nderrotas=-4\n", "[mago]\nvitorias=[1, 2]\n"]:
+		var stats := fresh_stats()
+		var file := FileAccess.open(STATS_FILE, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		ok(stats.wins("mago") == 0 and stats.losses("mago") == 0, "a broken file reads as zero", text)
+		stats.record("mago", true)
+		ok(stats.wins("mago") == 1 and stats.losses("mago") == 0, "and the next match is recorded", text)
+	fresh_stats()
