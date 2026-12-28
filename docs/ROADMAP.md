@@ -2,11 +2,11 @@
 
 28/12/2026
 
-O Neo Magispelll tem um duelo pronto nas regras e forte na imagem, mas ainda não é um produto: a pessoa só joga de Mago, nada se acumula entre partidas e não existe aplicativo para instalar.
+O Neo Magispelll tem um duelo pronto nas regras e forte na imagem, mas ainda não é um produto: nada se acumula entre partidas e não existe aplicativo para instalar.
 
 | Meta | Já existe | O que mais falta |
 | --- | --- | --- |
-| Duelo completo | Regras, IA e os 20 efeitos de 4 personagens | Escolher o personagem, pausar, tela de resultado, tutorial, música |
+| Duelo completo | Regras, IA e os 20 efeitos de 4 personagens | Pausar, tela de resultado, tutorial, música |
 | Arcade | Partidas de 4 a 7 minutos, sem contar o tempo de pensar | Pontuação, recorde e dificuldade que sobe |
 | Infinito | Um motor que serve de base | Toda a Expedição: relíquias, chefes, encantamentos e salvamento |
 | Comercial | Godot já compatível com a exigência do Android | Gerar o aplicativo, testar em celular, cadastro na loja, forma de cobrar |
@@ -39,7 +39,7 @@ O Neo já superou o original em imagem e perdeu quase tudo o que ficava em volta
 | --- | --- | --- |
 | Visual | 2D, para mouse | Mesa 3D para celular, oponentes animados e efeito próprio em cada magia |
 | Personagens no jogo | 8 | 4: Mago, Besta, Anjo e Mosqueteiro |
-| Personagens que a pessoa pode usar | 8 | 1: o Mago |
+| Personagens que a pessoa pode usar | 8 | 4: Mago, Besta, Anjo e Mosqueteiro |
 | Modos | 3 | 1: contra a IA |
 | Variantes | 5, escolhidas na tela | Reações no menu; Cartas Monstro sempre ligadas. Fusão, Towers e Spotlight não existem |
 | Personalização | Nenhuma | 8 abas de efeitos, todos liberados |
@@ -53,7 +53,7 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 
 **Jogar com os outros personagens**
 
-- A pessoa só joga de Mago. Falta a tela de escolha e o toque para usar as magias de Besta, Anjo e Mosqueteiro.
+- A tela de escolha de personagem já existe (Cartas na mão), com os quatro podendo ser você.
 - O Mago não pode ser oponente: ele não tem modelo nem gestos.
 - Palhaço, Piromante, Druida e Glacial ainda não existem no Neo.
 
@@ -214,7 +214,7 @@ No Brasil, o Google fica com [15% do primeiro US$ 1 milhão por ano](https://sup
 ```mermaid
 flowchart TD
     subgraph F1["Frente 1 — Duelo e Expedição"]
-        D["Duelo completo<br/>Escolher personagem, pausa, fim de partida<br/>Tutorial, som e equilíbrio"]
+        D["Duelo completo<br/>Pausa, fim de partida<br/>Tutorial, som e equilíbrio"]
         DE["Decisão: regras da Expedição<br/>O que é arcade, relíquias, chefes, elenco<br/>Escrita no GDD"]
         M["Motor da tentativa<br/>Gatilhos das relíquias, regras por jogador<br/>Semente e salvamento da tentativa"]
         C["Conteúdo da Expedição<br/>Relíquias, encantamentos, chefes<br/>Personagens, dificuldade, conquistas"]
