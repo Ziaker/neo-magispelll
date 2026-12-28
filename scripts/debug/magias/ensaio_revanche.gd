@@ -78,6 +78,8 @@ func run(d: Demo) -> void:
 	need(_marks().is_empty(), "marcas da partida anterior na mesa: %s" % [_marks()])
 	need(game.uses.keys().all(func(c: Variant) -> bool: return is_instance_valid(c) and (c in game.hand or c in game.monsters)), "sobrou contagem de Coringa da partida anterior")
 	var now := _state()
+	if d.args.has("outro"):
+		before["foe"] = int(d.args["outro"])
 	for k: String in now:
 		need(str(now[k]) == str(before[k]), "%s ficou diferente: era %s e agora e %s" % [k, before[k], now[k]])
 	d.check()
