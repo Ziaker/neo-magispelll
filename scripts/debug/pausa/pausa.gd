@@ -29,6 +29,7 @@ var _last := 0
 var _was := {}                ## o que foi mexido, para devolver igual
 var _moved := []              ## opcao 1: tudo o que vira com a mesa, e onde estava
 var _aside := []             ## e o que esta ao lado dela, que se recolhe para tras: no, lugar e quanto anda
+var _trail := []             ## o rastro da carta no ar, que some enquanto a lousa esta na frente
 var _swing := Transform3D()
 var _shot: ImageTexture
 var _heard := {}
@@ -218,6 +219,7 @@ func _closed() -> void:
 		m[0].global_transform = m[1]
 	_moved.clear()
 	_aside.clear()
+	_trail.clear()
 	for n: Node in _was:
 		n.visible = _was[n]
 	_was.clear()
@@ -400,8 +402,8 @@ func _gather() -> void:
 		elif n is Rounds:
 			_aside.append([n._shell, n._shell.global_transform, 2.0])
 	for n: Node in game.fx.get_children():
-		if n is Node3D:
-			_aside.append([n, n.global_transform, -1.6])
+		if n is Node3D and n.visible:
+			_trail.append(n)
 
 
 func _pose_table() -> void:
@@ -414,6 +416,8 @@ func _pose_table() -> void:
 	_swing = Transform3D(turn, to * v + rig.here.basis * Vector3(0, -0.5, -2.6) * sin(PI * v))
 	for m: Array in _moved:
 		m[0].global_transform = _swing * m[1]
+	for n: Node3D in _trail:
+		n.visible = u < 0.45
 	var tuck := _ease(_part(u, 0.30, 0.80))
 	for m: Array in _aside:
 		m[0].global_transform = (m[1] as Transform3D).translated(Vector3(m[2] * tuck, 0, 0))
