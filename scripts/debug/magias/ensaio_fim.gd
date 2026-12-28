@@ -45,6 +45,8 @@ func run(d: Demo) -> void:
 				screen = n
 		await get_tree().process_frame
 	d.mark("tela")
+	game.fx.child_entered_tree.connect(func(n: Node) -> void:
+		need(not n is AudioStreamPlayer or screen.pressed >= 0 and game.engine.state.winner < 0 or _titled(), "tocou um som na tela de fim"))
 	need(screen.won == (win == 0) and screen.facts.turnos == game.turn, "o resumo nao e o desta partida: %s" % screen.facts)
 	need(screen.facts.vidas == game.lives[win], "as vidas do resumo nao batem")
 	for i in 6:  # toques antes da hora nao valem
@@ -104,6 +106,11 @@ func run(d: Demo) -> void:
 		need(str(now[k]) == str(before[k]), "%s ficou diferente: era %s e agora e %s" % [k, before[k], now[k]])
 	d.check()
 	_end()
+
+
+## Dali em diante os sons sao do titulo.
+func _titled() -> bool:
+	return not game.find_children("*", "Title", false, false).is_empty()
 
 
 func _end() -> void:

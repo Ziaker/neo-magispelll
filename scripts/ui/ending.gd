@@ -3,6 +3,7 @@ extends SpellFx
 ## A tela de fim, "Mesa Erguida": o tampo inteiro se levanta e vira o placar, com o resumo da partida e tres botoes riscados nele.
 ## Vitoria: a mesa sobe reta e se inclina para longe, toda na sua cor, e o oponente chora atras dela.
 ## Derrota: ele a tomba para cima de voce, torta e rachada, na cor dele, e ri por cima.
+## Nenhum som de carta toca aqui: so o do fim da partida.
 ## Na Revanche ela deita de volta e a partida nova comeca; para o titulo, o giz se apaga.
 
 signal chosen(which: int)
@@ -180,15 +181,8 @@ func step() -> void:
 	if pressed < 0 or _closing < 0.0:
 		var size := lerpf(1.0, (1.45 if won else 2.25) * (0.78 if tall else 1.0), u)
 		game.stand.global_transform = Transform3D(rig.goal.basis.scaled_local(Vector3.ONE * size), rig.goal * rig.at(_home.lerp(Vector2(540, top.y - up), u), 18.0))
-	if once("ergue", RISE):
-		fx.sfx("card-flip", 0.6, -6.0)
-	if once("bate", RISE + (0.80 if won else 0.62)):
-		fx.sfx("card-play", 0.55, -3.0)
-		if not won:
-			rig.shake(0.10, 0.22)
-	for i in 3:
-		if once("botao%d" % i, 2.20 + i * 0.16):
-			fx.sfx("card-flip", 1.0 + 0.1 * i, -12.0)
+	if not won and once("bate", RISE + 0.62):
+		rig.shake(0.10, 0.22)
 
 
 func _raise(back: float) -> void:
@@ -295,7 +289,6 @@ func _touch(e: InputEvent) -> void:
 		if not i in WAITING and Geometry2D.is_point_in_polygon(e.position, corners(i)):
 			pressed = i
 			_pressed_at = t
-			fx.sfx("card-play", 1.1, -7.0)
 			await fx.wait(0.30)
 			_foe.appear(false, 0.28)
 			await fx.wait(0.27)
