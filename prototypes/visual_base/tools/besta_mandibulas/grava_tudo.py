@@ -1,6 +1,6 @@
 """exec no Blender com GESTOS e ATE_S (segundos): grava os quadros finais que faltam e para antes do limite. Rodar de novo ate dizer FIM."""
 import time, os
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_mandibulas\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_mandibulas/abre.py").read())
 _t = time.time()
 with casa.dentro(salva=False):
     falta = 0

@@ -2,7 +2,7 @@
 import sys
 import types
 sys.dont_write_bytecode = True
-P = __import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_lingua")
+P = (__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_lingua"
 MEUS = ("casa", "besta_anima", "lingua", "giz")
 for m in MEUS:
     sys.modules.pop(m, None)

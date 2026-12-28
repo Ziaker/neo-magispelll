@@ -1,6 +1,6 @@
 """exec no Blender com OPCAO, PASSO e CEL (0 = quadros finais): monta, anima, confere e grava a cena de uma opcao."""
 import time, traceback
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_terceira\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_terceira/abre.py").read())
 _t = time.time()
 casa.ARQ = P + "\\" + OPCAO + ".blend"
 with casa.dentro(novo=CRIA, salva=CRIA):

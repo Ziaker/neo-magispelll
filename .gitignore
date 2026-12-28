@@ -1,6 +1,7 @@
 .godot/
 /android/
 /debug/out/
+/override.cfg
 __pycache__/
 *.blend1
 

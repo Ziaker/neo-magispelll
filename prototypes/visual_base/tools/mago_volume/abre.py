@@ -1,6 +1,6 @@
 """Recarrega os modulos do corpo no Blender aberto."""
 import sys
-P = __import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\mago_volume")
+P = (__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/mago_volume"
 sys.dont_write_bytecode = True
 if P in sys.path:
     sys.path.remove(P)

@@ -1,7 +1,7 @@
 """Mosqueteiro em giz: tres desenhos, cada um com no maximo 3 figuras. Usa o giz.py do icone do Anjo."""
 import math, sys
 import numpy as np
-sys.path.insert(0, __import__("os").path.expanduser("~/.t3/projects/neo-magispelll/prototypes/visual_base/tools/anjo_icone"))
+sys.path.insert(0, (__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/anjo_icone")
 from giz import Piece, Canvas, ellipse, path, rot, bgr, VOID
 INK = bgr("#C3C9D1")
 

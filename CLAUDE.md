@@ -1,15 +1,15 @@
 # Neo Magispelll: regras de trabalho
 
-Regras do criador para qualquer agente neste repositório, no PC ou na nuvem. Responda em português do Brasil, de forma curta. As regras do jogo e as decisões já tomadas estão em [docs/GDD.md](docs/GDD.md); aqui ele cumpre o papel do `docs/decisions.md` citado abaixo.
+Regras do criador para qualquer agente neste repositório, no PC ou na nuvem. Responda em português do Brasil, de forma curta. As regras do jogo e as decisões já tomadas estão em [docs/GDD.md](docs/GDD.md); aqui ele cumpre o papel do `docs/decisions.md` citado abaixo. O jeito de trabalhar com o criador, lido no começo de cada sessão: @docs/preferencias.md
 
 ## Regras deste projeto
 
-- **Código não visual é do DeepSeek (23/12/2026):** motor de regras, IA e testes são escritos pelo DeepSeek, pelo Command Code; o agente revisa, aplica e testa. Efeitos, shaders, animação, layout e textos ficam com o agente. Se o DeepSeek não existir no ambiente (na nuvem, por exemplo), pergunte ao criador antes de escrever esse código.
+- **Código não visual é do DeepSeek (23/12/2026):** motor de regras, IA e testes são escritos pelo DeepSeek, pelo Command Code; o agente revisa, aplica e testa. Efeitos, shaders, animação, layout e textos ficam com o agente. **Na nuvem o próprio agente escreve esse código, sem perguntar a cada vez** (decisão do criador, 28/12/2026).
 - **Todo efeito funciona nas duas direções:** quando o jogador usa e quando o oponente usa. Prototipe, teste e grave os dois sentidos.
 - **Efeitos contidos:** poucas faíscas, pouco brilho, quase sem tremor.
 - **Teste com debug curto:** uma cena de `scripts/debug/demo.gd` que abre direto na situação, um Godot por vez. Nada de gravar uma partida inteira para conferir um ajuste.
 - **Visual novo começa por protótipo.** O jogo só muda depois que o criador escolher.
-- **Na nuvem** (`CLAUDE_CODE_REMOTE=true`): o Godot já vem instalado por `tools/nuvem/prepara.sh`, como `godot`. Vídeo de uma cena: `bash tools/nuvem/filma.sh NOME demo=...`; folha de quadros: `python3 tools/nuvem/folha.py`. Detalhes no [README](README.md#trabalhar-na-nuvem).
+- **Na nuvem** (`CLAUDE_CODE_REMOTE=true`): o Godot já vem instalado por `tools/nuvem/prepara.sh`, como `godot`. Vídeo de uma cena: `bash tools/nuvem/filma.sh NOME demo=...`; folha de quadros: `python3 tools/nuvem/folha.py`. O vídeo e a folha são entregues na própria conversa, como arquivos. Detalhes no [README](README.md#trabalhar-na-nuvem).
 - **Páginas de revisão não vão para o GitHub (28/12/2026):** vídeos, imagens e páginas de protótipo ficam em `docs/art-previews/`, que o Git ignora.
 
 > **PERGUNTE TODA AMBIGUIDADE (determinação do criador, 2026-12-20).** Se não souber, estiver em dúvida ou houver mais de uma interpretação possível — valor, nome, cor, forma, movimento, escopo, alvo, custo, default, "recomendação", texto, arte, som, regra — **PERGUNTE ao criador antes de decidir, implementar ou entregar**. Uma pergunta por decisão; nunca presuma nem decida pelo criador. Esta regra vale para cada linha de todo arquivo, todo `AGENTS.md`, todo `decisions.md`, todo código, todo doc e toda resposta. (Criador: "É PRA VC PERGUNTAR TODA E QUALQUER MERDA DE AMBIGUIDADE É A PORRA DE SUA OBRIGAÇÃO".)
@@ -17,6 +17,7 @@ Regras do criador para qualquer agente neste repositório, no PC ou na nuvem. Re
 > **SEMPRE PROTÓTIPO VISUAL COM VÍDEO + IMAGENS (determinação do criador, 2026-12-20).** Para qualquer coisa visual — VFX, animação, UI/HUD, shader, filtro, fundo, layout, tela, cena, protótipo, comparação — **SEMPRE** fazer primeiro um protótipo com **vídeo real + imagens (stills)**, página de revisão em `docs/art-previews/<nome>-<data>/index.html` aberta no Browser embutindo vídeo e stills. Nunca editar, implementar ou entregar visual só com código, só com stills ou sem a página aberta no Browser. O criador valida o visual; nunca declarar validado/aprovado.
 
 > **SEM BLENDER MCP E MOTION LENS FUNCIONANDO, NÃO TRABALHE (determinação do criador, 2026-12-25).** Trabalho de animação usa o Blender MCP e o Motion Lens. Antes de começar, confira que os dois respondem de verdade. Se um deles não estiver funcionando, **PARE**: não anime, não delegue e não contorne com motor próprio nem com Blender em segundo plano. Conserte a conexão, ou diga ao criador o que falta, e só trabalhe depois que os dois funcionarem. (Criador: "você tem a OBRIGAÇÃO de não trabalhar até estiver funcionando".)
+> **Na nuvem (decisão do criador, 28/12/2026):** esta regra não vale lá, onde não existem o Blender MCP nem o Motion Lens. Os gestos são feitos com o Blender sem janela, por comando (`bash tools/nuvem/blender.sh`, depois `blender-py`). Se isso não funcionar, a animação de gestos fica só para o PC, com a regra acima inteira; diga ao criador e siga com o resto.
 
 > **LER TUDO E RELER TUDO NO MÍNIMO 3 VEZES (determinação do criador, 2026-12-20).** Antes de decidir, implementar ou entregar, **LEIA** `AGENTS.md` (do projeto e globais) e `docs/decisions.md` inteiros e **RELEIA tudo no mínimo 3 vezes** para conferir cada regra e garantir que nenhum erro assim exista. Vale para cada linha de todo arquivo, todo `AGENTS.md`, todo `decisions.md`, todo código, todo doc e toda resposta. (Criador: "FAZER QUESTÃO DE LER E RELER TUDO NO MÍNIMO 3 VEZES PRA ERROS ASSIM NUNCA EXISTIR".)
 

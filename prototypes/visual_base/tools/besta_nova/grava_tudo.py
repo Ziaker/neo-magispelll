@@ -1,6 +1,6 @@
 """exec no Blender com OPCAO, CRIA, FOLHA (None ou lista de quadros), CEL, DE, ATE (0 = nao grava): monta, anima, confere e grava."""
 import time, traceback
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_nova\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_nova/abre.py").read())
 import os
 _t = time.time()
 casa.ARQ = P + "\\" + OPCAO + ".blend"

@@ -1,14 +1,14 @@
 """exec(open(...abre.py).read()) no Blender: deixa em C o corpo, em A o animador e em casa a cena propria da Besta."""
 import sys
 sys.dont_write_bytecode = True
-P = __import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_sobrancelha")
+P = (__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_sobrancelha"
 V = P.replace("besta_sobrancelha", "mago_volume")
 _antes = {m: sys.modules.pop(m, None) for m in ("casa", "corpo", "anima")}
 sys.path[:0] = [P, V]
 import casa
 import corpo as C
 import anima as A
-casa.ARQ = P + r"\besta.blend"
+casa.ARQ = P + "/besta.blend"
 for _m, _v in _antes.items():
     sys.modules.pop(_m, None)
     if _v:

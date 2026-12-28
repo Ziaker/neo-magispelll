@@ -4,7 +4,7 @@ import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import mosq
 from giz import BLUE, CREAM, GOLD, RED, VOID, Canvas, beast, hat
-FONTE = __import__("os").path.expanduser("~/.t3/projects/neo-magispelll/assets/fonts/Giz.ttf")
+FONTE = (__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/assets/fonts/Giz.ttf"
 W, ALTO, Y0, Y1, FPS, N = 1080, 900, 180, 1440, 60, 300
 CX, CY, U = 540, 470, 95.0
 

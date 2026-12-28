@@ -70,4 +70,14 @@ bash tools/nuvem/filma.sh coringa demo=coringa rival=1
 python3 tools/nuvem/folha.py debug/out/coringa.mp4 debug/out/coringa.jpg
 ```
 
+Para mexer nos gestos dos personagens, que são feitos no Blender 5.2:
+
+```bash
+# instala o Blender sem janela (o módulo bpy) e cria o comando blender-py
+bash tools/nuvem/blender.sh
+
+# prova: abre os personagens, desenha um quadro e compara os gestos exportados com os do jogo
+blender-py tools/nuvem/testa_blender.py
+```
+
 As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.

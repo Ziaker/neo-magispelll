@@ -1,6 +1,6 @@
 """exec no Blender com OPCOES e POSES = {opcao: [canais, ...]}: folha das poses paradas, uma linha por opcao."""
 import time
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_terceira\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_terceira/abre.py").read())
 import numpy as np
 _t = time.time()
 linhas = []

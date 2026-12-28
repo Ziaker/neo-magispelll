@@ -1,6 +1,6 @@
 """exec no Blender com GESTOS, CRIA, NOVO (remonta o corpo), LENTE, FOLHA (passo ou 0): cria, confere, mede no Motion Lens e desenha a folha."""
 import time, traceback, json, os
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_mandibulas\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_mandibulas/abre.py").read())
 _t = time.time()
 with casa.dentro(novo=NOVO, salva=CRIA or NOVO):
     try:

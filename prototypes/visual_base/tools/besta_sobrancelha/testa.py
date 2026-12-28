@@ -1,6 +1,6 @@
 """exec no Blender com GESTOS = [nomes], PASSO, CEL, COL e NOVO (monta o corpo de novo): anima, confere com o Motion Lens e tira as folhas."""
 import time, traceback, os
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_sobrancelha\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_sobrancelha/abre.py").read())
 _t = time.time()
 with casa.dentro(novo=NOVO):
     if NOVO:

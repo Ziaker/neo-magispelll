@@ -1,0 +1,33 @@
+# Preferências do criador
+
+Resumo do que ele já disse nas conversas, para as sessões que começam sem memória. As decisões do jogo ficam no [GDD](GDD.md), seção 13.3; aqui fica como trabalhar com ele. Decisão ou preferência nova entra em um dos dois na hora, para ninguém perguntar de novo.
+
+## Como mostrar o trabalho
+
+- **Vídeo sempre, dos dois lados** (você usa, o oponente usa), com imagens grandes. Aguardar o julgamento dele; nunca dizer que está bom.
+- **Opções de verdade diferentes entre si.** Ele recusa variações da mesma ideia. O padrão tem sido três por escolha, mas quem diz quantas é ele.
+- **Lembrar o que já foi escolhido.** Ao refazer um efeito, dizer em uma linha qual magia é, o que já valia e o que acontece com o anterior.
+- **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
+- **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
+- Respostas curtas, sem jargão.
+
+## O que ele espera de um efeito
+
+- A carta se transforma, o traço de giz faz o trabalho em escala grande no meio da tela, há impacto e fica uma marca. Boca passeando e carta voando não contam como efeito.
+- Usar a perspectiva da mesa, e não um desenho plano na tela.
+- Contido: poucas faíscas, pouco brilho, quase sem tremor.
+- O nível de referência são os efeitos já aprovados: Rasgo, Pele, Marionete, Olho e Cisão.
+
+## O que ele espera de um personagem
+
+- Até 3 figuras diferentes; peças iguais contam juntas. Poucas silhuetas lisas, peças pequenas e finas, muito vazio. Detalhe demais é recusado.
+- Personalidade própria em cada gesto. No Mago, a estrela é viva, a base do chapéu é uma boca e a ponta é um tentáculo.
+- Animação só depois de o desenho estar escolhido.
+
+## O campo
+
+- Simples (moldura e hachura, sem ornamento), com espaço entre as coisas e cartas grandes. Ele recusou mesas enfeitadas e recusou tudo pequeno demais.
+
+## Motion Lens (só no PC)
+
+- Ele mede e prepara; não aprova. Não mudar limiar em silêncio. Alerta dele no Giro não é pendência.

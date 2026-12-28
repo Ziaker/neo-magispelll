@@ -1,5 +1,5 @@
 """exec no Blender: as tres linguas, uma cena por vez, com a Motion Lens medindo cada uma."""
-exec(open(__import__("os").path.expanduser(r"~\.t3\projects\neo-magispelll\prototypes\visual_base\tools\besta_lingua\abre.py")).read())
+exec(open((__import__("os").environ.get("NEO") or __import__("os").path.expanduser("~/.t3/projects/neo-magispelll")).replace("\\", "/") + "/prototypes/visual_base/tools/besta_lingua/abre.py").read())
 import json, os, time
 import motion_lens as ML
 def mede(arm, nome):
