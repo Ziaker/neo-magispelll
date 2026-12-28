@@ -3561,7 +3561,8 @@ func _on_wound(side: int, last: bool) -> void:
 	lives[side] -= 1
 	_sync()
 	if last:
-		fx.sfx("victory")
+		if side == 1:
+			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
 		_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)
 	else:
 		_say("%s perde 1 vida" % Kit.NAMES[side].capitalize(), 1 - side, 1.1)
@@ -3576,11 +3577,15 @@ func _end_turn() -> void:
 	await clear_table()
 	if engine.state.winner >= 0:
 		_face(true)
-		for c: Card in hand + foe_hand + monsters:
+		for c: Card in hand + foe_hand + monsters + grave:
 			if c != null:
 				c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.queue_free)
 		hand.clear()
 		foe_hand.clear()
+		grave.clear()  # antes da tela de efeitos, que demonstra o descarte neste mesmo monte
+		for n in get_children():
+			if n is Crest:
+				n.leave()  # as regras param na ultima vida, com a protecao ainda valendo
 		monsters.fill(null)
 		uses.clear()
 		await _dress()

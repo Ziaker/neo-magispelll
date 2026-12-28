@@ -9,7 +9,7 @@ Refação do Magispelll em Godot 4.7 (GDScript), para celular. As regras estão 
 | Pasta | O que tem |
 |---|---|
 | `scripts/core/` | Motor de regras, sem nada visual. `MatchEngine` é a única autoridade: valida (`check`), executa (`apply`) e avisa por eventos (`event_emitted`) |
-| `scripts/characters/` | Um arquivo por personagem: Mago, Besta e Anjo |
+| `scripts/characters/` | Um arquivo por personagem: Mago, Besta, Anjo e Mosqueteiro |
 | `scripts/ai/` | IA, portada do original. Só usa o que um humano veria |
 | `main.tscn` + `scripts/ui/` + `shaders/` | O jogo em si: mesa, cartas, lançamentos e efeitos |
 | `scripts/debug/` + `tools/ai_lab.gd` | Laboratório de testes da IA |

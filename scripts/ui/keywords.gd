@@ -14,6 +14,8 @@ const WORDS := [
 	["Spotlight +", "O número está em destaque: vale ×3.", Color("F4EC4A")],
 	["Spotlight –", "O número está em destaque: vale 1.", Color("9BA0B5")],
 	["Fúria Selvagem", "O valor desta carta dobra neste turno.", Color("FF7A2F")]]
+## Sem regra no jogo ainda: o Glossario nao as mostra. Quando a regra existir, basta tirar a palavra daqui.
+const WAITING := [FUSED, SPOT_UP, SPOT_DOWN]
 const SHEET := preload("res://assets/cards/selos.png")
 const HOLD := 0.30             ## segundos com o dedo parado ate a carta vir
 const DEEP := 0.42             ## a que distancia da camera, em maos, ela fica
