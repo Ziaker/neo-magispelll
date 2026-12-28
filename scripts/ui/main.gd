@@ -1341,7 +1341,7 @@ func _light() -> void:
 	var breaking := _breaks(king) and _spell == null and phase == Phase.PICK
 	if summon != null and (_spell != null or not phase in [Phase.STRATEGY, Phase.PICK] or selected != null or dragging != null):
 		_lower()
-	var calling := summon != null
+	var calling := summon != null and engine.state.players[0].character == "mago"  # so a Ilusao Arcana ja tem escolha na tela
 	var key := [king if on or breaking else null, fresh, engine.events.size(), _held.size(), _raised.size(), _flying, summon, mirrored]
 	if key == _lit_for:
 		return
@@ -2045,7 +2045,8 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 ## A Rajada Reveladora do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.
 func foe_bursts(action: Dictionary) -> void:
 	await enemy.calm()
-	for id: int in action.reveals:
+	var aims: Array = action.get("reveals", [])  # pode vir sem alvo nenhum
+	for id: int in aims:
 		var c := _my_card(id)
 		while is_instance_valid(c) and not hand.has(c) and not c.is_in_group("field"):
 			await get_tree().process_frame  # a carta do slot ainda esta chegando nele
@@ -2060,7 +2061,7 @@ func foe_bursts(action: Dictionary) -> void:
 			mine = known[0] if not known.is_empty() else foe_hand.filter(func(c: Card) -> bool: return c.id < 0 and c != magic and not spent.has(c)).pick_random()
 		spent.append(mine)
 	var marks: Array[Card] = []
-	for id: int in action.reveals:
+	for id: int in aims:
 		marks.append(_my_card(id))
 	await _burst(action, magic, spent, marks)
 
@@ -2086,7 +2087,8 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 		if c.side == 0:
 			_raised[c] = true
 	var lying := marks.filter(func(c: Card) -> bool: return c.is_in_group("field"))
-	var goes := await _announce(magic, lying[0] if not lying.is_empty() else marks[0], engine.events[since].name, marks.duplicate())
+	var first: Card = lying[0] if not lying.is_empty() else null if marks.is_empty() else marks[0]
+	var goes := await _announce(magic, first, engine.events[since].name, marks.duplicate())
 	for c in marks:
 		c.param("prey", Color(0, 0, 0, 0))
 		if goes:
@@ -3599,6 +3601,15 @@ func _end_turn() -> void:
 
 ## As que sobraram ocultas no campo dela vao abertas para o Cemiterio: as regras dizem agora quais eram.
 func _name_leftovers() -> void:
+	if engine.state.winner >= 0:  # na ultima vida as regras param sem limpar os campos: elas ainda estao la
+		for s in 3:
+			var slot: FieldSlot = engine.state.players[1].field[s]
+			var over := pile(1, s)
+			if field[1][s] != null:
+				_unmask(field[1][s], slot.main)
+			for i in over.size():
+				_unmask(over[i], slot.horizontals[i])
+		return
 	var blank: Array[Card] = []
 	var known := []
 	for side in 2:
