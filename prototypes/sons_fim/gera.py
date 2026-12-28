@@ -1,4 +1,5 @@
 """Os sons do fim da partida, feitos por codigo: tres pares, vitoria e derrota do mesmo instrumento, duracao e volume.
+A batida principal de cada um (vitoria .50 .44 .36, derrota .58 .58 .54 s) cai quando a mesa trava (Ending.LANDS).
 Uso: python3 gera.py PASTA   ->  1-sinos-vitoria.wav, 1-sinos-derrota.wav, ..."""
 import re
 import subprocess
@@ -28,12 +29,14 @@ def time(d):
     return np.arange(int(d * SR)) / SR
 
 
-def bell(midi, d=2.4, dark=0.0):
-    """Sino: parciais inarmonicos, cada um com a sua queda."""
+def bell(midi, d=2.4, dark=0.0, toll=False):
+    """Sino: parciais inarmonicos, cada um com a sua queda. "toll": o dobre grave, que ja nasce no maximo e leva a pancada do badalo."""
     t, f, out = time(d), hz(midi), 0
     for ratio, amp, fall in ((0.5, .35, 1.1), (1, 1, 1.5), (1.19, .45, 2.2), (1.5, .30, 2.6), (2, .55, 2.6), (2.74, .30, 4), (4.07, .18, 7), (5.4, .10, 10)):
-        out = out + amp * (1 - dark * min(ratio / 6, .9)) * np.sin(2 * np.pi * f * ratio * t + ratio) * np.exp(-t * fall)
+        out = out + amp * (1 - dark * min(ratio / 6, .9)) * np.sin(2 * np.pi * f * ratio * t + (np.pi / 2 if toll else ratio)) * np.exp(-t * fall)
     hit = rng.normal(size=len(t)) * np.exp(-t * 180) * .12
+    if toll:
+        hit = hit + 1.5 * np.sin(2 * np.pi * 92 * t + 1) * np.exp(-t * 26)
     return (out + hit) * np.minimum(t / .002, 1)
 
 
@@ -100,9 +103,9 @@ def sinos(won):
             put(m, .50, bell(k), .62, p)
     else:  # os mesmos descem, em menor, e um dobre grave fecha
         for i, k in enumerate((72, 67, 63)):
-            put(m, i * .21, bell(k, dark=.5), .55, (.3, 0, -.3)[i])
-        put(m, .74, bell(48, dark=.6), 1.0)
-        put(m, .76, bell(51, dark=.7), .42, -.2)
+            put(m, i * .18, bell(k, dark=.5), .42, (.3, 0, -.3)[i])
+        put(m, .58, bell(48, dark=.45, toll=True), 1.0)
+        put(m, .58, bell(51, dark=.6, toll=True), .30, -.2)
     return room(m, .30)
 
 
@@ -117,10 +120,10 @@ def alaude(won):
         put(m, .98, drum(.5, 62), .40)
     else:  # a mesma corrida, para baixo e mais lenta; o tambor cai e as cordas afrouxam
         for i, k in enumerate((74, 69, 65, 62)):
-            put(m, i * .15, lute(k, soft=.8), .55, .3 - i * .2)
-        put(m, .66, drum(.9, 46, .15), 1.0)
+            put(m, i * .13, lute(k, soft=.8), .55, .3 - i * .2)
+        put(m, .58, drum(.9, 46, .15), 1.0)
         for i, k in enumerate((38, 45, 50, 53)):
-            put(m, .66 + i * .035, lute(k, 1.9, .9, 1.6), .62, -.3 + i * .2)
+            put(m, .58 + i * .030, lute(k, 1.9, .9, 1.6), .62, -.3 + i * .2)
     return room(m, .20, .8)
 
 
