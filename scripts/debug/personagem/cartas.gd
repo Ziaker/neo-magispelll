@@ -1,6 +1,6 @@
 extends "escolha.gd"
-## Cartas na mao: cada personagem e uma carta. A primeira lancada e voce, a segunda e o oponente; depois da sua, entra na
-## mao a carta "?" do sorteio. Quem cai na mesa se levanta da carta. A mao corre para o lado com o dedo e aguenta qualquer
+## Cartas na mao: cada personagem e uma carta. A primeira lancada e voce, a segunda e o oponente; depois da sua, a mao
+## ganha a carta "?" do sorteio nas duas pontas: a primeira e a ultima. Quem cai na mesa se levanta da carta. A mao corre para o lado com o dedo e aguenta qualquer
 ## quantidade: aqui os quatro se repetem, so para fazer o lugar dos proximos (cartas=12). A tela abre com a ultima escolha
 ## (ultima=0,1 a fixa nos roteiros; o ultimo numero, igual a cartas, e o "?").
 
@@ -28,7 +28,7 @@ var _busy := true
 var _sink := 0.0                 ## 1 = a mao desceu
 var _gone := false
 var total := 12                  ## quantos personagens; a carta "?" vem depois deles
-var draw := 12
+var draw := 12                   ## o "?" do fim; o do comeco e o seguinte
 var _at := 0.0                   ## quanto a mao ja correu, em cartas
 var _goal := 0.0                 ## e onde ela vai parar
 var _grab := -1.0                ## onde estava quando o dedo pegou; negativo = solta
@@ -37,7 +37,7 @@ var _pulled := 0.0
 
 
 func who(slot: int) -> int:
-	return SORTEIO if slot == draw else slot % 4 if slot >= 0 else -1
+	return SORTEIO if slot >= draw else slot % 4 if slot >= 0 else -1
 
 
 func build() -> void:
@@ -71,7 +71,7 @@ func build() -> void:
 
 func open() -> void:
 	var sheet := await _faces()
-	for i in total + 1:
+	for i in total + 2:
 		var c := Card.new().setup(4, 0, 0)
 		c.revealed = true
 		c._face = Vector2(who(i), 0)
@@ -94,7 +94,7 @@ func open() -> void:
 		await wait(0.7)
 	else:
 		_sink = 1.0
-		for i in total + 1:
+		for i: int in [draw + 1] + range(total + 1):
 			if not i in before:
 				_deal(i)
 		you = before[0]
@@ -127,8 +127,14 @@ func _last() -> Array:
 
 func _deal(i: int) -> void:
 	hand.append(i)
-	cards[i].global_transform = rig.goal * _in_hand(hand.size() - 1, 1.0)
+	_order()
+	cards[i].global_transform = rig.goal * _in_hand(hand.find(i), 1.0)
 	cards[i].visible = true
+
+
+## Os personagens na ordem deles, com um "?" em cada ponta.
+func _order() -> void:
+	hand.sort_custom(func(a: int, b: int) -> bool: return (-1 if a > draw else a) < (-1 if b > draw else b))
 
 
 ## Os quatro desenhos e o "?" viram faces de carta, na mesma disposicao da folha do jogo.
@@ -282,7 +288,9 @@ func choose(i: int) -> void:
 	_stand(side, i)
 	if side == 0:
 		_deal(draw)
-		_goal = _end()          # a mao corre ate a carta "?", que entra por ultimo
+		_deal(draw + 1)
+		_at += 1.0               # o "?" do comeco entra sem empurrar as outras, e a mao corre ate ele
+		_goal = 0.0
 		fx.sfx("card-flip", 1.2, -9.0)
 		_question("Contra quem?")
 		_await(1)
@@ -348,12 +356,13 @@ func back() -> void:
 		_question("Contra quem?")
 	else:
 		you = -1
-		hand.erase(draw)
-		cards[draw].visible = false
+		for q in [draw, draw + 1]:
+			hand.erase(q)
+			cards[q].visible = false
 		fade(b_back, 0.0)
 		_question("Quem é você?")
 	hand.append(i)
-	hand.sort()
+	_order()
 	_goal = clampf(hand.find(i) - 1.0, 0.0, _end())      # a que voltou fica a vista
 	_at = _goal if _sink > 0.5 else _at
 	await wait(0.45)
@@ -435,9 +444,10 @@ func fixo() -> void:
 	await _pick(shown)
 	await wait(0.6)
 	mark("voce")
-	await _pull(200, 930, 0.18)
-	await _pull(300, 800, 0.40)
-	var foes := hand.filter(func(i: int) -> bool: return who(i) != who(shown) and card_px(i).x > 150.0 and card_px(i).x < 930.0)
+	await wait(0.6)
+	await _pull(900, 200, 0.18)
+	await _pull(800, 480, 0.40)
+	var foes := hand.filter(func(i: int) -> bool: return who(i) not in [who(shown), SORTEIO] and card_px(i).x > 150.0 and card_px(i).x < 930.0)
 	await _pick(foes[-1])
 	await wait(0.7)
 	mark("oponente")
@@ -456,6 +466,10 @@ func sorteio() -> void:
 	await _pick(hand[int(roundf(_at)) + 1])
 	await wait(1.2)
 	mark("voce")
+	for i in 3:                  # ate a outra ponta, onde esta o outro "?"
+		await _pull(960, 130, 0.13)
+	mark("ponta")
+	await wait(0.4)
 	await _pick(draw)
 	await wait(0.7)
 	mark("aleatorio")
