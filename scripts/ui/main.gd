@@ -47,6 +47,7 @@ var draw_by := 0                 ## e a compra: 0 = automatica, 1 = manual, no b
 var by_hand := true              ## a Compra espera por voce; nos roteiros antigos ela se resolve sozinha
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
+var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
 var _dresses := true             ## a tela de efeitos abre antes de cada partida
 var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
@@ -632,6 +633,8 @@ func _new_match() -> void:
 	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
+	if _saves and not foe_mago:  # nem os roteiros nem o teste foe=mago contam
+		stats.follow(engine)
 	# Quem ainda nao tem a sua Magia Numeral desenhada nao guarda cartas para ela.
 	ai = AiPlayer.new(engine, 1, {} if engine.rules_of(1).drawn_numeral else {"numeral_reserve_at": 99})
 	if script_ranks.has("hand"):
