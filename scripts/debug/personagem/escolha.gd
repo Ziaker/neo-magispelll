@@ -111,12 +111,24 @@ func swiped(_at: Vector2, _way: int) -> void:
 	pass
 
 
+## O dedo anda sem soltar, e depois solta.
+func moved(_from: Vector2, _at: Vector2) -> void:
+	pass
+
+
+func dropped() -> void:
+	pass
+
+
 func _process(delta: float) -> void:
 	time += delta
 	finger.queue_redraw()
 
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and _down.is_finite():
+		moved(_down, e.position - page.position)
+		return
 	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var at: Vector2 = e.position - page.position
@@ -128,6 +140,7 @@ func _input(e: InputEvent) -> void:
 		var from := _down
 		_down = Vector2.INF
 		_held = false
+		dropped()
 		if absf(way.x) > 90.0 and absf(way.x) > absf(way.y):
 			swiped(from, int(signf(way.x)))
 		elif way.length() < TAP:
@@ -249,10 +262,15 @@ func tap(at: Vector2) -> void:
 	finger.visible = false
 
 
-func swipe(a: Vector2, b: Vector2) -> void:
+func drag(a: Vector2, b: Vector2, seconds: float) -> void:
 	await glide(a, 0.30)
 	_mouse(a, true)
-	await glide(b, 0.22)
+	await create_tween().tween_method(func(p: Vector2) -> void:
+		finger.position = page.position + p
+		var e := InputEventMouseMotion.new()
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		e.position = get_viewport().get_final_transform() * (p + page.position)
+		Input.parse_input_event(e), a, b, seconds).finished
 	_mouse(b, false)
 	await wait(0.10)
 	finger.visible = false
