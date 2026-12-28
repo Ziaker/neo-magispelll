@@ -1340,9 +1340,9 @@ func _breaks(c: Card) -> bool:
 	return c != null and c.side == 0 and c.rank == 12 and engine.state.players[0].character == "mago"
 
 
-## A magia de Estrategia com um alvo so, que se acende. Nenhuma ainda.
+## A magia de Estrategia com um alvo so, que se acende: o Q do Anjo.
 func _points(c: Card) -> bool:
-	return c != null and c.side == 0 and [engine.state.players[0].character, c.rank] in []
+	return c != null and c.side == 0 and [engine.state.players[0].character, c.rank] in [["anjo", 11]]
 
 
 ## O Q pede duas escolhas, e as duas sao por toque.
@@ -1381,7 +1381,7 @@ func _light() -> void:
 					next[c] = option
 	if breaking:
 		next = _targets(engine.rules_of(0).magic_options(engine, 0, engine.state.players[0].find_in_hand(king.id)), {"type": "magic", "player": 0, "card": king.id}, spots)
-	if summon != null and engine.state.players[0].character == "besta":
+	if summon != null and engine.state.players[0].character in ["besta", "anjo"]:
 		next = _targets(engine.rules_of(0).monster_options(engine, 0), {"type": "monster", "player": 0}, spots)
 	if calling:
 		for option in engine.rules_of(0).monster_options(engine, 0):
@@ -1528,6 +1528,7 @@ func _aim_by_hand(magic: Card, prey: Card) -> void:
 	toast.visible = false
 	match engine.state.players[0].character:
 		"mago": await _break(action, magic)
+		"anjo": await _see(action, magic, prey)
 
 
 ## A magia de um alvo so foi levantada: diz o que falta escolher.
@@ -1537,7 +1538,7 @@ func _hint(c: Card) -> void:
 	if selected != c:
 		return
 	_light()
-	var said: Array = {"mago": ["Escolha o reforço", "Nenhum reforço para destruir"]}[engine.state.players[0].character]
+	var said: Array = {"mago": ["Escolha o reforço", "Nenhum reforço para destruir"], "anjo": ["Escolha a carta a revelar", "Nada para revelar agora"]}[engine.state.players[0].character]
 	_say(said[0 if not _lit.is_empty() else 1], -1, 1.3, TOAST_LOW)
 
 
@@ -1873,7 +1874,8 @@ func _touch_joker(p: Vector2) -> bool:
 		summon.pick_up()
 		fx.sfx("card-flip", 1.2, -10.0)
 		_light()
-		var said: Array = {"mago": ["Escolha a carta copiada", "Nada para copiar agora"], "besta": ["Escolha a sua carta", "Nada para dobrar agora"]}.get(who, ["", "Nada para copiar agora"])
+		var said: Array = {"mago": ["Escolha a carta copiada", "Nada para copiar agora"], "besta": ["Escolha a sua carta", "Nada para dobrar agora"],
+				"anjo": ["Escolha o slot", "Nada para proteger agora"]}.get(who, ["", "Nada para copiar agora"])
 		_say(said[0 if not (_lit.is_empty() and _spots.is_empty()) else 1], -1, 1.3, TOAST_LOW)
 		return true
 	if summon == null:
@@ -1940,6 +1942,7 @@ func _use_joker(option: Dictionary) -> void:
 	match engine.state.players[0].character:
 		"mago": await _mimic(action, joker)
 		"besta": await _rage(action, joker)
+		"anjo": await _shield(action, joker)
 	if not _held.has(joker) and not joker.is_in_group("field"):
 		at_home(joker, true)  # recusada: ele volta para a zona
 
