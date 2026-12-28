@@ -1,5 +1,5 @@
 extends "escolha.gd"
-## Opcao 2, Cartas na mao: cada personagem e uma carta. A primeira lancada e voce, a segunda e o oponente; depois da sua, entra na
+## Cartas na mao: cada personagem e uma carta. A primeira lancada e voce, a segunda e o oponente; depois da sua, entra na
 ## mao a carta "?" do sorteio. Quem cai na mesa se levanta da carta.
 
 const CELL := Vector2i(360, 514)

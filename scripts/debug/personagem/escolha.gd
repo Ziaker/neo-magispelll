@@ -1,5 +1,5 @@
 extends Node3D
-## O que as tres opcoes da tela de escolha tem em comum: a mesa, a camera, os quatro personagens, o toque e o dedo dos roteiros.
+## A base da tela de escolha: a mesa, a camera, os quatro personagens, o toque e o dedo dos roteiros.
 ## So prototipo: nada disto e chamado pelo jogo.
 
 const Figura := preload("figura.gd")

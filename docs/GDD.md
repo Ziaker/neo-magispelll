@@ -479,6 +479,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 
 - **Partida Rápida** repete a última configuração e vai direto à escolha de personagens.
 - **Tela de título (Mesa, escolhida em 2026-12-25):** um oponente sorteado a cada abertura, entre todos os que existem, aparece no escuro; a mesa se desenha, o nome é escrito e os dois botões são cartas na mão: Novo Jogo e Partida Rápida, só esses por enquanto. A carta tocada voa para a mesa com o Giro. O sorteio vale só para esta tela: quem se enfrenta continua sendo o escolhido na tela de efeitos. O nome tem um L por personagem, na cor dele, e se ajusta sozinho a cada personagem novo. Até as próximas telas existirem, os dois botões levam à tela de efeitos. Código em `scripts/ui/title.gd`.
+- **Tela de escolha de personagem (Cartas na mão, escolhida em 2026-12-28):** cada personagem é uma carta. A primeira lançada é você, a segunda é o oponente, e quem cai na mesa se levanta da carta. Depois da sua, entra na mão a carta "?" do oponente aleatório. "Voltar" desfaz. Os dois são sempre diferentes. No aleatório, o "?" fica na tela até o fim, e o sorteado só aparece quando a partida começa. A tela abre com a última escolha. Ela tem de servir para muito mais personagens que os 4 de hoje; como a mão mostra tantos ainda não foi definido. Ainda não está no jogo; protótipo em `scripts/debug/personagem/`.
 - Do Início também se acessa Regras (com busca), Personagens (fichas), Configurações e Estatísticas.
 - **Fim de partida:** vitória, depois *Revanche* ou *Escolher Personagens*.
 - **Estatísticas:** vitórias e derrotas por personagem, só de partidas contra a IA que chegaram ao fim. Sair no meio não registra nada.
@@ -570,6 +571,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 
 | Data | Decisão |
 |---|---|
+| 28/12/2026 | **Tela de escolha de personagem = Cartas na mão,** escolhida entre três porque o jogo terá muito mais personagens que os 4 de hoje. Frente a frente e Tabuleiro foram descartadas. O comportamento está em 12.3. |
 | 23/12/2026 | **Todo efeito funciona nas duas direções:** quando você o usa contra o oponente e quando o oponente o usa contra você. Vale para todas as animações, as que já existem e as próximas. |
 | 23/12/2026 | **Efeitos contidos:** sem exagero de faíscas, brilho ou tremor. |
 | 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |
