@@ -12,6 +12,7 @@ extends CanvasLayer
 ## demo=vida de=0 rival=2 perda=0 golpe=1 ultima=1  uma vida sua (0) ou do oponente (1) sai, nas 3 versoes; golpe= qual
 ##                                 dos golpes proprios de quem bate; ultima= fim da partida
 ## demo=golpes rival=2 so=raio     os golpes proprios do oponente e do Mago, ou so estes; volta=1 inverte quem apanha
+## demo=mosqueteiro golpe=chumbo rival=3 ultima=1  prototipo do golpe do Mosqueteiro: chumbo, corrente ou picote; de=0 rival=1: voce usa
 ## demo=pronta antes=1             a Besta fica pronta, com voce ainda jogando ou ja esperando (antes=1)
 ##                                 em=carta2 mostra ela lancando duas seguidas do mesmo jeito
 ## demo=compra json=<arquivo>      a mao cheia e a reposicao de 3 cartas; o json vai para o Motion Lens
@@ -95,7 +96,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 				p.color = Kit.ACCENT[0]
 		for c: Card in main.get_tree().get_nodes_in_group("cards"):
 			c.param("ink", Kit.ACCENT[c.side])
-	if args["demo"] in ["tiros", "municao", "contador"]:  # so nos debugs voce e o Mosqueteiro
+	if args["demo"] in ["tiros", "municao", "contador", "mosqueteiro"]:  # so nos debugs voce e o Mosqueteiro
 		if args.get("de", "1") == "0":
 			Kit.NAMES[0] = "MOSQUETEIRO"
 			Kit.PRIMARY[0] = Kit.TONES[3][0]
@@ -2484,6 +2485,13 @@ func tiros() -> void:
 	finger.visible = false
 	await _until_strategy()
 	await load("res://scripts/debug/tiros/ensaio.gd").new().run(self)
+
+
+## Prototipo: as tres ideias para o golpe do Mosqueteiro, uma por vez.
+func mosqueteiro() -> void:
+	finger.visible = false
+	await _until_strategy()
+	await load("res://scripts/debug/golpes_mosqueteiro/ensaio.gd").new().run(self)
 
 
 ## A Recuperacao Selvagem com a partida andando. Na dela quem escolhe as cartas e a IA, e depois ela joga uma das duas.
