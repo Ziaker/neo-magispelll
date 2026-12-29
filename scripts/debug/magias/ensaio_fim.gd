@@ -149,6 +149,6 @@ func _history(win: int) -> void:
 	var won: PackedStringArray = demo.args.get("combates", "9,5" if win == 0 else "5,9").split(",")
 	for side in 2:
 		for i in int(won[side]) - (1 if side == win else 0):
-			game.engine.events.append({"type": "combat_resolved", "turn": 1, "phase": "combat", "slots": [0, 0], "cards": [[], []], "winner": side, "values": [int(demo.args.get("golpe", "17")), 6]})
+			game.engine.events.append({"type": "combat_resolved", "turn": 1, "phase": "combat", "slots": [0, 0], "cards": [[], []], "winner": side, "values": [int(demo.args.get("golpe", "17")), 6] if side == 0 else [6, 11]})
 	game._sync()
 	game._status("Estratégia")

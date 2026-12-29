@@ -83,6 +83,9 @@ func _ready() -> void:
 
 ## So muda com a mesa parada: antes disso ela contaria o fim de um golpe que ainda nao se viu.
 func _listen() -> void:
+	if heard[0] != game.engine and not latest.is_empty():  # outra partida: as da que acabou somem ja
+		latest.clear()
+		rolled = 0.0
 	if game.phase == game.Phase.BUSY or game._fighting or game._flying > 0:
 		return
 	var now_at := [game.engine, game.engine.events.size()]
