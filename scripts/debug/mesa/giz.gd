@@ -70,7 +70,7 @@ func show_slots(_delta: float) -> void:
 				small.lay(Vector3(x, 0.02, 2.60 + more))
 			else:
 				big.lay(Vector3(x, 0.02, -2.18 - more))
-				small.lay(Vector3(x, 0.02, -3.02 - more))
+				small.lay(Vector3(x, 0.02, -2.90 - more))
 
 
 func announce(aviso: Control, title: String, phrase: String) -> void:
@@ -79,7 +79,7 @@ func announce(aviso: Control, title: String, phrase: String) -> void:
 	# A frase e escrita a mao logo abaixo da placa, da esquerda para a direita.
 	var fs := 58
 	var wide := Kit.FONT.get_string_size(phrase, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	fs = int(fs * minf(1.0, 960.0 / wide))
+	fs = int(fs * minf(1.0, 800.0 / wide))
 	wide = Kit.FONT.get_string_size(phrase, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var paper := ColorRect.new()
 	paper.color = Color(Kit.VOID, 0.90)

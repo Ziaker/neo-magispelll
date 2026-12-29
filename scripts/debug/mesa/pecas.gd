@@ -108,11 +108,11 @@ func show_first(who: int, _picking: bool, bright: bool) -> void:
 	_chip.position = a.lerp(b, e) + Vector3(-0.35 * sin(PI * e), 0.30 * sin(PI * e), 0)
 	if bright:
 		_chip.position.y += 0.05 + 0.05 * sin(game._time * 5.0)
-	_says.high = 0.28 if who == 0 else 0.48  # do lado de la tudo encolhe com a distancia
 	_chip.scale = Vector3.ONE * lerpf(1.0 if who == 1 else 1.3, 1.3 if who == 1 else 1.0, e)
-	var short: bool = who == 1 and not (bright and game.phase == game.Phase.PICK)  # a ficha ja esta na metade dele
-	_says.write("Escolhe primeiro" if short else first_line(who, bright), Kit.hot(who, 0.15), false)
-	_says.position = b + Vector3(CHIP * (1.3 if who == 1 else 1.0) + 0.16 + _says.size.x * 0.5, 0.0, 0.0)
+	var mine: bool = who == 1 and bright and game.phase == game.Phase.PICK  # ele ja escolheu: o recado e para voce, do seu lado
+	_says.high = 0.28 if who == 0 or mine else 0.48  # do lado de la tudo encolhe com a distancia
+	_says.write("Escolhe primeiro" if who == 1 and not mine else first_line(who, bright), Kit.hot(who, 0.15), false)
+	_says.position = Vector3(0, CHIP * 0.85, 3.12) if mine else b + Vector3(CHIP * (1.3 if who == 1 else 1.0) + 0.16 + _says.size.x * 0.5, 0.0, 0.0)
 
 
 func show_slots(delta: float) -> void:
@@ -328,5 +328,5 @@ func account(r: Keywords, it: Dictionary, c: Card, _round: int) -> void:
 			extra += 1
 		else:
 			r.note(t[0], 100, place, t[2], 0.08 * i)
-			r.note(t[1].replace("\n", " "), 26, place + Vector2(0, 58), Kit.CREAM, 0.08 * i)
+			r.note(t[1].replace("\n", " "), 24, place + Vector2(-14, 58), Kit.CREAM, 0.08 * i)
 			place.y += 128.0
