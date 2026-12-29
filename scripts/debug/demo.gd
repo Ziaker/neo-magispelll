@@ -69,6 +69,7 @@ extends CanvasLayer
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
+## demo=quadro opcao=1|2|3 modo=   as tres propostas para as magias, para jogar; modo=video, casos, prova ou maratona. Veja quadro/ensaio.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -3770,3 +3771,8 @@ func quica() -> void:
 ## A sua mao: a ordem, os lacos e os gestos dela.
 func mao() -> void:
 	load("res://scripts/debug/magias/ensaio_mao.gd").new().open(self)
+
+
+## As propostas para as magias.
+func quadro() -> void:
+	load("res://scripts/debug/quadro/ensaio.gd").new().open(self)
