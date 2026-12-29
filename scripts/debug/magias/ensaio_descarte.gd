@@ -31,6 +31,8 @@ func run(d: Demo) -> void:
 	while game._flying > 0:
 		await get_tree().process_frame
 	await demo.wait(0.5)
+	while game.tabletop.locked:  # o anuncio da fase esta na tela
+		await get_tree().process_frame
 	demo.mark("fim")
 	check()
 	print("CONFERE")

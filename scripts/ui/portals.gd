@@ -30,7 +30,7 @@ func play(main: Node3D, spell: Card, ace: CardData) -> void:
 		c.visible = false
 		c.param("rim", 0.6)
 		main.add_child(c)
-	_top = Arena.DECK + Vector3.UP * (main._stack(6) + 0.02)
+	_top = Arena.DECK + Vector3.UP * (main.tabletop.deck_top() + 0.02)
 	await _open(main, spell.side, PLANS.data["bencao" if spell.side == 0 else "bencao_dele"])
 
 

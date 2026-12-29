@@ -31,8 +31,6 @@ func act() -> void:
 		rig.shake(0.03, 0.10)
 		motes(pit(), 8, 90.0, Vector3.UP, ABOVE)
 	spikes(pit(), 150.0, t - 0.35, 11, 3)
-	if once("monte", 0.50):
-		game.settle_grave()
 	meet()
 	brawl()
 	leave()

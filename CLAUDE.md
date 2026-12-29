@@ -30,7 +30,7 @@ Regras do criador para qualquer agente neste repositório, no PC ou na nuvem. Re
 # General rules
 
 - **Session hygiene**: one model per session (switching invalidates the cache); avoid reading large images. Never warn about session context size or suggest /compact or a new session (creator's order, 2026-12-07).
-- Never commit or push without explicit user authorization. **Exceção, só na nuvem** (`CLAUDE_CODE_REMOTE=true`, decisão do criador, 28/12/2026): a sessão faz commit e push sozinha para um ramo próprio dela, porque a máquina é descartada. O `master` é o jogo oficial e só muda quando o criador mandar.
+- Never commit or push without explicit user authorization. **Exceção, só na nuvem** (`CLAUDE_CODE_REMOTE=true`, decisão do criador, 28/12/2026): a sessão faz commit e push sozinha para um ramo próprio dela, porque a máquina é descartada. O `master` é o jogo oficial e só muda quando o criador mandar; **aprovar já é mandar**: o que ele aprovou vai para o `master` na hora, sem perguntar (29/12/2026).
 
 > **NEVER DELIVER "I DID NOT DO / I DID NOT VERIFY" (creator's order, 2026-11-20).** Before delivering ANYTHING, FIX and VERIFY everything yourself. It is FORBIDDEN to deliver with a list of "not verified", "not tested", "did not see", "did not run", "left for another session" or anything equivalent: something left to verify? verify it now (create the scenario, run the suite, capture, audit); found a bug? fix it now. Only the judgment of the visual belongs to the creator: capture and audit everything and say you await his judgment. There is NO time limit for tests (the creator never asked for short tests). Applies to EVERY document, brief, session and reply, down to every line of text.
 

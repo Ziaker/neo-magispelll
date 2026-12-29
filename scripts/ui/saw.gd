@@ -200,7 +200,7 @@ func deal_new(when: float) -> void:
 			game._foe_draws(fresh_data.size())
 		news.assign(row.slice(had))
 		row.resize(had)
-		var top := Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * Arena.PILE), Arena.DECK + Vector3.UP * game._stack(6))
+		var top := Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * Arena.PILE), Arena.DECK + Vector3.UP * game.tabletop.deck_top())
 		for j in news.size():
 			var c := news[j]
 			if c.get_parent() != game:
