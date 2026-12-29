@@ -71,6 +71,7 @@ static func can_face(them: int) -> bool:
 func _ready() -> void:
 	game.ui.visible = false
 	game.stand.visible = false
+	game.tabletop.bare = true
 	game.pointer_down = false
 	_hold.gui_input.connect(_touch)
 	add_child(_hold)
@@ -565,5 +566,6 @@ func leave() -> void:
 		c.remove_from_group("cards")
 	_stage.queue_free()
 	game.stand.visible = true
+	game.tabletop.bare = false
 	game.ui.visible = true
 	done.emit()

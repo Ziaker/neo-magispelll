@@ -97,7 +97,6 @@ func setup(main: Node3D) -> Pause:
 
 
 func _ready() -> void:
-	_voice.volume_db = -10.0
 	_voice.bus = Prefs.BUS
 	add_child(_voice)
 	_build_bars()
@@ -225,6 +224,7 @@ func _sound(name: String, pitch := 1.0) -> void:
 		return
 	_voice.stream = Fx.SOUNDS[name]
 	_voice.pitch_scale = pitch
+	_voice.volume_db = -10.0 if name.begins_with("card") else -4.0   # os da interface, na altura em que o jogo os toca
 	_voice.play()
 
 
@@ -303,7 +303,7 @@ func _choose(i: int) -> void:
 	if i == GO:
 		resume()
 		return
-	_sound("card-flip")
+	_sound("inspect-open" if i == SETUP else "ui-tap")
 	if i == SETUP:
 		setup_open = true
 		_show_setup()
@@ -350,7 +350,7 @@ func _build_setup() -> void:
 	back.color = Kit.CREAM
 	back.pressed.connect(func() -> void:
 		_close_setup()
-		_sound("card-flip", 0.9))
+		_sound("ui-tap", 0.92))
 	_page.add_child(back)
 	_page.visible = false
 
@@ -378,7 +378,7 @@ func _on_setup(row: int, choice: int) -> void:
 	if row == 7:
 		_refill_later = game.phase == game.Phase.DRAW
 	_show_setup()
-	_sound("card-flip", 1.2)
+	_sound("ui-toggle")
 
 
 func _pose_setup(step: float) -> void:

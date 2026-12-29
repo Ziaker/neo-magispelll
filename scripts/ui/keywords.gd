@@ -230,7 +230,7 @@ func _stamp(c: Card, q: MeshInstance3D, big: float, delay: float) -> void:
 			c.squash(1.05, 0.96, 0.18)
 		if _heard != Engine.get_process_frames():
 			_heard = Engine.get_process_frames()
-			_game.fx.sfx("card-play", 1.5, -12.0))
+			_game.fx.sfx("seal-stamp", 1.05, -5.0))
 	tw.tween_property(q, "scale", Vector3.ONE * big, 0.10)
 
 
@@ -293,7 +293,7 @@ func _bring(c: Card) -> void:
 	_home = _game.holder.global_transform * _game._hand_xf(_game.hand.find(c)).scaled_local(Vector3.ONE * _game.HAND_SCALE) if c in _game.hand else c.global_transform
 	_front = c.front
 	c.front = 0.0
-	_game.fx.sfx("card-play", 0.9, -7.0)
+	_game.fx.sfx("inspect-open", 1.0, -4.0)
 	_shade.visible = true
 	_dim(0.0, 1.0, 0.22)
 	# Oculta, ela mostra o verso; de perto continua mostrando.

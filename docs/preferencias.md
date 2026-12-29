@@ -11,6 +11,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
 - Respostas curtas, sem jargão.
+- **Ele fala com uma conversa só (28/12/2026).** Nas outras sessões ele apenas assiste aos vídeos e escolhe o visual. Instruir, testar, responder e juntar é trabalho da conversa principal; decisão que só ele pode tomar é levada a ela, uma por vez.
 
 ## O que ele espera de um efeito
 

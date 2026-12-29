@@ -18,6 +18,7 @@ var game: Node3D
 var speaks := true             ## anuncia a Compra e a Estrategia; nos roteiros antigos, nao
 var locked := false            ## ha um anuncio na tela
 var leaning := false
+var bare := false              ## sem o baralho: a tela de escolha de personagem usa a mesa
 var eye: Eye
 var badge := Label.new()
 var deck_count := 0            ## o que esta escrito agora
@@ -277,7 +278,7 @@ func _stack_up() -> void:
 	var n := ceili(deck_count / 54.0 * LAYERS)
 	for i in LAYERS:
 		var c := _layers[i]
-		c.visible = i < n and game.arena.visible
+		c.visible = i < n and game.arena.visible and not bare
 		c.rest = 0.03 + deck_count * THICK * (i + 1) / maxf(n, 1)
 		c.position.y = c.rest
 	for i in game.grave.size():

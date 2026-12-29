@@ -76,6 +76,7 @@ extends CanvasLayer
 ## demo=fichas opcao=1              prototipo escolhido das fichas dos personagens, Na mao; veja ajuda/tela.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
 ## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
+## demo=fim vence=0 rival=1 toque=1  a tela de fim, do golpe final ao botao; as opcoes estao em magias/ensaio_fim.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -102,7 +103,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "fichas", "erros", "toque"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "fichas", "erros", "toque", "fim"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -152,6 +153,8 @@ func _ready() -> void:
 	finger.draw.connect(func():
 		finger.draw_circle(Vector2.ZERO, 44, Color(1, 1, 1, 0.45 if game.pointer_down else 0.22))
 		finger.draw_arc(Vector2.ZERO, 44, 0, TAU, 40, Color(1, 1, 1, 0.9), 4.0, true))
+	if args.has("sons"):
+		game.fx.child_entered_tree.connect(_log_sound)
 	finger.position = Vector2(760, 1540)
 	finger.visible = false
 	add_child(finger)
@@ -160,6 +163,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	finger.queue_redraw()
+
+
+## Com sons=1, cada som sai no log com o instante do video, o tom e o volume.
+func _log_sound(n: Node) -> void:
+	if n is AudioStreamPlayer:
+		print("SOM %.3f %s %.2f %.1f" % [Engine.get_frames_drawn() / 60.0, n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
 
 
 ## Instante do video em que algo comeca, para extrair os quadros depois.
@@ -2631,6 +2640,14 @@ func fera() -> void:
 func descarte() -> void:
 	finger.visible = false
 	var draft: Node = load("res://scripts/debug/magias/ensaio_descarte.gd").new()
+	add_child(draft)
+	await draft.run(self)
+
+
+func fim() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var draft: Node = load("res://scripts/debug/magias/ensaio_fim.gd").new()
 	add_child(draft)
 	await draft.run(self)
 

@@ -147,7 +147,7 @@ func announce(who: int, magic: Card, name_: String, text: Array) -> void:
 	spell = magic
 	part = "entra"
 	_process(0.0)  # ja virada: a face nao pode aparecer no leque nem por um quadro
-	game.fx.sfx("phase-change", 1.1 if who == 0 else 0.8, -8.0)
+	game.fx.sfx("spell-announce", 1.06 if who == 0 else 0.92, -3.0)
 	go("dark", 0.25, 0.25)
 	go("enter", 1.0, 0.36).finished.connect(func(): part = "")
 	go("ink", 1.0, 0.75, Tween.TRANS_LINEAR)
@@ -228,6 +228,7 @@ func ask(mine: Array) -> Card:
 		c.front = 99.0
 		c.tween_param("glow", 0.0, 0.5, 0.2)
 	clock = 1.0
+	game.fx.sfx("reaction-alert", 1.0 if side == 1 else 0.88, -2.0)
 	ticking = go("clock", 0.0, WINDOW, Tween.TRANS_LINEAR)
 	ticking.finished.connect(func(): answered.emit(null))
 	var chosen: Card = await answered

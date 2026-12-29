@@ -164,6 +164,11 @@ const EN := {
 	"reforço\noculto": "hidden\nsupport", "era %d": "was %d", "Ás virou\n%d": "Ace became\n%d", "1º": "1st",
 	# o Cemiterio aberto
 	"Cemitério": "Graveyard", "Nenhuma carta ainda": "No cards yet", "Ordem: mais novas": "Order: newest", "Ordem: do 2 ao Ás": "Order: 2 to Ace",
+	# a tela de fim
+	"VITÓRIA": "VICTORY", "DERROTA": "DEFEAT", "turno": "turn", "turnos": "turns", "sua vida": "your life", "suas vidas": "your lives",
+	"do Mago": "Mage's lives", "da Besta": "Beast's lives", "do Anjo": "Angel's lives", "do Mosqueteiro": "Musketeer's lives",
+	"%d a %d": "%d to %d", "combates": "combats", "seu maior golpe": "your biggest hit",
+	"Revanche": "Rematch", "Escolher Personagens": "Choose Characters", "Voltar ao título": "Back to title",
 	# a tela de escolha de personagem
 	"Quem é você?": "Who are you?", "Contra quem?": "Against whom?", "Oponente": "Opponent", "Aleatório": "Random",
 	# a tela de opcoes principal
