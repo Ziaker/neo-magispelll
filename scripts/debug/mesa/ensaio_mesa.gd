@@ -1,13 +1,12 @@
 extends Node
-## Comodidades da mesa: prototipo com tres opcoes sobre a partida de verdade.
-##   demo=mesa opcao=1 rival=1            para jogar com o dedo, contra a IA (voce= e rival= valem; compra=1 e descarte=1 tambem)
-##   demo=mesa opcao=1 roteiro=video      o roteiro que mostra os seis itens, com voce primeiro e com o oponente primeiro
-##   demo=mesa opcao=1 roteiro=casos      confere os numeros da tela com as regras em cada caso
-##   demo=mesa opcao=1 roteiro=cheia voce=2 rival=3   a mesa no caso mais apertado: tres reforcos, varios selos e o contador do Mosqueteiro
-##   demo=mesa opcao=1 roteiro=dedo       joga contra a IA so com toques de verdade na tela, como no celular (pode ser com --headless)
-##   demo=mesa opcao=1 roteiro=maratona turns=12   joga sozinho, ao acaso, com toques longos no meio (rode com --headless)
+## Comodidades da mesa: o prototipo aprovado pelo criador em 29/12/2026, sobre a partida de verdade.
+##   demo=mesa rival=1            para jogar com o dedo, contra a IA (voce= e rival= valem; compra=1 e descarte=1 tambem)
+##   demo=mesa roteiro=video      o roteiro que mostra os seis itens, com voce primeiro e com o oponente primeiro
+##   demo=mesa roteiro=casos      confere os numeros da tela com as regras em cada caso
+##   demo=mesa roteiro=cheia voce=2 rival=3   a mesa no caso mais apertado: tres reforcos, varios selos e o contador do Mosqueteiro
+##   demo=mesa roteiro=dedo       joga contra a IA so com toques de verdade na tela, como no celular (pode ser com --headless)
+##   demo=mesa roteiro=maratona turns=12   joga sozinho, ao acaso, com toques longos no meio (rode com --headless)
 
-const NAMES := ["giz", "pecas", "debrucar", "mistura"]
 var demo: Demo
 var game: Node3D
 var mesa: Node3D
@@ -21,7 +20,7 @@ func run(d: Demo) -> void:
 	d.finger.visible = false
 	while game.engine == null:
 		await get_tree().process_frame
-	mesa = load("res://scripts/debug/mesa/%s.gd" % NAMES[clampi(int(d.args.get("opcao", 1)), 1, 4) - 1]).new()
+	mesa = load("res://scripts/debug/mesa/mistura.gd").new()
 	game.add_child(mesa)
 	mesa.run(d)
 	var script: String = d.args.get("roteiro", "")
@@ -227,23 +226,12 @@ func read(p: Vector2, time := 2.2) -> Array:
 	return out
 
 
-## O gesto de ver as suas ocultas, em cada opcao.
+## O olho mostra as suas ocultas, e fecha.
 func peek(time: float) -> void:
-	match int(demo.args.get("opcao", 1)):
-		2:
-			await hold(game.rig.unproject_position(Vector3(0.9, 0, 2.5)), time)
-		3:
-			await drag(Vector2(620, 1130), Vector2(620, 1330), 0.30)
-			await demo.wait(time)
-			await drag(Vector2(620, 1300), Vector2(620, 1090), 0.30)
-			await demo.wait(0.45)
-		4:
-			await push(mesa.eye)
-			await demo.wait(time)
-			await push(mesa.eye)
-			await demo.wait(0.45)
-		_:
-			await demo.wait(time * 0.6)
+	await push(mesa.eye)
+	await demo.wait(time)
+	await push(mesa.eye)
+	await demo.wait(0.45)
 
 
 # --------------------------------------------------------------------- o video
@@ -639,26 +627,12 @@ func dedo() -> void:
 	await _finger(at(0, 1), at(0, 1), 0.05)
 	need(game.b_back.visible, "o toque nao abriu os botoes")
 	await _finger(Vector2(1000, 600), Vector2(1000, 600), 0.05)
-	if int(demo.args.get("opcao", 1)) == 3:
-		await _finger(Vector2(620, 1130), Vector2(620, 1330), 0.05)
-		need(mesa.leaning, "puxar nao aproximou")
-		await _finger(Vector2(620, 1300), Vector2(620, 1100), 0.05)
-		need(not mesa.leaning, "empurrar nao voltou")
-	if int(demo.args.get("opcao", 1)) == 4:
-		for open: bool in [true, false]:
-			_event(mesa.eye.get_global_rect().get_center(), true)
-			_event(mesa.eye.get_global_rect().get_center(), false)
-			await demo.wait(0.6)
-			need(mesa.leaning == open, "o olho nao respondeu")
-		need(game.rig.goal.is_equal_approx(game._view_xf()), "a camera nao voltou")
-	if int(demo.args.get("opcao", 1)) == 2:
-		var p: Vector2 = game.rig.unproject_position(Vector3(0.9, 0, 2.5))
-		_event(p, true)
-		await demo.wait(0.7)
-		need(mesa._peek and not game.field[0][0].concealed, "segurar a beirada nao levantou")
-		_event(p, false)
+	for open: bool in [true, false]:
+		_event(mesa.eye.get_global_rect().get_center(), true)
+		_event(mesa.eye.get_global_rect().get_center(), false)
 		await demo.wait(0.6)
-		need(not mesa._peek and game.field[0][0].concealed, "as cartas nao desceram")
+		need(mesa.leaning == open, "o olho nao respondeu")
+	need(game.rig.goal.is_equal_approx(game._view_xf()), "a camera nao voltou")
 	_event(game.b_ready.get_global_rect().get_center(), true)
 	_event(game.b_ready.get_global_rect().get_center(), false)
 	await until(game.Phase.PICK)

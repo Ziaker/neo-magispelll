@@ -1,5 +1,5 @@
 extends "res://scripts/debug/mesa/giz.gd"
-## Opcao 4, a mistura escolhida pelo criador em 29/12/2026: os valores a giz da Giz na mesa (15% menores), com os totais em cima dos montes, e a
+## A mistura escolhida e aprovada pelo criador em 29/12/2026: os valores a giz da Giz na mesa (15% menores), com os totais em cima dos montes, e a
 ## vista de perto da Debrucar, que agora abre por um olho no canto de baixo, a direita. Quem escolhe primeiro e so um "1º" pequeno ao lado do painel.
 ## O baralho e o Cemiterio tem cor propria; a carta que entra no Cemiterio guarda a cor de quem a usou.
 

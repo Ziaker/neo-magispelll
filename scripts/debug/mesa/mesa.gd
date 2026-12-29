@@ -1,7 +1,7 @@
 extends Node3D
-## Prototipo das comodidades da mesa: o que as tres opcoes tem em comum. O jogo nao muda; isto se apoia nele por fora.
+## Comodidades da mesa: a base do prototipo aprovado. O jogo nao muda; isto se apoia nele por fora.
 ##   os montes com a altura de verdade, a volta das cartas ao baralho, o anuncio das fases, a conta do valor e o dedo.
-## Cada opcao (giz.gd, pecas.gd, debrucar.gd) diz como tudo isso aparece e com que gesto.
+## giz.gd e mistura.gd dizem como tudo isso aparece.
 
 const Letra := preload("res://scripts/debug/mesa/letra.gd")
 const Leitura := preload("res://scripts/debug/mesa/leitura.gd")

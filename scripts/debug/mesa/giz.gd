@@ -1,5 +1,5 @@
 extends "res://scripts/debug/mesa/mesa.gd"
-## Opcao 1, Giz na mesa: nada a descobrir. Tudo fica escrito a giz no tampo e em volta dele: quantas cartas ha em cada monte, quanto vale
+## Giz na mesa, a base da mistura aprovada: nada a descobrir. Tudo fica escrito a giz no tampo e em volta dele: quantas cartas ha em cada monte, quanto vale
 ## cada slot seu, quem escolhe primeiro e o 1 dos slots vazios. Segurar a carta abre a conta por extenso, em uma linha.
 
 var _deck: MeshInstance3D
