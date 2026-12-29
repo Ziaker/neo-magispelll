@@ -1,18 +1,20 @@
+class_name SpellFacts
 extends RefCounted
-## O que os quadros de magia mostram, lido das regras. Aqui nao se desenha nada, e nada diz o que o oponente tem na mao:
-## o original acendia as magias dele conforme a mao oculta, e isso ficou de fora.
+## O que o jogo conta sobre as magias dos dois, lido das regras: o que cada uma faz, se a sua serve agora, a ultima usada e os
+## efeitos em vigor. Aqui nao se desenha nada, e nada diz o que o oponente tem na mao.
 
 const KEYS := ["J", "Q", "K", "M", "N"]  ## as tres magias, o Monstro e a Magia Numeral
 const RANKS := {"J": CardData.JACK, "Q": CardData.QUEEN, "K": CardData.KING}
 const PHASES := ["Compra", "Estratégia", "Combate"]
 const ONLY := ["Só na Compra", "Só na Estratégia", "Só no Combate"]
 const THREE := {3: "três 3", 6: "três 6", 9: "três 9"}
-## As Magias Numerais ainda nao tinham texto no jogo. Vem do GDD, secoes 6, 8 e 9.1.
+## Do GDD, secoes 6, 8 e 9.1. A frase do fim vale para todas.
 const NUMERAL := {
 	"Visão Arcana": "Revela a mão do oponente. No turno seguinte, o que ele comprar também chega revelado.",
 	"Fúria Sanguinária": "O oponente descarta a mão e compra outra. Até o fim do turno seguinte, as numerais acima de 6 dele são descartadas.",
 	"Bênção Eterna": "Seu limite de mão aumenta em 1 até o fim da partida.",
 	"Munição Infinita": "No turno seguinte, seu limite de mão aumenta em 1 por carta que suas magias descartaram nos últimos 3 turnos."}
+const AFTER := "O campo do oponente volta para a mão dele, e o Combate é pulado."
 
 var game: Node3D
 
@@ -33,17 +35,17 @@ func spell(p: int, key: String) -> String:
 func text(p: int, key: String) -> String:
 	var name := spell(p, key)
 	if key == "N":
-		return NUMERAL[name] + " O campo do oponente volta para a mão dele, e o Combate é pulado."
-	return " ".join(game.SPELL_TEXT[name])
+		return Lang.say(NUMERAL[name]) + " " + Lang.say(AFTER)
+	return " ".join(game.SPELL_TEXT[name].map(Lang.say))
 
 
 ## Quando ela serve e do que precisa.
 func when(p: int, key: String) -> String:
 	if key == "M":
-		return "Estratégia ou Combate · Coringa"
+		return Lang.say("Estratégia ou Combate") + " · " + Lang.say("Coringa")
 	if key == "N":
-		return "Estratégia · %s" % THREE[rules(p).numeral_value]
-	return "%s · carta %s" % [PHASES[rules(p).magic_phase[RANKS[key]]], key]
+		return Lang.say("Estratégia") + " · " + Lang.say(THREE[rules(p).numeral_value])
+	return Lang.say(PHASES[rules(p).magic_phase[RANKS[key]]]) + " · " + Lang.say("carta %s") % key
 
 
 ## A sua, agora: ready = da para usar; have = voce tem a carta; why = o que falta, em poucas palavras.
@@ -55,7 +57,7 @@ func state(key: String) -> Dictionary:
 		var error := e.check({"type": "numeral", "player": 0})
 		var why := "Dá para usar agora"
 		if error != "":
-			why = "Você tem %d das 3" % many if many < 3 else {"wrong_phase": ONLY[1], "field_not_empty": "Só com o seu campo vazio", "numeral_active": "A outra ainda está valendo"}.get(error, "Agora não")
+			why = Lang.say("Você tem %d das 3") % many if many < 3 else {"wrong_phase": ONLY[1], "field_not_empty": "Só com o seu campo vazio", "numeral_active": "A outra ainda está valendo"}.get(error, "Agora não")
 		return {"ready": error == "", "have": many > 0, "why": why, "many": many}
 	if key == "M":
 		if me.monster != null:
@@ -100,7 +102,7 @@ func last(p: int) -> Dictionary:
 	return {}
 
 
-## Os efeitos em vigor que nao estao escritos numa carta: [{who = de quem e a magia, key, name, what, turns}]. turns = quantos ainda
+## Os efeitos em vigor que nao estao escritos numa carta: [{who = de quem e a magia, key, name, turns}]. turns = quantos ainda
 ## valem, contando este; 0 = a partida toda.
 func effects() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -108,23 +110,23 @@ func effects() -> Array[Dictionary]:
 	for p in 2:
 		var ps := state.players[p]
 		var foe := state.players[1 - p]
-		var add := func(key: String, what: String, turns: int) -> void: out.append({"who": p, "key": key, "name": spell(p, key), "what": what, "turns": turns})
+		var add := func(key: String, turns: int) -> void: out.append({"who": p, "key": key, "name": spell(p, key), "turns": turns})
 		if ps.permanent_bonus > 0:
-			add.call("N", "+%d no limite de mão" % ps.permanent_bonus, 0)
+			add.call("N", 0)
 		if ps.vision_until >= state.turn:
-			add.call("N", "o que o outro compra chega revelado", ps.vision_until - state.turn + 1)
+			add.call("N", ps.vision_until - state.turn + 1)
 		if foe.rage_until >= state.turn:
-			add.call("N", "acima de 6 na mão do outro é descartada", foe.rage_until - state.turn + 1)
+			add.call("N", foe.rage_until - state.turn + 1)
 		if ps.hand_bonus > 0:
-			add.call("N", "+%d no limite de mão" % ps.hand_bonus, 1)
+			add.call("N", 1)
 		if ps.horizontal_bonus > 0:
-			add.call("K" if ps.character == "anjo" else "J", "+%d reforço%s" % [ps.horizontal_bonus, "" if ps.horizontal_bonus == 1 else "s"], 1)
+			add.call("K" if ps.character == "anjo" else "J", 1)
 		if not ps.protected_slots.is_empty():
-			add.call("M", "slot %s protegido" % " e ".join(ps.protected_slots.map(func(s: int) -> String: return str(s + 1))), 1)
+			add.call("M", 1)
 		if ps.redirect_discard:
-			add.call("M", "o próximo J ou Q descarta da mão do outro", 1)
+			add.call("M", 1)
 	return out
 
 
 static func lasts(turns: int) -> String:
-	return "a partida toda" if turns == 0 else "neste turno" if turns == 1 else "mais %d turnos" % turns
+	return Lang.say("a partida toda") if turns == 0 else Lang.say("neste turno") if turns == 1 else Lang.say("mais %d turnos") % turns

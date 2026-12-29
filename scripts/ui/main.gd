@@ -126,6 +126,7 @@ var numeral := Numeral.new()
 var casting := Casting.new()     ## o toque de seis magias da Besta, do Anjo e do Mosqueteiro
 var keywords: Keywords = Inspect.new()
 var tabletop := Tabletop.new()   ## os montes, os valores a giz, o anuncio das fases e o olho
+var spells := Spells.new()      ## o que cada magia faz, quais servem agora, a ultima de cada um e os efeitos em vigor
 var ties := Ties.new()           ## a ordem da sua mao e o que se escreve em volta dela
 var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
@@ -386,6 +387,7 @@ func _plate(t := "", fs := 36, button := false) -> Plate:
 func _interface(playable: bool) -> void:
 	add_child(ui)
 	ui.add_child(ties.join(self))  # por baixo das placas
+	ui.add_child(spells.join(self))
 	b_options = _plate("Opções", 36, true)
 	b_glossary = _plate("Glossário", 36, true)
 	b_glossary.pressed.connect(func(): open_glossary(not glossary.visible))
@@ -453,6 +455,8 @@ func _interface(playable: bool) -> void:
 	over.add_child(wound)
 	ui.add_child(ties.top)
 	ties.plain = not playable
+	spells.dress()
+	spells.plain = not playable
 	_show_options()
 	set_process_input(playable)
 	set_process_unhandled_input(playable)
@@ -519,7 +523,7 @@ func open_glossary(on: bool) -> void:
 
 ## Uma das telas de consulta esta aberta: o combate espera, e uma magia do oponente a fecha.
 func reading() -> bool:
-	return menu.visible or glossary.visible or journal.open or graveyard.open
+	return menu.visible or glossary.visible or journal.open or graveyard.open or spells.open
 
 
 ## Elas so abrem quando o jogo espera por voce.
@@ -530,6 +534,7 @@ func may_read() -> bool:
 func _close_menus() -> void:
 	journal.dismiss()
 	graveyard.dismiss()
+	spells.show_board(false)
 	if menu.visible:
 		open_menu(false)
 	open_glossary(false)

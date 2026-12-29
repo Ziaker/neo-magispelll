@@ -22,6 +22,7 @@ func _init() -> void:
 	for i in 3:
 		var b := Plate.new().setup(Rect2(), NAMES[i], 38, true)
 		b.pressed.connect(touch.bind(i))
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ate a hora delas chegar, o toque passa
 		add_child(b)
 		words.append(b)
 	start(mode)

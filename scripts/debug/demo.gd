@@ -76,7 +76,7 @@ extends CanvasLayer
 ## demo=tutorial opcao=1            prototipo do tutorial (1 = Mao na mao, 2 = Assistir, 3 = Desafios); veja tutorial/aula.gd
 ## demo=fichas opcao=1              prototipo escolhido das fichas dos personagens, Na mao; veja ajuda/tela.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
-## demo=quadro opcao=1|2|3 modo=   as tres propostas para as magias, para jogar; modo=video, casos, prova ou maratona. Veja quadro/ensaio.gd
+## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -3880,6 +3880,6 @@ func mao() -> void:
 	load("res://scripts/debug/magias/ensaio_mao.gd").new().open(self)
 
 
-## As propostas para as magias.
+## O que cada magia faz, quais servem agora, a ultima de cada um e os efeitos em vigor.
 func quadro() -> void:
-	load("res://scripts/debug/quadro/ensaio.gd").new().open(self)
+	load("res://scripts/debug/magias/ensaio_quadro.gd").new().open(self)
