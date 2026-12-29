@@ -9,6 +9,7 @@ const BIG := 1.22
 const SIDE := 168.0              ## o vao de cada lado da carta aberta
 
 var sliding := false             ## o dedo corre pelas cartas
+var _ink := 0.0                  ## e o que se escreve ao lado
 var _open := 0.0                 ## quanto o leque ja abriu
 var _last: Card                  ## a ultima aberta, enquanto ele fecha
 var _rest := []                  ## o lugar de cada carta com o leque fechado
@@ -40,7 +41,7 @@ func _place() -> void:
 	# A aberta fica onde esta, sem sair da tela, e as outras se apertam nas pontas.
 	var half := CARD.x * BIG * 0.5
 	var edge: float = 540.0 - 14.0
-	var here_ := clampf(_x[at], -edge + half + (SIDE if at > 0 else 0.0) + (36.0 if at > 0 else 0.0), edge - half - (SIDE + 36.0 if at < n - 1 else SIDE))
+	var here_ := clampf(_x[at], -edge + half + (SIDE if at > 0 else 0.0) + (36.0 if at > 0 else 0.0), edge - half - (SIDE + 52.0 if at < n - 1 else SIDE))
 	if at == 0:
 		here_ = maxf(here_, -edge + half + SIDE)
 	var u := smoothstep(0.0, 1.0, _open)
@@ -167,10 +168,17 @@ func words() -> void:
 		var stay: int = game.hand.size() - out.size()
 		write("ficam", "%s %d" % ["fica" if stay == 1 else "ficam", stay], Vector2(150.0, game.vs.y - 378.0), 50, Kit.CREAM)
 		write("saem", "%s %d" % ["sai" if out.size() == 1 else "saem", out.size()], Vector2(game.vs.x - 130.0, game.vs.y - 378.0), 50, Color.WHITE)
-	if asked == null or _open < 0.6 or not asked in game.hand:
+	if asked == null or _open < 1.0 or not asked in game.hand:
+		_ink = 0.0
+		return
+	# So se escreve com o vao ja aberto: a carta e as duas vizinhas chegaram ao lugar.
+	var i: int = game.hand.find(asked)
+	var there := range(maxi(i - 1, 0), mini(i + 2, game.hand.size())).all(func(j: int) -> bool: return absf(on_card(game.hand[j], Vector2(0.5, 0.5)).x - game.vs.x * 0.5 - _x[j]) < 14.0)
+	_ink = move_toward(_ink, 1.0 if there else 0.0, get_process_delta_time() * 9.0)
+	if _ink <= 0.0:
 		return
 	var k := CONTAS.key(asked)
-	var ink := Color(Kit.CREAM, smoothstep(0.6, 1.0, _open))
+	var ink := Color(Kit.CREAM, _ink)
 	var y: float = game.vs.y - 300.0
 	var a: float = on_card(asked, Vector2(0, 0.2)).x - SIDE * 0.5
 	var b: float = on_card(asked, Vector2(1, 0.2)).x + SIDE * 0.5
