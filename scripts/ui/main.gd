@@ -47,6 +47,7 @@ var landing: int:
 		return gear[role(0)][1]
 var toss_by := 0                 ## o descarte da Compra: 0 = tocar e confirmar, 1 = arrastar ao Cemiterio
 var draw_by := 0                 ## e a compra: 0 = automatica, 1 = manual, no baralho
+var auto_sort := true            ## a mao se arruma sozinha; falso = a ordem e a do jogador
 var by_hand := true              ## a Compra espera por voce; nos roteiros antigos ela se resolve sozinha
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
@@ -77,7 +78,7 @@ var points := [0, 0]
 const FOE_CARD := 78.0           ## largura da carta na mao da Besta, em pixels
 const FOE_Y := 700.0             ## e a altura dela na tela
 const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o giro de uma carta para a outra
-const SAVED := ["view", "me", "foe", "lots", "has_chosen", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by"]
+const SAVED := ["view", "me", "foe", "lots", "has_chosen", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by", "auto_sort"]
 const SPELL_TEXT := {"Destruição de Reforço": ["Escolha um slot do oponente que ainda não lutou.", "O reforço dele é destruído."],
 		"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
 	"Bênção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
@@ -124,6 +125,7 @@ var pacer: Pace
 var numeral := Numeral.new()
 var casting := Casting.new()     ## o toque de seis magias da Besta, do Anjo e do Mosqueteiro
 var keywords := Keywords.new()
+var ties := Ties.new()           ## a ordem da sua mao e o que se escreve em volta dela
 var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
 var _acting := false            ## o oponente esta no meio de uma jogada
@@ -381,6 +383,7 @@ func _plate(t := "", fs := 36, button := false) -> Plate:
 ## Cria as placas; quem poe cada uma no lugar e _arrange().
 func _interface(playable: bool) -> void:
 	add_child(ui)
+	ui.add_child(ties.join(self))  # por baixo das placas
 	b_options = _plate("Opções", 36, true)
 	b_glossary = _plate("Glossário", 36, true)
 	b_glossary.pressed.connect(func(): open_glossary(not glossary.visible))
@@ -446,6 +449,8 @@ func _interface(playable: bool) -> void:
 	wound.arena = arena
 	wound.hit.connect(_on_wound)
 	over.add_child(wound)
+	ui.add_child(ties.top)
+	ties.plain = not playable
 	_show_options()
 	set_process_input(playable)
 	set_process_unhandled_input(playable)
@@ -940,6 +945,8 @@ func _why_not(c: Card) -> String:
 
 
 func _mark(c: Card) -> void:
+	if ties.waits(c):
+		return
 	if phase != Phase.DRAW or not c in hand:
 		return
 	if c in marked:
@@ -1142,6 +1149,7 @@ func deal(mine: int, foes: int, quick := false) -> float:
 			c.front = HAND_FRONT if side == 0 else Card.FLYING
 			last = maxf(last, end + 0.15)
 			_deal_step(c, i)
+	ties.order_deal()
 	if last > 0.0:
 		fx.sfx("card-play", 1.1, -12.0)
 	return last
@@ -1270,26 +1278,15 @@ func _foe_xf(i: int, n: int) -> Transform3D:
 	return Transform3D((view_xf.basis * Basis(Vector3.BACK, -roll)).scaled(Vector3.ONE * size), view_xf * rig.at(px, depth))
 
 
+## Lugar da carta "i" da sua mao.
 func _hand_xf(i: int) -> Transform3D:
-	var n := hand.size()
-	var k := i - (n - 1) * 0.5
-	var step := minf(0.205, 1.36 / maxf(n - 1, 1))
-	var half := Rig.HALF * HAND_DEPTH * vs.y / 1080.0
-	var pos := Vector3(k * step, -half + 0.36 - k * k * 0.0075, -HAND_DEPTH + i * 0.012 * Rig.FAR)
-	var rot := -k * 0.035
-	pos.y += (0.082 + k * k * 0.0030) * numeral.raised(hand[i])
-	if hand[i] in marked:
-		pos.y += 0.09 + k * k * 0.0050
-	if hand[i] == selected and _digs(selected):
-		pos.y += 0.13
-	elif hand[i] == selected:
-		pos += Vector3(0, 0.13, 0.12)
-		rot = 0.0
-	return Transform3D(Basis(Vector3.BACK, rot), pos)
+	return ties.spot(i)
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	ties.step(delta)
+	panels[0].limit = engine.state.players[0].hand_limit()
 	_pulse += minf(delta, 1.0 / 30.0)
 	b_options.enabled = phase != Phase.BUSY
 	_match_grave()
@@ -1345,6 +1342,7 @@ func _process(delta: float) -> void:
 	# A Besta acompanha com o olhar a carta que voce arrasta.
 	if phase == Phase.STRATEGY:
 		enemy.look(Vector2(drag_pos.x / vs.x * 2.0 - 1.0, 0.6) if dragging != null else Vector2(sin(_time * 0.7) * 0.25, 0.2))
+	ties.after(delta)
 
 
 ## A carta vai colada no dedo: gira para o lado do puxao, estica e enverga com a velocidade. Sobre a mesa ela
@@ -2773,11 +2771,19 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## O arraste e lido antes da interface: os botoes no caminho engoliriam o movimento.
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and pointer_down:
+	if ties.takes(e):
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion and pointer_down:
 		drag(e.position)
 
 
 func press(p: Vector2) -> void:
+	if not ties.touch(p):
+		_press(p)
+	ties.pressed_all()
+
+
+func _press(p: Vector2) -> void:
 	pointer_down = true
 	keywords.later = Callable()
 	press_pos = p

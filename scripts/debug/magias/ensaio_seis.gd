@@ -309,7 +309,7 @@ func clear(what: String) -> void:
 		if one != null:
 			var glow: Variant = one._mats[0].get_shader_parameter("glow")
 			var prey: Variant = one._mats[0].get_shader_parameter("prey")
-			need((glow == null or glow < 0.02) and (prey == null or prey.a < 0.02), "sobrou carta acesa: " + what)
+			need((glow == null or glow < 0.02) and (prey == null or prey.a < 0.02 or game.ties.born.has(one.id)), "sobrou carta acesa: " + what)
 
 
 func _after() -> void:

@@ -21,7 +21,7 @@ extends CanvasLayer
 ## demo=rei arrasta reage json=     o K do Mago no combate, por toque ou arrastado, com ou sem o contra-ataque
 ## demo=rei_dela foe=mago reage     o mesmo, com o K do oponente contra o seu reforco
 ## demo=opcoes rival=2 perda=0     o menu Opcoes; perda= so a amostra desta versao de perder vida
-## demo=ritmo                      as tres palavras do ritmo, com uma carta so no campo
+## demo=ritmo                      as tres palavras do ritmo, com uma carta so no campo; minha=1 mostra tambem a roda de arrumar
 ## demo=numeral de=0 entrada=1     a Magia Numeral inteira, sua (0) ou do oponente (1, com foe=mago)
 ## demo=visao de=0                 so o efeito da Visao Arcana
 ## demo=efeitos                    a tela de efeitos antes da partida, tocada como um jogador faria
@@ -74,6 +74,7 @@ extends CanvasLayer
 ## demo=ajuda opcao=1               prototipo escolhido da tela de Regras, Cartas na mesa; veja ajuda/tela.gd
 ## demo=tutorial opcao=1            prototipo do tutorial (1 = Mao na mao, 2 = Assistir, 3 = Desafios); veja tutorial/aula.gd
 ## demo=fichas opcao=1              prototipo escolhido das fichas dos personagens, Na mao; veja ajuda/tela.gd
+## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -2201,6 +2202,9 @@ func ritmo() -> void:
 	_seat(6, 0, 1, false)
 	for s in 3:
 		_seat(3 + s, 1, s, false)
+	if args.has("minha"):  # a ordem da mao e do jogador, e a roda de arrumar divide o canto com as palavras
+		game.ties.plain = false
+		game.ties.set_auto(false)
 	game.script_ranks["picks"] = [0, 1, 2]
 	await _to_combat(0)
 	await _until_pick()
@@ -3856,3 +3860,8 @@ func quica() -> void:
 	await wait(0.8)
 	print("CONFERE")
 	get_tree().quit()
+
+
+## A sua mao: a ordem, os lacos e os gestos dela.
+func mao() -> void:
+	load("res://scripts/debug/magias/ensaio_mao.gd").new().open(self)
