@@ -13,6 +13,7 @@ var size := Vector2.ZERO       ## quanto ele ocupa, em metros
 var _now := 0.0
 var _pop := 1.0
 var _mat := ShaderMaterial.new()
+var _tight := false
 var _back: MeshInstance3D      ## o giz da mesa apagado atras do texto
 
 
@@ -40,6 +41,13 @@ func wiped() -> MeshInstance3D:
 	_back.position.z = -0.002
 	add_child(_back)
 	return self
+
+
+## Um fundo escuro justo, para o numero ser lido por cima do desenho de uma carta.
+func halo() -> void:
+	wiped()
+	_back.material_override.set_shader_parameter("front", 1.38)
+	_tight = true
 
 
 func lay(at: Vector3) -> void:
@@ -73,8 +81,8 @@ func write(t: String, color: Color = ink, bounce := true) -> void:
 	_fit = k
 	if _back != null:
 		var full := mesh.get_aabb()
-		_back.mesh.size = Vector2(full.size.x + 0.45, _digit * 1.75)
-		_back.position = Vector3(full.get_center().x, _digit * 0.45, -0.002)
+		_back.mesh.size = Vector2(full.size.x + (0.30 if _tight else 0.45), _digit * (1.45 if _tight else 1.75))
+		_back.position = Vector3(full.get_center().x, full.get_center().y if _tight else _digit * 0.45, -0.002)
 		_back.material_override.set_shader_parameter("quad", _back.mesh.size)
 	if bounce and _now > 0.0:
 		_pop = 1.35

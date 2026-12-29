@@ -7,7 +7,7 @@ extends Node
 ##   demo=mesa opcao=1 roteiro=dedo       joga contra a IA so com toques de verdade na tela, como no celular (pode ser com --headless)
 ##   demo=mesa opcao=1 roteiro=maratona turns=12   joga sozinho, ao acaso, com toques longos no meio (rode com --headless)
 
-const NAMES := ["giz", "pecas", "debrucar"]
+const NAMES := ["giz", "pecas", "debrucar", "mistura"]
 var demo: Demo
 var game: Node3D
 var mesa: Node3D
@@ -21,7 +21,7 @@ func run(d: Demo) -> void:
 	d.finger.visible = false
 	while game.engine == null:
 		await get_tree().process_frame
-	mesa = load("res://scripts/debug/mesa/%s.gd" % NAMES[clampi(int(d.args.get("opcao", 1)), 1, 3) - 1]).new()
+	mesa = load("res://scripts/debug/mesa/%s.gd" % NAMES[clampi(int(d.args.get("opcao", 1)), 1, 4) - 1]).new()
 	game.add_child(mesa)
 	mesa.run(d)
 	var script: String = d.args.get("roteiro", "")
@@ -124,6 +124,8 @@ func bury(n: int) -> void:
 		var card: CardData = st.deck[k]
 		st.deck.remove_at(k)
 		st.discard.append(card)
+		if "_users" in mesa:
+			mesa._users[card.label()] = i % 2  # metade usada por cada um
 		mesa._landed[mesa.lay_grave(card)] = true
 		mesa.grave_count += 1
 	game._trim_grave()
@@ -234,6 +236,11 @@ func peek(time: float) -> void:
 			await drag(Vector2(620, 1130), Vector2(620, 1330), 0.30)
 			await demo.wait(time)
 			await drag(Vector2(620, 1300), Vector2(620, 1090), 0.30)
+			await demo.wait(0.45)
+		4:
+			await push(mesa.eye)
+			await demo.wait(time)
+			await push(mesa.eye)
 			await demo.wait(0.45)
 		_:
 			await demo.wait(time * 0.6)
@@ -637,6 +644,13 @@ func dedo() -> void:
 		need(mesa.leaning, "puxar nao aproximou")
 		await _finger(Vector2(620, 1300), Vector2(620, 1100), 0.05)
 		need(not mesa.leaning, "empurrar nao voltou")
+	if int(demo.args.get("opcao", 1)) == 4:
+		for open: bool in [true, false]:
+			_event(mesa.eye.get_global_rect().get_center(), true)
+			_event(mesa.eye.get_global_rect().get_center(), false)
+			await demo.wait(0.6)
+			need(mesa.leaning == open, "o olho nao respondeu")
+		need(game.rig.goal.is_equal_approx(game._view_xf()), "a camera nao voltou")
 	if int(demo.args.get("opcao", 1)) == 2:
 		var p: Vector2 = game.rig.unproject_position(Vector3(0.9, 0, 2.5))
 		_event(p, true)

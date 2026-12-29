@@ -323,10 +323,15 @@ func _fill_grave() -> void:
 		_landed[c] = true
 
 
+## De quem e a cor desta carta no Cemiterio.
+func owner_of(_card: CardData) -> int:
+	return 0
+
+
 ## Uma carta aberta deitada no Cemiterio.
 func lay_grave(card: CardData) -> Card:
 	var face := Card.face_of(card.rank, card.suit)
-	var c := Card.new().setup(face[0], face[1], 0)
+	var c := Card.new().setup(face[0], face[1], owner_of(card))
 	game.add_child(c)
 	c.id = card.id
 	c.label = card.label()
@@ -362,7 +367,7 @@ func _phase() -> void:
 	if locked or not game.ui.visible or _back or not _queue.is_empty():
 		return  # as cartas voltam ao baralho antes de a fase ser anunciada
 	var t: int = game.turn
-	if game.l_phase.text.ends_with("Compra") and state().phase == MatchState.Phase.DRAW and state().turn == t and _said != "c%d" % t:
+	if game._phase_name == "Compra" and state().phase == MatchState.Phase.DRAW and state().turn == t and _said != "c%d" % t:
 		_said = "c%d" % t
 		var most: int = game.engine.config.discard_limit
 		_announce("Compra", "Descarte até %d e compre no baralho" % most if game.draw_by == 1 else "Descarte até %d e receba outras" % most)
