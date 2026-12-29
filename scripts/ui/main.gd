@@ -146,6 +146,8 @@ var b_options: Plate
 var menu: Options
 var b_glossary: Plate
 var glossary: Glossary
+var journal: Journal             ## o registro das jogadas
+var graveyard: Graveyard         ## o Cemiterio aberto
 var wound := Shots.new()
 var _samples := 0                ## conta as amostras de perder vida: so a ultima continua
 var _real_loss := false          ## falso quando e so amostra
@@ -219,6 +221,7 @@ func _ready() -> void:
 	sky.mesh.size = Vector2(200, 200)
 	sky.material_override = Kit.flat(Kit.VOID)
 	sky.position.z = -70.0
+	sky.layers = 1 | Graveyard.LAYER
 	rig.add_child(sky)
 	Arena.arrange(args.get("mesa", "1"))
 	Rig.sit(args.get("persp", "longe"))
@@ -293,7 +296,7 @@ func _arrange() -> void:
 	panels[0].place(Rect2(20, vs.y - (PANEL_FIGHT if _fighting else PANEL), 610, 80))
 	l_phase.place(Rect2(vs.x - 430, 18, 410, 80))
 	b_ready.place(Rect2(vs.x - 430, vs.y - PANEL, 410, 80))
-	pacer.position = Vector2(82, vs.y - PANEL - 192)
+	pacer.place(Rect2(20, vs.y - PANEL - 100, vs.x - 40, Pace.TALL))
 	toast.place(Rect2(vs.x * 0.5 - 380, toast.position.y, 760, 104))
 	foe_tag.place(Rect2(vs.x * 0.5 + 230, FOE_Y + 42.0 + (vs.y - 1920.0) * 0.5, 170, 60))
 	b_toss.place(Rect2(vs.x * 0.5 - 200, vs.y - PANEL - 118, 400, 92))
@@ -429,6 +432,10 @@ func _interface(playable: bool) -> void:
 		only_seen = on
 		_save())
 	ui.add_child(glossary)
+	journal = Journal.new().setup(self)
+	add_child(journal)
+	graveyard = Graveyard.new().setup(self)
+	add_child(graveyard)
 	var over := CanvasLayer.new()
 	over.layer = 3
 	add_child(over)
@@ -503,7 +510,19 @@ func open_glossary(on: bool) -> void:
 		node.visible = not on
 
 
+## Uma das telas de consulta esta aberta: o combate espera, e uma magia do oponente a fecha.
+func reading() -> bool:
+	return menu.visible or glossary.visible or journal.open or graveyard.open
+
+
+## Elas so abrem quando o jogo espera por voce.
+func may_read() -> bool:
+	return phase != Phase.BUSY and not _fighting and not numeral.busy and dragging == null and not _spell is Voice and not _spell is Beam
+
+
 func _close_menus() -> void:
+	journal.dismiss()
+	graveyard.dismiss()
 	if menu.visible:
 		open_menu(false)
 	open_glossary(false)
@@ -655,6 +674,7 @@ func _new_match() -> void:
 	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
+	graveyard.follow(engine)
 	if _saves and not foe_mago:  # nem os roteiros nem o teste foe=mago contam
 		stats.follow(engine)
 	# Quem ainda nao tem a sua Magia Numeral desenhada nao guarda cartas para ela.
@@ -1272,6 +1292,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	_pulse += minf(delta, 1.0 / 30.0)
 	b_options.enabled = phase != Phase.BUSY
+	_match_grave()
+	if pacer.mode != pace:
+		pacer.start(pace)  # trocado na tela de opcoes
+	pacer.show_when(_paced())
 	b_glossary.enabled = b_options.enabled
 	var w := 1.0 - exp(-delta * 13.0)
 	for i in hand.size():
@@ -1644,10 +1668,9 @@ func _break(action: Dictionary, magic: Card) -> void:
 		if magic.side == 1:
 			push_error("jogada recusada (%s): %s" % [error, action])
 		return
-	pacer.close()
 	if magic.side == 1:
 		magic.become(engine.events[since].cards[0].label)
-		if menu.visible or glossary.visible:
+		if reading():
 			_close_menus()  # voce pode precisar reagir
 	if not await _announce(magic, prey, engine.events[since].name):
 		return
@@ -1790,7 +1813,7 @@ func _begin(action: Dictionary, magic: Card) -> bool:
 		if not magic in monsters:
 			magic.id = int(engine.events[since].cards[0].id)
 			magic.become(engine.events[since].cards[0].label)
-		if menu.visible or glossary.visible:
+		if reading():
 			_close_menus()  # voce pode precisar reagir
 		_let_go()
 		selected = null
@@ -2235,7 +2258,7 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 		return
 	if magic.side == 1:
 		magic.become(engine.events[since].cards[0].label)
-		if menu.visible or glossary.visible:
+		if reading():
 			_close_menus()  # voce pode precisar reagir
 		_let_go()
 		selected = null
@@ -2352,7 +2375,6 @@ func _rob(action: Dictionary, magic: Card) -> void:
 	var since := engine.events.size()
 	if not _begin(action, magic):
 		return
-	pacer.close()
 	if not await _announce(magic, null, engine.events[since].name, [], [given, taken]):
 		return
 	# A que passa a ser sua continua oculta, mas a tela precisa saber qual e quando ela lutar.
@@ -2383,7 +2405,6 @@ func _snipe(action: Dictionary, magic: Card) -> void:
 	var since := engine.events.size()
 	if not _begin(action, magic):
 		return
-	pacer.close()
 	if not await _announce(magic, prey, engine.events[since].name):
 		return
 	var spent: Array = engine.state.players[magic.side].spell_discards
@@ -2436,7 +2457,7 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 		return
 	if magic.side == 1:
 		magic.become(engine.events[since].cards[0].label)
-		if menu.visible or glossary.visible:
+		if reading():
 			_close_menus()  # voce pode precisar reagir
 		_let_go()
 		selected = null
@@ -2521,7 +2542,7 @@ func foe_casts(action: Dictionary) -> void:
 	var prey: Card = hand.filter(func(c: Card): return c.id == int(action.target))[0]
 	var magic := _foe_card(int(action.card))
 	magic.become(engine.events[since].cards[0].label)
-	if menu.visible or glossary.visible:
+	if reading():
 		_close_menus()  # elas ficam no lugar da mao, e voce pode precisar reagir
 	_let_go()
 	selected = null
@@ -2762,8 +2783,7 @@ func press(p: Vector2) -> void:
 	press_pos = p
 	drag_pos = p
 	_path = [[_pulse, p]]
-	pacer.close()
-	if menu.visible or glossary.visible:
+	if reading():
 		_close_menus()  # tocar na mesa fecha as opcoes
 		pointer_down = false
 		return
@@ -2780,6 +2800,10 @@ func press(p: Vector2) -> void:
 		foe_open = FOE_OPEN
 		fx.sfx("card-flip", 1.25, -12.0)
 	if casting.press(p):
+		return
+	if selected == null and marked.is_empty() and graveyard.touches(p) and _hand_at(p) == null and may_read():
+		pointer_down = false
+		graveyard.unfold()
 		return
 	if phase == Phase.PICK:
 		_press_pick(p)
@@ -3203,6 +3227,11 @@ func _waiting() -> bool:
 	return phase == Phase.PICK and pace == Pace.WAIT and engine.automatic_slot(0) >= 0
 
 
+## So nesta hora o ritmo decide alguma coisa, e so nela as palavras dele aparecem.
+func _paced() -> bool:
+	return phase == Phase.PICK and not _fighting and _spell == null and summon == null and dragging == null and holder.visible and not reading() and engine.automatic_slot(0) >= 0
+
+
 func _on_pace(mode: int) -> void:
 	pace = mode
 	_save()
@@ -3460,7 +3489,7 @@ func foe_numeral() -> bool:
 
 ## Ninguem fica com uma carta no dedo, um botao aberto ou uma escolha pela metade.
 func _calm_down() -> void:
-	if menu.visible or glossary.visible:
+	if reading():
 		_close_menus()
 	_let_go()
 	selected = null
@@ -3544,7 +3573,7 @@ func _on_ready() -> void:
 func _advance() -> void:
 	if phase != Phase.STRATEGY or (engine.state.phase == MatchState.Phase.STRATEGY and engine.state.turn == turn):
 		return
-	if menu.visible or glossary.visible:
+	if reading():
 		_close_menus()
 	_let_go()
 	selected = null
@@ -3636,10 +3665,9 @@ func _player_pick() -> int:
 	var shown := ""
 	while picked < 0:
 		var only := engine.automatic_slot(0)
-		var reading := menu.visible or glossary.visible  # com as opcoes abertas a luta espera
-		if only >= 0 and pace == Pace.SKIP and _spell == null and _held.is_empty() and not reading:
+		if only >= 0 and pace == Pace.SKIP and _spell == null and _held.is_empty() and not reading():  # com uma tela aberta a luta espera
 			await fx.wait(0.35)
-			if pace == Pace.SKIP and _held.is_empty() and not menu.visible and not glossary.visible:
+			if pace == Pace.SKIP and _held.is_empty() and not reading():
 				picked = only
 			continue
 		var now := "" if _spell != null or summon != null or _waiting() or only >= 0 and pace == Pace.SKIP else "marcas"
@@ -3702,7 +3730,7 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 func _stage(on: bool) -> void:
 	_fighting = on
 	enemy.appear(not on)
-	pacer.hush(on)
+	pacer.show_when(false, true)
 	foe_open = 0.0
 	for c in foe_hand:
 		c.tween_param("reveal", 1.0 if on else 0.0, 0.0 if on else 1.0, 0.16 if on else 0.30)
@@ -3714,9 +3742,8 @@ func _stage(on: bool) -> void:
 		_give_room(true)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_stage_move = tw
-	for b: Plate in [b_options, b_glossary, b_ready, pacer]:
-		if b != pacer:  # os icones dele cuidam disso
-			b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	for b: Plate in [b_options, b_glossary, b_ready]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 		tw.tween_property(b, "modulate:a", 0.0 if on else 1.0, 0.14)
 	tw.tween_property(holder, "position:y", (PANEL_FIGHT - PANEL) * Rig.HALF * HAND_DEPTH / 540.0 if on else 0.0, 0.25)
 	tw.tween_property(panels[0], "position:y", vs.y - (PANEL_FIGHT if on else PANEL), 0.25)
@@ -3752,6 +3779,39 @@ func _bury(c: Card, order: int, delay := 0.0) -> void:
 func _trim_grave() -> void:
 	while grave.size() > 12:
 		grave.pop_front().queue_free()
+	settle_grave()
+
+
+## Parte do Cemiterio voltou ao baralho: o monte fica com as 12 mais novas das que as regras deixaram.
+func _match_grave() -> void:
+	if not graveyard.stale or phase == Phase.BUSY or _spell != null or _flying > 0 or not _held.is_empty() or numeral.busy:
+		return
+	if grave.any(func(c: Card) -> bool: return Vector2(c.global_position.x - Arena.GRAVE.x, c.global_position.z - Arena.GRAVE.z).length() > 0.3):
+		return  # ainda ha carta a caminho dele
+	graveyard.stale = false
+	var old := grave.duplicate()
+	grave.clear()
+	for card: CardData in graveyard.inside().slice(-12):
+		var side: int = graveyard.whose.get(card.id, 0)
+		var face := Card.face_of(card.rank, card.suit)
+		var c: Card = null
+		for i in range(old.size() - 1, -1, -1):
+			if old[i].side == side and (old[i].id == card.id or old[i].id < 0 and old[i].label == card.label()):
+				c = old.pop_at(i)
+				break
+		if c == null:
+			c = Card.new().setup(face[0], face[1], side)
+			add_child(c)
+			c.id = card.id
+			c.revealed = true
+			c.spot = Arena.GRAVE
+			c.param("rim", 0.3)
+			c.global_transform = Transform3D((Basis(Vector3.UP, randf_range(-0.22, 0.22)) * Basis(Card.lying(true))).scaled(Vector3.ONE * Arena.PILE), Arena.GRAVE + Vector3.UP * _stack(grave.size()))
+			c.lie_down(c.global_position.y)
+		grave.append(c)
+	for c: Card in old:
+		keywords.forget(c)
+		c.queue_free()
 	settle_grave()
 
 

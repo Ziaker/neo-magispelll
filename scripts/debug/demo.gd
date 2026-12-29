@@ -21,7 +21,7 @@ extends CanvasLayer
 ## demo=rei arrasta reage json=     o K do Mago no combate, por toque ou arrastado, com ou sem o contra-ataque
 ## demo=rei_dela foe=mago reage     o mesmo, com o K do oponente contra o seu reforco
 ## demo=opcoes rival=2 perda=0     o menu Opcoes; perda= so a amostra desta versao de perder vida
-## demo=ritmo                      os tres modos do icone flutuante, com uma carta so no campo
+## demo=ritmo                      as tres palavras do ritmo, com uma carta so no campo
 ## demo=numeral de=0 entrada=1     a Magia Numeral inteira, sua (0) ou do oponente (1, com foe=mago)
 ## demo=visao de=0                 so o efeito da Visao Arcana
 ## demo=efeitos                    a tela de efeitos antes da partida, tocada como um jogador faria
@@ -64,10 +64,16 @@ extends CanvasLayer
 ## demo=escolha voce1=3 rival1=2 antes=  a tela de escolha, a de efeitos e a partida; as opcoes estao em magias/ensaio_escolha.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
 ## demo=config titulo=2 rival=1      a tela de opcoes principal, do titulo ate a partida; veja magias/ensaio_config.gd
+## demo=pausa rival=3                prototipo escolhido da tela de pausa, Duas barras; veja pausa/pausa.gd
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
+## demo=cemiterio cartas=24          o Cemiterio aberto; as opcoes estao em magias/ensaio_consulta.gd
+## demo=registro                    o registro das jogadas, 3 linhas que abrem a folha inteira; veja magias/ensaio_consulta.gd
+## demo=ajuda opcao=1               prototipo escolhido da tela de Regras, Cartas na mesa; veja ajuda/tela.gd
+## demo=tutorial opcao=1            prototipo do tutorial (1 = Mao na mao, 2 = Assistir, 3 = Desafios); veja tutorial/aula.gd
+## demo=fichas opcao=1              prototipo escolhido das fichas dos personagens, Na mao; veja ajuda/tela.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -82,6 +88,7 @@ var _his := {}                   ## na maratona: quantas vezes o oponente usou c
 var _shots := -1                 ## quantas fotos ja foram; -1 = ainda nao comecou
 var _since := 0
 var _six: Node
+var _peeks := 0                  ## na maratona: telas de consulta abertas
 
 
 func setup(main: Node3D, options: Dictionary) -> Demo:
@@ -93,7 +100,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "erros", "toque"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "fichas", "erros", "toque"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2201,18 +2208,14 @@ func ritmo() -> void:
 	await wait(1.0)
 	for to in [Pace.CHOOSE, Pace.WAIT, Pace.CHOOSE]:
 		mark("troca%d" % to)
-		await _push_icon(game.pacer.mode)
-		await wait(0.6)
-		await _push_icon(to)
+		await _push_pace(to)
 		await wait(0.9)
 		print("MODO ", game.pace, " BOTAO ", game.b_ready.text, " ", game.b_ready.enabled)
 	await _tap(_slot_point(1))
 	await _until_pick()
 	mark("vazio")
 	await wait(0.8)
-	await _push_icon(game.pacer.mode)
-	await wait(0.6)
-	await _push_icon(Pace.SKIP)
+	await _push_pace(Pace.SKIP)
 	while game.phase != game.Phase.STRATEGY:
 		await get_tree().process_frame
 	check()
@@ -2220,14 +2223,15 @@ func ritmo() -> void:
 	get_tree().quit()
 
 
-## Toca num dos icones do ritmo, pelo caminho do toque de verdade.
-func _push_icon(i: int) -> void:
-	var icon: PaceIcon = game.pacer.icons[i]
-	await _glide(icon.get_global_transform() * (icon.size * 0.5), 0.32)
-	if icon.mouse_filter != Control.MOUSE_FILTER_STOP or not icon.is_visible_in_tree():
-		push_error("o icone %d nao aceita toque" % i)
-	icon.press()
+## Toca numa das palavras do ritmo, pelo caminho do toque de verdade.
+func _push_pace(i: int) -> void:
+	var word: Plate = game.pacer.words[i]
+	await _glide(word.get_global_rect().get_center(), 0.32)
+	_mouse(finger.position, true)
 	await wait(0.10)
+	_mouse(finger.position, false)
+	if game.pace != i:
+		push_error("a palavra %d do ritmo nao aceitou o toque" % i)
 	finger.visible = false
 
 
@@ -2653,6 +2657,14 @@ func revanche() -> void:
 	await rehearsal.run(self)
 
 
+func pausa() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var draft: Node = load("res://scripts/debug/pausa/%s.gd" % ("botao" if args.has("botao") else "pausa")).new()
+	add_child(draft)
+	await draft.run(self)
+
+
 func toque() -> void:
 	finger.visible = false
 	await _until_strategy()
@@ -2673,11 +2685,44 @@ func erros() -> void:
 	await rehearsal.run(self)
 
 
+## As telas de consulta: o Cemiterio aberto e o registro das jogadas.
+func cemiterio() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var draft: Node = load("res://scripts/debug/magias/ensaio_consulta.gd").new()
+	add_child(draft)
+	await draft.run(self)
+
+
+func registro() -> void:
+	await cemiterio()
+
+
 ## A tela de opcoes principal, aberta do titulo.
 func config() -> void:
 	var it: Node = load("res://scripts/debug/magias/ensaio_config.gd").new()
 	add_child(it)
 	await it.run(self)
+
+
+func ajuda() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var draft: Node = load("res://scripts/debug/ajuda/%s_%s.gd" % [args["demo"], args.get("opcao", "1")]).new()
+	add_child(draft)
+	await draft.run(self)
+
+
+func fichas() -> void:
+	await ajuda()
+
+
+## A Compra tambem e da licao: ele arruma as cartas antes de a partida comecar.
+func tutorial() -> void:
+	finger.visible = false
+	var draft: Node = load("res://scripts/debug/tutorial/tutorial_%s.gd" % args.get("opcao", "1")).new()
+	add_child(draft)
+	await draft.run(self)
 
 
 func _to_grave(rank: int, side: int) -> void:
@@ -2767,6 +2812,50 @@ func _fall(rank: int, side: int, slot: int, sideways: bool) -> void:
 
 
 ## Teste de resistencia: voce joga pela IA, com os toques e botoes da tela, e as vezes devolve ou troca uma carta.
+## Na maratona: abre o Cemiterio ou o registro por um instante, e confere de quem e cada carta e as frases.
+func _peek() -> bool:
+	var grave: Graveyard = game.graveyard
+	for d: CardData in game.engine.state.discard:
+		if not grave.whose.has(d.id):
+			push_error("ninguem usou %s" % d.label())
+	if not grave.stale:  # o monte da mesa mostra as mais novas das que as regras tem, na cor de quem usou
+		var top := grave.inside().slice(-mini(12, game.grave.size()))
+		for i in top.size():
+			var c: Card = game.grave[game.grave.size() - top.size() + i]
+			if grave.inside().filter(func(d: CardData) -> bool: return d.id == c.id or d.label() == c.label or c.rank == Card.face_of(d.rank, d.suit)[0]).is_empty():
+				push_error("o monte mostra uma carta que nao esta no Cemiterio: %s %s" % [c.id, c.label])
+			elif c.id == top[i].id and c.side != grave.whose[c.id]:
+				push_error("%s esta com outra cor no monte" % top[i].label())
+		if game.grave.is_empty() != game.engine.state.discard.is_empty():
+			push_error("o monte e o Cemiterio discordam: %d e %d" % [game.grave.size(), game.engine.state.discard.size()])
+	if randf() > 0.5:
+		return false
+	if randf() < 0.5:
+		grave.unfold()
+	else:
+		game.journal._open()
+	if not game.reading():
+		print("NAO ABRIU")
+		return false
+	await wait(randf_range(0.05, 1.2))
+	if not grave.cards.is_empty() and grave.cards.size() != game.engine.state.discard.size() and grave.open:
+		print("MUDOU ABERTO")
+	if randf() < 0.5:
+		game._close_menus()
+	else:
+		grave._shut()
+		game.journal._shut()
+	while grave.u > 0.0 or game.journal.u > 0.0:
+		await get_tree().process_frame
+	if game.reading() or not game.ui.visible or game.rig.cull_mask & 1 == 0:
+		push_error("a tela de consulta nao saiu")
+	while game._acting or game._flying > 0 or game._spell != null:  # a jogada dele chega a mesa antes da proxima conferencia
+		await get_tree().process_frame
+	_peeks += 1
+	print("CONSULTAS %d" % _peeks)
+	return true
+
+
 func maratona() -> void:
 	finger.visible = false
 	_answering()
@@ -2795,8 +2884,9 @@ func maratona() -> void:
 			if game.glossary.visible or not game.holder.visible:
 				push_error("o glossario ficou aberto no combate")
 			check()  # aqui nada mais esta no ar: as duas mesas tem de bater
+			if await _peek():  # o oponente pode ter agido enquanto isso
+				continue
 			if randf() < 0.3:
-				game.pacer.touch(0)
 				game.pacer.touch(randi() % 3)
 			var pick := me.decide()
 			if pick.type in ["magic", "monster"] and game.engine.state.players[0].character != "mago":
@@ -2839,6 +2929,8 @@ func maratona() -> void:
 			_nines(1 if args["noves"] == "dele" or game.foe_mago and args["noves"] != "eu" else 0)
 		await _no_spell()
 		check()
+		if await _peek():
+			continue
 		for step in 8:
 			await _no_spell()
 			if game.phase != game.Phase.STRATEGY or game.engine.state.phase != MatchState.Phase.STRATEGY:

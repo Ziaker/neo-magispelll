@@ -296,7 +296,6 @@ func _bring(c: Card) -> void:
 	_game.fx.sfx("card-play", 0.9, -7.0)
 	_shade.visible = true
 	_dim(0.0, 1.0, 0.22)
-	_game.pacer.visible = false
 	# Oculta, ela mostra o verso; de perto continua mostrando.
 	var to := _goal()
 	if _worn[c].back:
@@ -318,7 +317,6 @@ func _close() -> void:
 	for n in _notes:
 		n.create_tween().tween_property(n, "modulate:a", 0.0, 0.10)
 	_dim(1.0, 0.0, 0.26)
-	_game.pacer.visible = true
 	_leg = "volta_%d" % rows.size()
 	var tw := create_tween()
 	tw.tween_method(_fly.bind(c, c.global_transform, _home, true), 0.0, 1.0, 0.28)

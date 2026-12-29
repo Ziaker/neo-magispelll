@@ -13,7 +13,7 @@ const SECTIONS := [
 	{"name": "Desempenho", "sign": "ponteiro", "rows": [["frames", "Quadros por segundo", "esc", ["30", "60"]], ["quality", "Qualidade", "esc", ["Baixa", "Média", "Alta"]]]},
 	{"name": "Partida", "sign": "carta", "rows": [["loss", "Perder vida", "esc", Wound.NAMES], ["reactions", "Reações", "esc", ["Não", "1", "2", "3"]],
 		["pause", "Pausa após magia", "esc", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]], ["toss_by", "Descarte", "esc", ["Tocar", "Arrastar"]],
-		["draw_by", "Compra", "esc", ["Automática", "Manual"]], ["pace", "Ritmo", "esc", ["Pausar", "Pular", "Escolher"]],
+		["draw_by", "Compra", "esc", ["Automática", "Manual"]], ["pace", "Ritmo", "esc", ["Esperar", "Pular", "Escolher"]],
 		["font", "Fonte", "esc", ["Giz", "Barlow", "Fredoka", "Playfair"]], ["gear", "Estilos de efeito", "ir", ["Abrir"]]]},
 	{"name": "Tutorial", "sign": "livro", "rows": [["aula1", "Mão na mão", "ir", ["Jogar"]], ["aula2", "Assistir", "ir", ["Ver"]], ["aula3", "Desafios", "ir", ["Jogar"]]]},
 ]
