@@ -124,7 +124,8 @@ var pace := Pace.WAIT           ## o que o combate faz quando a escolha do slot 
 var pacer: Pace
 var numeral := Numeral.new()
 var casting := Casting.new()     ## o toque de seis magias da Besta, do Anjo e do Mosqueteiro
-var keywords := Keywords.new()
+var keywords: Keywords = Inspect.new()
+var tabletop := Tabletop.new()   ## os montes, os valores a giz, o anuncio das fases e o olho
 var ties := Ties.new()           ## a ordem da sua mao e o que se escreve em volta dela
 var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
@@ -248,11 +249,12 @@ func _ready() -> void:
 	add_child(combat)
 	add_child(stand)
 	_seat_foe()
-	_deck()
 	add_child(numeral.setup(self))
 	add_child(keywords.setup(self))
 	_interface(not args.has("demo"))
 	add_child(casting.setup(self))
+	tabletop.speaks = by_hand
+	add_child(tabletop.setup(self))
 	casting.dress()
 	_arrange()
 	get_viewport().size_changed.connect(_arrange)
@@ -659,18 +661,14 @@ func _say(t: String, side := -1, time := 1.1, y := TOAST_TABLE) -> void:
 
 # ----------------------------------------------------------------------- mao
 
-func _deck() -> void:
-	for i in 6:
-		var c := Card.new().setup(1, 0, 0)
-		add_child(c)
-		c.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (i % 3 - 1) * 0.04) * Card.lying(false)).scaled(Vector3.ONE * 0.76), Arena.DECK + Vector3.UP * _stack(i))
-		c.spot = Arena.DECK
-		c.lie_down(c.global_position.y)
-
-
-## Altura de cada carta em um monte, contando de baixo.
+## Altura de uma carta que cai num monte de "i".
 func _stack(i: int) -> float:
-	return 0.03 + i * 0.022
+	return 0.03 + i * Tabletop.THICK
+
+
+## De onde a carta sai do baralho: "k" acima do topo dele.
+func deal_from(k: int) -> Transform3D:
+	return rig.goal.affine_inverse() * Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * Arena.PILE), Arena.DECK + Vector3.UP * (tabletop.deck_top() + 0.02 * k))
 
 
 func _new_match() -> void:
@@ -797,6 +795,7 @@ func wear_font(i: int) -> void:
 	numeral.text.font = Kit.FONT
 	menu.wear_font()
 	glossary.wear_font()
+	tabletop.wear_font()
 
 
 ## Compra automatica: os dois enchem a mao, o oponente usa a magia de Compra que tiver e a Estrategia comeca.
@@ -822,6 +821,12 @@ func _draw_up(time: float, who := [0, 1], count := 99, quick := false) -> bool:
 	for p: int in who:
 		engine.apply({"type": "draw", "player": p, "count": mini(count, engine.state.players[p].hand_limit())})
 	_status("Compra")
+	if not tabletop.settled():
+		_flying += 1  # ate elas voltarem ao baralho ninguem usa magia: as cartas novas ja estao nas regras e ainda nao na tela
+		_update_ready()
+		await tabletop.restored()
+		_flying -= 1
+		_update_ready()
 	var had := [hand.size(), foe_hand.size()]
 	var torn := _burned(since)
 	# As que a Furia Sanguinaria ja descartou tambem chegam, e so depois sao rasgadas.
@@ -856,7 +861,7 @@ func _draw_by_hand(time: float) -> void:
 	_round += 1
 	marked.clear()
 	_update_ready()
-	if draw_by == 1 and engine.check({"type": "draw", "player": 0, "count": 1}) == "":
+	if draw_by == 1 and not tabletop.speaks and engine.check({"type": "draw", "player": 0, "count": 1}) == "":  # o anuncio da Compra ja diz
 		_say("Toque no baralho para comprar", -1, 1.6)
 	if not script_ranks.has("hold"):
 		_foe_draw()
@@ -1143,9 +1148,8 @@ func deal(mine: int, foes: int, quick := false) -> float:
 		for o in n:
 			var i := row.size() - n + o
 			var c := row[i]
-			var top := Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * 0.76), Arena.DECK + Vector3.UP * (_stack(6) + 0.02 * (n - o)))
 			var end: float = 0.50 if quick else DEAL_DROP + 0.03 * o + 0.42 if side == 0 else DEAL_PACK + 0.34
-			_deals[c] = {"t0": _time, "o": o, "n": n, "from": rig.goal.affine_inverse() * top, "end": end, "heard": false, "quick": quick}
+			_deals[c] = {"t0": _time, "o": o, "n": n, "from": deal_from(n - o), "end": end, "heard": false, "quick": quick}
 			c.front = HAND_FRONT if side == 0 else Card.FLYING
 			last = maxf(last, end + 0.15)
 			_deal_step(c, i)
@@ -1289,7 +1293,6 @@ func _process(delta: float) -> void:
 	panels[0].limit = engine.state.players[0].hand_limit()
 	_pulse += minf(delta, 1.0 / 30.0)
 	b_options.enabled = phase != Phase.BUSY
-	_match_grave()
 	if pacer.mode != pace:
 		pacer.start(pace)  # trocado na tela de opcoes
 	pacer.show_when(_paced())
@@ -2778,7 +2781,7 @@ func _input(e: InputEvent) -> void:
 
 
 func press(p: Vector2) -> void:
-	if not ties.touch(p):
+	if not ties.touch(p) and not tabletop.holds(p):
 		_press(p)
 	ties.pressed_all()
 
@@ -2913,6 +2916,8 @@ func _press_pick(p: Vector2) -> void:
 
 
 func drag(p: Vector2) -> void:
+	if tabletop.moves(p):
+		return
 	drag_pos = p
 	_path.append([_pulse, p])
 	if _path.size() > 24:
@@ -2957,6 +2962,8 @@ func _let_go() -> void:
 
 
 func release(p: Vector2) -> void:
+	if tabletop.lets_go(p):
+		return
 	var c := dragging
 	var model := _model
 	_let_go()
@@ -3785,46 +3792,6 @@ func _bury(c: Card, order: int, delay := 0.0) -> void:
 func _trim_grave() -> void:
 	while grave.size() > 12:
 		grave.pop_front().queue_free()
-	settle_grave()
-
-
-## Parte do Cemiterio voltou ao baralho: o monte fica com as 12 mais novas das que as regras deixaram.
-func _match_grave() -> void:
-	if not graveyard.stale or phase == Phase.BUSY or _spell != null or _flying > 0 or not _held.is_empty() or numeral.busy:
-		return
-	if grave.any(func(c: Card) -> bool: return Vector2(c.global_position.x - Arena.GRAVE.x, c.global_position.z - Arena.GRAVE.z).length() > 0.3):
-		return  # ainda ha carta a caminho dele
-	graveyard.stale = false
-	var old := grave.duplicate()
-	grave.clear()
-	for card: CardData in graveyard.inside().slice(-12):
-		var side: int = graveyard.whose.get(card.id, 0)
-		var face := Card.face_of(card.rank, card.suit)
-		var c: Card = null
-		for i in range(old.size() - 1, -1, -1):
-			if old[i].side == side and (old[i].id == card.id or old[i].id < 0 and old[i].label == card.label()):
-				c = old.pop_at(i)
-				break
-		if c == null:
-			c = Card.new().setup(face[0], face[1], side)
-			add_child(c)
-			c.id = card.id
-			c.revealed = true
-			c.spot = Arena.GRAVE
-			c.param("rim", 0.3)
-			c.global_transform = Transform3D((Basis(Vector3.UP, randf_range(-0.22, 0.22)) * Basis(Card.lying(true))).scaled(Vector3.ONE * Arena.PILE), Arena.GRAVE + Vector3.UP * _stack(grave.size()))
-			c.lie_down(c.global_position.y)
-		grave.append(c)
-	for c: Card in old:
-		keywords.forget(c)
-		c.queue_free()
-	settle_grave()
-
-
-func settle_grave() -> void:
-	for i in grave.size():
-		grave[i].rest = _stack(i)
-		create_tween().tween_property(grave[i], "global_position:y", _stack(i), 0.2)
 
 
 func _lose_life(side: int) -> void:

@@ -145,6 +145,10 @@ const EN := {
 	"empate": "tie", "%s venceu": "%s won", "restam %d": "%d left", "resta 1": "1 left", "nenhuma resta": "none left",
 	"%s perdeu uma vida: %s": "%s lost a life: %s", "%s venceu a partida": "%s won the match", "Saiu da mesa: %s": "Left the table: %s",
 	"Do Cemitério para o baralho: %s": "From the Graveyard to the deck: %s",
+	# o que a mesa conta: o anuncio das fases, a conta do valor e quem escolhe primeiro
+	"Descarte até %d e receba outras": "Discard up to %d and draw others", "Descarte até %d e compre no baralho": "Discard up to %d, draw from the deck",
+	"Posicione até 3 cartas e 1 reforço": "Place up to 3 cards and 1 support", "carta": "card", "oculta": "hidden", "reforço": "support",
+	"reforço\noculto": "hidden\nsupport", "era %d": "was %d", "Ás virou\n%d": "Ace became\n%d", "1º": "1st",
 	# o Cemiterio aberto
 	"Cemitério": "Graveyard", "Nenhuma carta ainda": "No cards yet", "Ordem: mais novas": "Order: newest", "Ordem: do 2 ao Ás": "Order: 2 to Ace",
 	# a tela de escolha de personagem

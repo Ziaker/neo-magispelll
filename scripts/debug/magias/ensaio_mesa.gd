@@ -1,6 +1,6 @@
 extends Node
-## Comodidades da mesa: o prototipo aprovado pelo criador em 29/12/2026, sobre a partida de verdade.
-##   demo=mesa rival=1            para jogar com o dedo, contra a IA (voce= e rival= valem; compra=1 e descarte=1 tambem)
+## O que a mesa conta (scripts/ui/tabletop.gd): montes, valores a giz, leitura das cartas, anuncio das fases e o olho.
+##   demo=mesa rival=1                    para jogar com o dedo, contra a IA (voce= e rival= valem; compra=1 e descarte=1 tambem)
 ##   demo=mesa roteiro=video      o roteiro que mostra os seis itens, com voce primeiro e com o oponente primeiro
 ##   demo=mesa roteiro=casos      confere os numeros da tela com as regras em cada caso
 ##   demo=mesa roteiro=cheia voce=2 rival=3   a mesa no caso mais apertado: tres reforcos, varios selos e o contador do Mosqueteiro
@@ -10,7 +10,8 @@ extends Node
 
 var demo: Demo
 var game: Node3D
-var mesa: Node3D
+var mesa: Tabletop
+var announced := []           ## os anuncios que sairam
 var _bad := 0
 var _done := 0
 
@@ -19,14 +20,15 @@ func run(d: Demo) -> void:
 	demo = d
 	game = d.game
 	d.finger.visible = false
+	mesa = game.tabletop
+	mesa.speaks = true
 	while game.engine == null:
 		await get_tree().process_frame
-	mesa = load("res://scripts/debug/mesa/mistura.gd").new()
-	game.add_child(mesa)
-	mesa.run(d)
 	var script: String = d.args.get("roteiro", "")
-	mesa.set_process_unhandled_input(script in ["", "dedo"])
-	mesa.set_process_input(script in ["", "dedo"])
+	game.set_process_unhandled_input(script in ["", "dedo"])
+	game.set_process_input(script in ["", "dedo"])
+	game.ties.plain = false
+	game.auto_sort = true
 	if script == "":
 		if OS.has_feature("pc") and not d.args.has("grava"):
 			get_window().size = Vector2i(540, 960)
@@ -37,6 +39,11 @@ func run(d: Demo) -> void:
 	print("CONFERE %d" % _done if _bad == 0 else "FALHOU %d de %d" % [_bad, _done])
 	await demo.wait(0.3)
 	get_tree().quit()
+
+
+func _process(_delta: float) -> void:
+	if mesa != null and mesa.locked and (announced.is_empty() or announced[-1] != mesa._said):
+		announced.append(mesa._said)
 
 
 func need(ok: bool, what: String) -> void:
@@ -54,25 +61,25 @@ func glide(to: Vector2, time := 0.35) -> void:
 	tw.tween_method(func(p: Vector2) -> void:
 		demo.finger.position = p
 		if game.pointer_down:
-			mesa.drag(p), demo.finger.position, to, time).set_trans(Tween.TRANS_SINE)
+			game.drag(p), demo.finger.position, to, time).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 
 
 func up() -> void:
-	mesa.release(demo.finger.position)
+	game.release(demo.finger.position)
 	demo.finger.visible = false
 
 
 func tap(at: Vector2) -> void:
 	await glide(at)
-	mesa.press(at)
+	game.press(at)
 	await demo.wait(0.08)
 	up()
 
 
 func drag(from: Vector2, to: Vector2, time := 0.5) -> void:
 	await glide(from)
-	mesa.press(from)
+	game.press(from)
 	await glide(to, time)
 	await demo.wait(0.08)
 	up()
@@ -80,7 +87,7 @@ func drag(from: Vector2, to: Vector2, time := 0.5) -> void:
 
 func hold(at: Vector2, time: float) -> void:
 	await glide(at)
-	mesa.press(at)
+	game.press(at)
 	await demo.wait(time)
 	up()
 	await demo.wait(0.45)
@@ -124,9 +131,8 @@ func bury(n: int) -> void:
 		var card: CardData = st.deck[k]
 		st.deck.remove_at(k)
 		st.discard.append(card)
-		if "_users" in mesa:
-			mesa._users[card.label()] = i % 2  # metade usada por cada um
-		mesa._landed[mesa.lay_grave(card)] = true
+		game.graveyard.whose[card.id] = i % 2  # metade usada por cada um
+		game.grave.append(mesa.lay_grave(card, i % 2))
 		mesa.grave_count += 1
 	game._trim_grave()
 	mesa._stack_up()
@@ -219,9 +225,9 @@ func same(what: String) -> void:
 ## Le uma carta e devolve o que ficou escrito.
 func read(p: Vector2, time := 2.2) -> Array:
 	await glide(p)
-	mesa.press(p)
+	game.press(p)
 	await demo.wait(time)
-	var out: Array = mesa.reader._notes.filter(func(n: Control) -> bool: return is_instance_valid(n) and n is Label).map(func(n: Label) -> String: return n.text)
+	var out: Array = game.keywords._notes.filter(func(n: Control) -> bool: return is_instance_valid(n) and n is Label).map(func(n: Label) -> String: return n.text)
 	up()
 	await demo.wait(0.5)
 	return out
@@ -356,9 +362,8 @@ func monte() -> void:
 		var card: CardData = st.deck.filter(func(c: CardData) -> bool: return c.rank == rank)[0]
 		st.deck.erase(card)
 		st.discard.append(card)
-		mesa._users[card.label()] = st.discard.size() % 2
-		var c: Card = mesa.lay_grave(card)
-		mesa._landed[c] = true
+		game.graveyard.whose[card.id] = st.discard.size() % 2
+		game.grave.append(mesa.lay_grave(card, st.discard.size() % 2))
 		mesa.grave_count += 1
 		demo.mark("topo_%d" % rank)
 		await demo.wait(0.7)
@@ -423,7 +428,7 @@ func casos() -> void:
 	var st := eng.state
 	await until(game.Phase.DRAW)
 	await demo.wait(0.3)
-	need(mesa.announced == ["Compra"], "anuncios: %s" % [mesa.announced])
+	need(announced == ["c1"], "anuncios: %s" % [announced])
 	same("baralho cheio, Cemiterio vazio")
 	bury(5)
 	await demo.wait(0.4)
@@ -453,13 +458,13 @@ func casos() -> void:
 	while not mesa.locked:
 		await get_tree().process_frame
 	var had: int = eng.actions.size()
-	mesa.press(in_hand(game.hand[0].rank))
-	mesa.release(in_hand(game.hand[0].rank))
+	game.press(in_hand(game.hand[0].rank))
+	game.release(in_hand(game.hand[0].rank))
 	need(game.selected == null and game.dragging == null and not game.b_ready.enabled, "o anuncio deixou passar um toque")
 	await demo.wait(1.0)
 	need(mesa.locked and eng.actions.size() == had, "alguem jogou durante o anuncio")
 	await until(game.Phase.STRATEGY)
-	need(mesa.announced == ["Compra", "Estratégia"], "anuncios: %s" % [mesa.announced])
+	need(announced == ["c1", "e1"], "anuncios: %s" % [announced])
 	# as contas
 	Demo.refill(game, [2, 6, 9, 3])
 	for seat: Array in [[6, 0, 0, false], [9, 0, 1, true], [3, 1, 0, false], [7, 1, 1, true]]:
@@ -473,10 +478,10 @@ func casos() -> void:
 	check_sum(1, 1, -1, ["8", "+?"])
 	mark_card(0, 1, "mosqueteiro", "add", -3)
 	check_sum(0, 1, 7, ["10", "–3"])
-	need(mesa.tone(mesa.sum(0, 1)) == mesa.DOWN, "caiu e nao ficou vermelho")
+	need(mesa.tone(mesa.sum(0, 1)) == Tabletop.DOWN, "caiu e nao ficou vermelho")
 	mark_card(0, 1, "besta", "mul", 2)
 	check_sum(0, 1, 14, ["10", "–3", "×2"])
-	need(mesa.tone(mesa.sum(0, 1)) == mesa.UP, "subiu e nao ficou verde")
+	need(mesa.tone(mesa.sum(0, 1)) == Tabletop.UP, "subiu e nao ficou verde")
 	mark_card(0, 1, "mosqueteiro", "add", -20)
 	check_sum(0, 1, -6, ["10", "–3", "×2", "–20"])
 	# As transformado e a Ilusao Arcana
@@ -565,7 +570,10 @@ func casos() -> void:
 	same("depois de um combate")
 	bury(maxi(0, 18 - st.discard.size()))
 	await demo.wait(0.2)
-	var back: int = mesa.returned
+	var back := 0
+	for e: Dictionary in eng.events:
+		if e.type == "deck_reshuffled":
+			back += 1
 	await tap(at(0, 1))
 	while game.turn == 1 or game.phase != game.Phase.DRAW:
 		if game.phase == game.Phase.PICK and game._waiting():
@@ -576,9 +584,7 @@ func casos() -> void:
 	await free_now()
 	await demo.wait(0.5)
 	same("volta de metade")
-	need(mesa.returned >= back + 10, "voltaram %d" % (mesa.returned - back))
-	need(mesa.fixes == 0, "a conta foi corrigida %d vezes" % mesa.fixes)
-	print("CORRECOES %d" % mesa.fixes)
+	need(eng.events.filter(func(e: Dictionary) -> bool: return e.type == "deck_reshuffled").size() > back, "nada voltou ao baralho")
 
 
 func check_sum(side: int, s: int, total: int, terms: Array) -> void:
@@ -640,10 +646,10 @@ func dedo() -> void:
 	await free_now()
 	_event(at(0, 1), true)
 	await demo.wait(1.0)
-	need(mesa.reader.held == game.field[0][1] and mesa.reader._notes.size() > 0, "segurar nao abriu a carta")
+	need(game.keywords._open == game.field[0][1] and game.keywords._notes.size() > 0, "segurar nao abriu a carta")
 	_event(at(0, 1), false)
 	await demo.wait(0.6)
-	need(game.field[0][1].concealed and mesa.reader.held == null, "a carta nao voltou")
+	need(game.field[0][1].concealed and game.keywords._open == null, "a carta nao voltou")
 	await _finger(at(0, 1), at(0, 1), 0.05)
 	need(game.b_back.visible, "o toque nao abriu os botoes")
 	await _finger(Vector2(1000, 600), Vector2(1000, 600), 0.05)
@@ -677,22 +683,20 @@ func maratona() -> void:
 func _poke() -> void:
 	while true:
 		await demo.wait(randf_range(0.5, 2.5))
-		if game.pointer_down or not mesa.may_read():
+		if game.pointer_down or not mesa.idle():
 			continue
 		var p := Vector2(randf_range(150, 930), randf_range(850, 1400))
 		if game._hand_at(p) != null or game.numeral.touches(p):
 			continue
-		mesa.press(p)
+		game.press(p)
 		if mesa._pending:
 			for i in 6:
 				await demo.wait(0.06)
 				if mesa._pending and randf() < 0.3:
 					p.y += randf_range(-60, 60)
-					mesa.drag(p)
+					game.drag(p)
 			if mesa._pending:
-				if not mesa._taken and not mesa.reader.used:
-					mesa._taken = true  # so o gesto: quem escolhe e a propria maratona
-				mesa.release(p)
+				game.release(p + Vector2(300, 0))  # solto longe, nao vale como toque: quem escolhe e a propria maratona
 		else:
 			game.release(p)
 
@@ -713,4 +717,4 @@ func _watch() -> void:
 				wrong = 0
 		if game.turn != turns:
 			turns = game.turn
-			print("MESA turno %d voltaram %d correcoes %d anuncios %d" % [turns, mesa.returned, mesa.fixes, mesa.announced.size()])
+			print("MESA turno %d" % turns)

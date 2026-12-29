@@ -86,7 +86,7 @@ func run(demo: Demo) -> void:
 	if game.grave.size() != state.discard.size():
 		push_error("o Cemiterio nao bate: %d na tela, %d nas regras" % [game.grave.size(), state.discard.size()])
 	for i in game.grave.size():
-		if absf(game.grave[i].global_position.y - game._stack(i)) > 0.002:
+		if absf(game.grave[i].global_position.y - game.tabletop.grave_y(i)) > 0.002:
 			push_error("a carta %d do monte esta fora de altura" % i)
 	if not game._held.is_empty() or game._spell != null:
 		push_error("sobrou carta presa ou magia ativa")
