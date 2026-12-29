@@ -130,6 +130,9 @@ func account(r: Keywords, it: Dictionary, _c: Card, _round: int) -> void:
 
 
 func row(r: Keywords, it: Dictionary, y: float) -> void:
+	if it.plain and it.known:  # nada mexeu nela: so o valor
+		r.note(number(it.total), 177, Vector2(540, y), tone(it))
+		return
 	var cells: Array = it.terms.duplicate()
 	var last := "?" if not it.known else number(it.total)
 	var fs := 118

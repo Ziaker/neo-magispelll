@@ -56,7 +56,7 @@ func build() -> void:
 	_chip_num.position.z = 0.01
 	_chip.basis = up
 	_chip.visible = false
-	_says = letra(0.28, 3.3, 1.0).wiped()
+	_says = letra(0.28, 2.85, 1.0).wiped()
 	_says.basis = up
 	_hint = letra(0.21, 3.7, 1.35).wiped()
 	_hint.lay(Vector3(0, 0.02, 2.38))
