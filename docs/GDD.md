@@ -478,7 +478,8 @@ Na Compra, junte 2 numerais (2 a 10) da mão em uma carta nova. Ases transformad
 Abertura → Início → Configuração → Personagens → Resumo → Partida.
 
 - **Partida Rápida** repete a última configuração e vai direto à escolha de personagens.
-- **Tela de título (Mesa, escolhida em 2026-12-25):** um oponente sorteado a cada abertura, entre todos os que existem, aparece no escuro; a mesa se desenha, o nome é escrito e os dois botões são cartas na mão: Novo Jogo e Partida Rápida, só esses por enquanto. A carta tocada voa para a mesa com o Giro. O sorteio vale só para esta tela: quem se enfrenta continua sendo o escolhido na tela de efeitos. O nome tem um L por personagem, na cor dele, e se ajusta sozinho a cada personagem novo. Até as próximas telas existirem, os dois botões levam à tela de efeitos. Código em `scripts/ui/title.gd`.
+- **Tela de título (Mesa, escolhida em 2026-12-25):** um oponente sorteado a cada abertura, entre todos os que existem, aparece no escuro; a mesa se desenha, o nome é escrito e os dois botões são cartas na mão: Novo Jogo e Partida Rápida, só esses por enquanto. A carta tocada voa para a mesa com o Giro. O sorteio vale só para esta tela: quem se enfrenta é o escolhido na tela de escolha de personagem. O nome tem um L por personagem, na cor dele, e se ajusta sozinho a cada personagem novo. Os dois botões levam à tela de escolha de personagem. Código em `scripts/ui/title.gd`.
+- **Tela de escolha de personagem (Cartas na mão, escolhida e aprovada em 2026-12-28):** vem depois do título e antes da tela de efeitos. Cada personagem é uma carta. A primeira lançada é você, a segunda é o oponente, e quem cai na mesa se levanta da carta. A mão corre: as cartas ficam grandes, poucas por vez, e se arrasta para o lado para ver as outras, para caber muito mais personagens que os 4 de hoje. Para o oponente, a mão ganha a carta "?" do aleatório nas duas pontas: é a primeira e a última. "Voltar" desfaz. Os dois são sempre diferentes. O sorteado só aparece quando a partida começa: até lá a tela de efeitos mostra "Aleatório" e só os seus efeitos. A tela abre com a última escolha; na primeira vez, vazia. O Mago ainda não pode ser oponente, porque não tem corpo nem gestos para o outro lado: a carta dele só aparece para você. Código em `scripts/ui/choose.gd`.
 - Do Início também se acessa Regras (com busca), Personagens (fichas), Configurações e Estatísticas.
 - **Fim de partida:** vitória, depois *Revanche* ou *Escolher Personagens*.
 - **Estatísticas:** vitórias e derrotas por personagem, só de partidas contra a IA que chegaram ao fim. Sair no meio não registra nada. Decisões do criador (28/12/2026):
@@ -576,6 +577,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 
 | Data | Decisão |
 |---|---|
+| 28/12/2026 | **Tela de escolha de personagem = Cartas na mão,** escolhida entre três porque o jogo terá muito mais personagens que os 4 de hoje. Frente a frente e Tabuleiro foram descartadas. Aprovada e no jogo no mesmo dia. O comportamento está em 12.3. |
 | 23/12/2026 | **Todo efeito funciona nas duas direções:** quando você o usa contra o oponente e quando o oponente o usa contra você. Vale para todas as animações, as que já existem e as próximas. |
 | 23/12/2026 | **Efeitos contidos:** sem exagero de faíscas, brilho ou tremor. |
 | 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |

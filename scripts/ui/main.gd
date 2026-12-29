@@ -33,8 +33,10 @@ const SAVE := "user://opcoes.cfg"
 
 var view := View.TILTED
 var gear := [[1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0]]  ## na ordem de Kit.HEROES: lancamento, chegada, golpe, magia (o Monstro do Mago e o Q da Besta), descarte, contagem do Coringa e o Monstro da Besta
-var me := 0                      ## quem voce e, na ordem de Kit.HEROES: o Mago, ate a tela de escolha existir. So o debug voce= muda
+var me := 0                      ## quem voce e, na ordem de Kit.HEROES (a tela de escolha, Choose)
 var foe := 1                     ## quem voce enfrenta, na ordem de Kit.HEROES: 1 = Besta, 2 = Anjo, 3 = Mosqueteiro
+var lots := false                ## o oponente e aleatorio: draw_lots() o sorteia na hora da partida
+var has_chosen := false          ## a tela de escolha ja foi usada: ela abre com a ultima escolha
 var entrance := 0                ## e os universais: entrada da Magia Numeral
 var font := 0                    ## e fonte
 var launch: int:
@@ -49,6 +51,7 @@ var by_hand := true              ## a Compra espera por voce; nos roteiros antig
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
 var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
+var _chooses := true             ## e a de escolha de personagem, antes dela
 var _dresses := true             ## a tela de efeitos abre antes de cada partida
 var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
@@ -74,7 +77,7 @@ var points := [0, 0]
 const FOE_CARD := 78.0           ## largura da carta na mao da Besta, em pixels
 const FOE_Y := 700.0             ## e a altura dela na tela
 const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o giro de uma carta para a outra
-const SAVED := ["view", "foe", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by"]
+const SAVED := ["view", "me", "foe", "lots", "has_chosen", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by"]
 const SPELL_TEXT := {"Destruição de Reforço": ["Escolha um slot do oponente que ainda não lutou.", "O reforço dele é destruído."],
 		"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
 	"Benção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
@@ -180,7 +183,7 @@ func _ready() -> void:
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
 	foe = int(args.get("rival", 1 if foe_mago else foe))
-	me = foe if foe_mago else clampi(int(args.get("voce", 0)), 0, Kit.HEROES.size() - 1)
+	me = foe if foe_mago else clampi(int(args.get("voce", me)), 0, Kit.HEROES.size() - 1)
 	if not foe_mago:
 		if me == foe:  # os dois precisam ser diferentes
 			foe = 2 if me == 1 else 1
@@ -196,7 +199,8 @@ func _ready() -> void:
 		worn[5] = int(args.get("usos", worn[5]))
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
-	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo"]
+	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo", "escolha"]
+	_chooses = args.get("demo", "escolha") == "escolha" and not foe_mago and not args.has("voce")
 	if font > 0:
 		Kit.use_font(font)
 	var env := Environment.new()
@@ -255,15 +259,15 @@ func _ready() -> void:
 	_status("Compra")
 	_sync()
 	var title: Title
-	if not args.has("demo") or args["demo"] == "titulo":
+	if not args.has("demo") or args["demo"] == "titulo" or args.has("abertura"):
 		title = Title.new().setup(self, int(args.get("titulo", 0)))
 		add_child(title)
 	await fx.warm_up()
 	if title != null:
-		await title.play()  # Novo Jogo e Partida Rapida levam ao mesmo lugar ate as outras telas existirem
+		await title.play()  # Novo Jogo e Partida Rapida levam ao mesmo lugar: a escolha de personagem
 		title.queue_free()
 	await _dress()
-	if engine.state.players[1].character != Characters.IDS[foe] and not foe_mago:  # escolhido agora, na tela de efeitos
+	if not foe_mago and range(2).any(func(p: int) -> bool: return engine.state.players[p].character != Characters.IDS[role(p)]):  # escolhidos agora
 		_new_match()
 		_sync()
 	_draw_phase(0.8)
@@ -663,8 +667,13 @@ func _new_match() -> void:
 	points = [0, 0]
 
 
-## Antes da partida o jogador equipa os efeitos.
+## Antes da partida: quem joga contra quem, e depois os efeitos.
 func _dress() -> void:
+	if _chooses:
+		var choice := Choose.new().setup(self)
+		add_child(choice)
+		await choice.done
+		choice.queue_free()
 	if _dresses:
 		var screen := Gear.new().setup(self)
 		add_child(screen)
@@ -675,6 +684,50 @@ func _dress() -> void:
 ## Quem joga daquele lado, na ordem de Kit.HEROES.
 func role(side: int) -> int:
 	return me if side == 0 else 0 if foe_mago else foe
+
+
+## O que a tela de escolha decidiu. "them" negativo = aleatorio: ate o sorteio o outro lado fica sem nome e na cor do giz.
+func sit_down(who: int, them: int) -> void:
+	has_chosen = true
+	lots = them < 0
+	be(who)  # mesmo que seja o de antes: a tela de escolha usa a sua cor para lancar a carta do oponente
+	if lots:
+		if foe == me:
+			meet(_rivals()[0])
+		Kit.NAMES[1] = "?"
+		Kit.PRIMARY[1] = Kit.CREAM.darkened(0.35)
+		Kit.ACCENT[1] = Kit.CREAM
+	else:
+		foe = -1  # mesmo que seja o de antes: as cores podem ser as do sorteio
+		meet(them)
+	arena.tint()
+	_save()
+
+
+func _rivals() -> Array:
+	return range(Kit.HEROES.size()).filter(func(i: int) -> bool: return Choose.can_face(i) and i != me)
+
+
+## O aleatorio, na hora de a partida comecar.
+func draw_lots() -> void:
+	if lots:
+		foe = -1
+		meet(_rivals().pick_random())
+
+
+## Troca de personagem do seu lado: o nome e tudo o que tem a sua cor.
+func be(who: int) -> void:
+	var old: Color = Kit.TONES[me][1]
+	me = who
+	Kit.sit(0, who)
+	for p: Plate in ui.find_children("*", "Plate", true, false) + wound.find_children("*", "Plate", true, false):
+		if p.color == old:
+			p.color = Kit.ACCENT[0]
+			p.redo()
+	arena.tint()
+	for c: Card in get_tree().get_nodes_in_group("cards"):
+		if c.side == 0:
+			c.param("ink", Kit.ACCENT[0])
 
 
 ## Poe do outro lado da mesa quem voce vai enfrentar.
@@ -1731,6 +1784,7 @@ func _begin(action: Dictionary, magic: Card) -> bool:
 		return false
 	if magic.side == 1:
 		if not magic in monsters:
+			magic.id = int(engine.events[since].cards[0].id)
 			magic.become(engine.events[since].cards[0].label)
 		if menu.visible or glossary.visible:
 			_close_menus()  # voce pode precisar reagir

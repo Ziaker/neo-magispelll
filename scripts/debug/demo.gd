@@ -61,6 +61,7 @@ extends CanvasLayer
 ## demo=maratona turns=12          joga sozinho, ao acaso, para achar travamentos (rode com --headless)
 ## demo=coringa usos=0|1|2 modo=     a tela do Coringa; as opcoes estao em magias/ensaio_coringa.gd
 ## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
+## demo=escolha voce1=3 rival1=2 antes=  a tela de escolha, a de efeitos e a partida; as opcoes estao em magias/ensaio_escolha.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
@@ -2494,6 +2495,13 @@ func tiros() -> void:
 	finger.visible = false
 	await _until_strategy()
 	await load("res://scripts/debug/tiros/ensaio.gd").new().run(self)
+
+
+## A tela de escolha, a de efeitos e a partida que comeca com o que foi escolhido.
+func escolha() -> void:
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_escolha.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
 
 
 ## A Recuperacao Selvagem com a partida andando. Na dela quem escolhe as cartas e a IA, e depois ela joga uma das duas.

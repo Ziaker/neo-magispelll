@@ -4,6 +4,7 @@ extends Node
 ##   demo=seis voce=1 rival=3 qual=bj     J da Besta (bj), Q (bq) ou K (bk)
 ##   demo=seis voce=2 rival=1 qual=aj     J do Anjo (aj) ou K (ak)
 ##   demo=seis voce=3 rival=1 qual=mq     Q do Mosqueteiro
+##   demo=seis voce=0 vira=1 rival=3 qual=bj   o mesmo, com o personagem trocado antes da partida, como na tela de escolha
 ## "mostra" poe o dedo na tela e deixa so o uso, para o video.
 
 const LIMIT := 25.0
@@ -38,6 +39,8 @@ func setup(d: Demo) -> Node:
 	game.by_hand = key in ["bj", "aj"]
 	game.toss_by = 0
 	game.draw_by = 0
+	if d.args.has("vira"):  # voce=0 vira=1: comeca de Mago e troca de personagem como a tela de escolha faz
+		game.sit_down(int(d.args["vira"]), game.foe)
 	game.script_ranks = {"hold": true, "foe_hand": [3, 6, 4, 11, 2, 12, 7, 5], "hand": HANDS[key]}
 	return self
 

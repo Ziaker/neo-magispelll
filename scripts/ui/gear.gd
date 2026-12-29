@@ -131,6 +131,10 @@ func _ready() -> void:
 	var wide := names.map(func(t: String) -> float: return Kit.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x + 44.0)
 	var spare: float = (670.0 - 14.0 * (names.size() - 1) - wide.reduce(func(sum: float, w: float) -> float: return sum + w)) / names.size()
 	var x := 370.0
+	if game.lots:  # quem e, so se sabe na partida: nem o nome nem os efeitos dele aparecem
+		names = []
+		var drawn := _plate(_top, "Aleatório", Rect2(370, 28, 690, 84), 42, Kit.CREAM)
+		drawn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in names.size():  # cada nome na sua largura, e a fila inteira sempre no mesmo espaco
 		foes.append(_plate(_top, names[i], Rect2(x, 28, wide[i] + spare, 84), 42, Kit.TONES[i + 1][1]))
 		foes[i].pressed.connect(func() -> void: switch_foe(i + 1))
@@ -141,6 +145,7 @@ func _ready() -> void:
 		faces.append(_plate(_top, Kit.HEROES[_seated(i)], Rect2(560 + 250 * i, 140, 230, 84), 42, Kit.ACCENT[i]))
 		faces[i].pressed.connect(func() -> void: switch_hero(i))
 		faces[i].chosen = i == hero
+		faces[i].visible = i == 0 or not game.lots
 	go = _plate(_top, "Jogar", Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
 	go.pressed.connect(leave)
 	for c in CATS.size():
@@ -601,6 +606,7 @@ func leave() -> void:
 	if hero != back:
 		create_tween().tween_method(_turn_table, float(hero), 0.0, 0.25)
 	await game.fx.wait(0.30)
+	game.draw_lots()
 	_turn_table(0.0)
 	game.ui.visible = true
 	game.stand.visible = true
