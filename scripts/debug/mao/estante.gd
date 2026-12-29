@@ -162,6 +162,9 @@ func _turn(c: Card) -> void:
 func _back() -> void:
 	if turned != null and is_instance_valid(turned):
 		turned.param("blank", 0.0)
+		if _v > 0.5:  # na volta tambem: ela reabre de frente, sem girar por cima das outras
+			turned.quaternion = Quaternion.IDENTITY
+			turned.scale.x = 0.01
 		game._held.erase(turned)
 	turned = null
 	asking = false
