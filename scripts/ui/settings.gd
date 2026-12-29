@@ -9,7 +9,7 @@ const SECTIONS := [
 	{"name": "Idioma", "sign": "fala", "rows": [["language", "Idioma", "esc", Lang.NAMES]]},
 	{"name": "Som", "sign": "som", "rows": [["volume", "Volume", "regua", []], ["sound", "Som", "lig", []], ["vibration", "Vibração", "lig", []]]},
 	{"name": "Efeitos", "sign": "raio", "rows": [["shake", "Tremor", "lig", []], ["flash", "Clarão", "lig", []],
-		["particles", "Partículas", "lig", []], ["animations", "Animações", "lig", []]]},
+		["particles", "Partículas", "lig", []]]},
 	{"name": "Desempenho", "sign": "ponteiro", "rows": [["frames", "Quadros por segundo", "esc", ["30", "60"]], ["quality", "Qualidade", "esc", ["Baixa", "Média", "Alta"]]]},
 	{"name": "Partida", "sign": "carta", "rows": [["loss", "Perder vida", "esc", Wound.NAMES], ["reactions", "Reações", "esc", ["Não", "1", "2", "3"]],
 		["pause", "Pausa após magia", "esc", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]], ["toss_by", "Descarte", "esc", ["Tocar", "Arrastar"]],
@@ -184,7 +184,7 @@ func _shown(key: String) -> void:
 		"language":
 			_said = 2.6
 			game.enemy.act("laugh")
-		"shake", "flash", "particles", "animations", "sound", "vibration":
+		"shake", "flash", "particles", "sound", "vibration":
 			_blow()
 		"volume":
 			game.enemy.react()

@@ -149,7 +149,7 @@ const EN := {
 	"Quem é você?": "Who are you?", "Contra quem?": "Against whom?", "Oponente": "Opponent", "Aleatório": "Random",
 	# a tela de opcoes principal
 	"Idioma": "Language", "Som": "Sound", "Volume": "Volume", "Vibração": "Vibration", "Tremor": "Screen shake", "Clarão": "Flashes",
-	"Partículas": "Particles", "Animações": "Animations", "Desempenho": "Performance", "Quadros por segundo": "Frames per second",
+	"Partículas": "Particles", "Desempenho": "Performance", "Quadros por segundo": "Frames per second",
 	"Qualidade": "Quality", "Média": "Medium", "Partida": "Match", "Pausa após magia": "Pause after spell", "Ritmo": "Pace", "Escolher": "Choose",
 	"Estilos de efeito": "Effect styles", "Abrir": "Open", "Tutorial": "Tutorial", "Mão na mão": "Hands-on", "Assistir": "Watch",
 	"Desafios": "Challenges", "Ver": "Watch", "Voltar": "Back",
