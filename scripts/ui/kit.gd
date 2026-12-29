@@ -51,6 +51,8 @@ const SHADERS := {
 	"tampo": preload("res://shaders/tampo.gdshader"),
 	"apagado": preload("res://shaders/apagado.gdshader"),
 	"peca": preload("res://shaders/peca.gdshader"),
+	"letra": preload("res://shaders/letra.gdshader"),
+	"placar": preload("res://shaders/placar.gdshader"),
 }
 
 

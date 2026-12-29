@@ -44,7 +44,7 @@ O Neo já superou o original em imagem e perdeu quase tudo o que ficava em volta
 | Variantes | 5, escolhidas na tela | Reações no menu; Cartas Monstro sempre ligadas. Fusão, Towers e Spotlight não existem |
 | Personalização | Nenhuma | 8 abas de efeitos, todos liberados |
 | Regras e fichas | Sim | Só um Glossário de 8 palavras |
-| Fim de partida | Vitória, revanche e estatísticas | Um aviso de 2 segundos e volta à tela de efeitos |
+| Fim de partida | Vitória, revanche e estatísticas | Tela de fim com resumo, Revanche e volta ao título |
 | Som | 50 efeitos | 8 efeitos, sem música nem volume |
 
 ## O que falta para o duelo ficar completo
@@ -60,7 +60,7 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 **Controlar a partida**
 
 - Não há pausa, desistir, reiniciar nem voltar ao título. Pelo padrão do Godot, o botão Voltar do Android fecha o jogo.
-- Não há tela de vitória ou derrota. O som de vitória toca também quando a pessoa perde.
+- A tela de fim já existe (Mesa Erguida). Falta escolher o par de sons do fim.
 - Fechar o aplicativo perde a partida.
 
 **Entender o jogo**

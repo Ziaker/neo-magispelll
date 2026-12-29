@@ -53,7 +53,8 @@ var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
 var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
 var _chooses := true             ## e a de escolha de personagem, antes dela
-var _dresses := true             ## a tela de efeitos abre antes de cada partida
+var _dresses := true             ## a tela de efeitos abre antes da partida; a Revanche a pula
+var _ends := true                ## e a de fim, depois de cada uma
 var loss := 0                    ## versao de perder vida: 0 = o golpe proprio de quem bate
 var away := [1.15, 1.8]          ## distancia escolhida: a sua e a da Besta
 var rig := Rig.new()
@@ -209,6 +210,7 @@ func _ready() -> void:
 	numeral.entrance = entrance
 	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo", "escolha", "config"]
 	_chooses = args.get("demo", "escolha") == "escolha" and not foe_mago and not args.has("voce")
+	_ends = args.get("demo", "fim") == "fim"
 	if font > 0:
 		Kit.use_font(font)
 	var env := Environment.new()
@@ -3810,7 +3812,9 @@ func _lose_life(side: int) -> void:
 	if side == 1 and loss == 1 and not last:
 		enemy.mended()
 	_face(true)
-	if not (last and await enemy.finale(side)):
+	if last and _ends and engine.state.winner >= 0:
+		await fx.wait(0.25)  # o Venceu ou o Perdeu dele e na tela de fim
+	elif not (last and await enemy.finale(side)):
 		await fx.wait(1.5 if last else 0.25)
 
 
@@ -3858,9 +3862,10 @@ func _on_wound(side: int, last: bool) -> void:
 	lives[side] -= 1
 	_sync()
 	if last:
-		if side == 1:
+		if side == 1 and not _ends:  # com a tela de fim, ele toca quando a mesa trava
 			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
-		_say(Lang.say("%s vence o duelo!") % Lang.say(Kit.NAMES[1 - side]).capitalize(), 1 - side, 2.2)
+		if not _ends:  # a tela de fim ja diz
+			_say(Lang.say("%s vence o duelo!") % Lang.say(Kit.NAMES[1 - side]).capitalize(), 1 - side, 2.2)
 	else:
 		_say(Lang.say("%s perde 1 vida") % Lang.say(Kit.NAMES[side]).capitalize(), 1 - side, 1.1)
 
@@ -3885,10 +3890,40 @@ func _end_turn() -> void:
 				n.leave()  # as regras param na ultima vida, com a protecao ainda valendo
 		monsters.fill(null)
 		uses.clear()
-		await _dress()
-		_new_match()
+		if _ends:
+			await _finish()
+		else:
+			await _dress()
+			_new_match()
 	turn = engine.state.turn
 	_draw_phase(0.4)
+
+
+## A tela de fim: a Revanche comeca direto, contra o mesmo oponente e com os mesmos efeitos; a escolha de personagem
+## abre com a ultima escolha, e o titulo recomeca do inicio.
+func _finish() -> void:
+	var ending := Ending.new()
+	var next: int = await ending.open(self, engine.state.winner, Ending.summary(engine))
+	if next == Ending.REMATCH:
+		_new_match()
+		_status("Compra")
+		_sync()
+		await ending.close()
+		return
+	await ending.close()
+	if next == Ending.TITLE:
+		var title := Title.new().setup(self)
+		add_child(title)
+		await title.play()
+		title.queue_free()
+	else:  # a mesa volta do escuro, ja deitada
+		arena.visible = true
+		arena._mat.set_shader_parameter("focus", 0.0)
+		arena.dim(1.0, 0.45)
+	await _dress()
+	_new_match()
+	_status("Compra")
+	_sync()
 
 
 ## As que sobraram ocultas no campo dela vao abertas para o Cemiterio: as regras dizem agora quais eram.
