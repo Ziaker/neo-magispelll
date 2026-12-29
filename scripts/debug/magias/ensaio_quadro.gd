@@ -258,6 +258,8 @@ func _film() -> void:
 	say("Efeitos em vigor, no alto")
 	await wait(2.8)
 	say("Tocar no painel: as magias dos dois")
+	await wait(1.2)
+	say("")  # o quadro usa este lugar
 	await read("J")
 	await wait(2.2)
 	await read("N", 1)
