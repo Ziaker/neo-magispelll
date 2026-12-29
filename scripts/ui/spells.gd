@@ -172,8 +172,7 @@ func _step(delta: float) -> void:
 		game.stand.visible = not away
 		for c: Card in game.foe_hand:
 			c.visible = not away
-	if _k > 0.0 or game.journal.strip.modulate.a < 1.0:
-		game.journal.strip.modulate.a = 1.0 - _k
+	game.tabletop.badge.visible = _k == 0.0  # o "1º" fica por cima de tudo, e cairia numa carta do quadro
 	for c: Card in game.hand:
 		if _k > 0.0 or c.has_meta("quadro"):
 			c.param("dim", 0.85 * _k)
@@ -221,10 +220,10 @@ func _draw() -> void:
 	if not _idx.is_empty():
 		_drawn = _finish()
 		draw_mesh(_drawn, null)
-	if not game._fighting and (_k > 0.0 or not game.reading()):
+	if _k == 0.0 and not game._fighting and not game.reading():
 		for i in active.size():
 			var e: Dictionary = active[i]
-			var y := lerpf(332.0, 146.0, smoothstep(0.0, 1.0, _k)) + 48.0 * i  # abaixo do registro; no quadro, no lugar dele
+			var y := 332.0 + 48.0 * i  # abaixo do registro
 			var name := Lang.say(e.name)
 			_write("efeito%d" % i, name, Vector2(28, y), 38, Kit.ACCENT[e.who], INF, false, 10)
 			var x := 28.0 + _width(name, 38) + 16.0
