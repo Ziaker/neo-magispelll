@@ -217,7 +217,7 @@ func effect(title: String, said: Array = []) -> void:
 	cry.game = game
 	cry.mid_y = 1290.0
 	cry.side = side
-	cry.title = title
+	cry.title = Lang.say(title)
 	game.add_child(cry)
 	game.fx.sfx("phase-change", 1.1 if side == 0 else 0.8, -8.0)
 	cry.go("ink", 1.0, 0.60, Tween.TRANS_LINEAR)
@@ -225,7 +225,7 @@ func effect(title: String, said: Array = []) -> void:
 	if side == 1:
 		game.enemy.cast("numeral")
 	await wait(0.40)
-	var scene: Node = {"Visão Arcana": Vision, "Benção Eterna": Sun, "Munição Infinita": Drum, "Fúria Sanguinária": Saw}[title].new()
+	var scene: Node = {"Visão Arcana": Vision, "Bênção Eterna": Sun, "Munição Infinita": Drum, "Fúria Sanguinária": Saw}[title].new()
 	if scene is Drum:
 		await scene.count(self)
 	elif scene is Saw:

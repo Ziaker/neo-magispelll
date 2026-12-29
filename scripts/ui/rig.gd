@@ -74,7 +74,7 @@ func move(to: Transform3D, time: float, trans := Tween.TRANS_CUBIC, eased := Twe
 ## O tremor mais forte manda. E erratico: um sorteio novo a cada 1/40 de segundo, em tempo real. Na camera
 ## lenta ele continua vivo, so que menor.
 func shake(strength: float, time: float) -> void:
-	if strength >= _shake * _left / _shake_time:
+	if Prefs.shake and strength >= _shake * _left / _shake_time:
 		_shake = strength
 		_shake_time = time
 		_left = time

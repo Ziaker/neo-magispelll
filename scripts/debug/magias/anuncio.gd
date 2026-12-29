@@ -1,7 +1,7 @@
 extends RefCounted
 ## Protótipo. O anúncio das magias e dos efeitos de Monstro: a mesma sequência de main._announce, com os textos e as que não têm alvo.
 
-const TEXT := {"Benção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
+const TEXT := {"Bênção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
 		"Visão Celestial": ["Escolha uma carta oculta do oponente.", "Ela fica revelada. Se for J, Q, K ou Coringa, também trancada."],
 		"Reforço Angelical": ["Neste turno, você pode posicionar", "mais uma carta horizontal."],
 		"Proteção Divina": ["Escolha um slot seu.", "Neste turno, as magias do oponente não podem mirá-lo."],

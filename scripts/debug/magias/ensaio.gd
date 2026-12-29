@@ -515,7 +515,7 @@ func _faz_numeral() -> bool:
 	var volta := _evento(novos, "cards_returned")
 	_devolvidas = int(volta.cards.size()) if not volta.is_empty() else 0
 	demo.mark("efeito")
-	await game.numeral.play(A, _tres, "Benção Eterna")
+	await game.numeral.play(A, _tres, "Bênção Eterna")
 	return true
 
 

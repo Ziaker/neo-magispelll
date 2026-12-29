@@ -14,11 +14,11 @@ func _init() -> void:
 	display_name = "ANJO"
 	color = Color("e2b84a")
 	magic_phase = {CardData.JACK: Phase.DRAW, CardData.QUEEN: Phase.STRATEGY, CardData.KING: Phase.STRATEGY}
-	magic_name = {CardData.JACK: "Benção Divina", CardData.QUEEN: "Visão Celestial",
+	magic_name = {CardData.JACK: "Bênção Divina", CardData.QUEEN: "Visão Celestial",
 		CardData.KING: "Reforço Angelical"}
 	monster_name = "Proteção Divina"
 	monster_repeats = true
-	numeral_name = "Benção Eterna"
+	numeral_name = "Bênção Eterna"
 	numeral_value = 3
 
 

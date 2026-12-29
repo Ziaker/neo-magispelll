@@ -85,7 +85,7 @@ sons novos completam a mesma cobertura, de 3 fontes CC0 (2 já usadas acima):
   anjo-monster.ogg), então a Magia Numeral usa um tom ascendente deste
   pacote em vez de outro sino:
 
-    anjo-numeral.ogg   <- Audio/highUp.ogg   (Benção Eterna)
+    anjo-numeral.ogg   <- Audio/highUp.ogg   (Bênção Eterna)
 
 ---
 

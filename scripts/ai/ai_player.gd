@@ -86,7 +86,7 @@ func _decide_reaction() -> Dictionary:
 func _decide_draw() -> Dictionary:
 	var action := {}
 	match _me.character:
-		"anjo": action = _step("Benção Divina", _cast_if_legal(CardData.JACK, {}))
+		"anjo": action = _step("Bênção Divina", _cast_if_legal(CardData.JACK, {}))
 		"besta": action = _step("Recuperação Selvagem", _recover())
 	if action.is_empty():
 		action = _step("discard weak card", _discard_weak())
