@@ -86,7 +86,7 @@ func whole(me: int, foe: int, a: Dictionary) -> void:
 	if Kit.NAMES != [Kit.HEROES[me].to_upper(), Kit.HEROES[game.foe].to_upper()] or not game.ui.visible or not game.stand.visible or not game.arena._piles.size() == 4:
 		push_error("a mesa nao voltou: %s" % [Kit.NAMES])
 	var lost: Array = game.find_children("*", "Card", true, false) + game.arena.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.material_override in game.arena._piles)
-	lost = lost.filter(func(n: Node3D) -> bool: return not n.is_visible_in_tree())
+	lost = lost.filter(func(n: Node3D) -> bool: return not n.is_visible_in_tree() and not n in game.tabletop._layers)  # as do baralho somem conforme ele acaba
 	if not lost.is_empty():
 		push_error("ficou escondido: %s" % [lost.map(func(n: Node3D) -> Array: return [n, n.get_parent(), n.get("rank"), n.global_position])])
 	var plain: Array = game.ui.find_children("*", "Plate", true, false).filter(func(p: Plate) -> bool: return p.color in [Kit.TONES[0][1], Kit.TONES[1][1], Kit.TONES[2][1], Kit.TONES[3][1]] and not p.color in Kit.ACCENT)
