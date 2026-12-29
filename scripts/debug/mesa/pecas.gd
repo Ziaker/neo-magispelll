@@ -18,6 +18,7 @@ var _peek := false
 var _homes := {}
 var _tags: Array[MeshInstance3D] = []
 var _held := 0.0
+var _low := false
 
 
 func _piece(shape: int, half: Vector2, front := 0.2) -> MeshInstance3D:
@@ -38,11 +39,11 @@ func _piece(shape: int, half: Vector2, front := 0.2) -> MeshInstance3D:
 func build() -> void:
 	var up: Basis = Basis(Vector3.RIGHT, -deg_to_rad(Rig.seat[2] if not Rig.seat.is_empty() else 37.0) * 0.55)
 	for i in 2:
-		var half := Vector2(0.50, 0.42) if i == 0 else Vector2(0.50, 0.50)
+		var half := Vector2(0.43, 0.38) if i == 0 else Vector2(0.43, 0.48)
 		var sign_ := _piece(i, half)
-		sign_.transform = Transform3D(up, [Arena.DECK, Arena.GRAVE][i] + Vector3([-1.08, 1.08][i], half.y * 0.86, 0.10))
+		sign_.transform = Transform3D(up, [Arena.DECK, Arena.GRAVE][i] + Vector3([-0.99, 0.99][i], half.y * 0.86, 0.10))
 		_signs.append(sign_)
-		var l := letra(0.50, 0.80, 1.0, 0.35)
+		var l := letra(0.46, 0.68, 1.0, 0.35)
 		l.reparent(sign_, false)
 		l.position = Vector3(0, [0.0, -0.06][i], 0.01)
 		_nums.append(l)
@@ -55,9 +56,9 @@ func build() -> void:
 	_chip_num.position.z = 0.01
 	_chip.basis = up
 	_chip.visible = false
-	_says = letra(0.27, 2.9, 1.0)
+	_says = letra(0.28, 3.3, 1.0).wiped()
 	_says.basis = up
-	_hint = letra(0.20, 3.6, 1.35)
+	_hint = letra(0.21, 3.7, 1.35).wiped()
 	_hint.lay(Vector3(0, 0.02, 2.38))
 	_hint.write("Segure aqui para espiar as suas cartas", Kit.hot(0, 0.1), false)
 	_hint.goal = 0.0
@@ -83,14 +84,14 @@ func show_counts(_delta: float) -> void:
 
 
 func _seat(who: int) -> Vector3:
-	return Vector3(-1.72, CHIP * 0.85, 3.12) if who == 0 else Vector3(-1.62, CHIP * 0.85, -2.45)
+	return Vector3(-1.72, CHIP * 0.85, 3.12) if who == 0 else Vector3(-1.72, CHIP * 0.85, -2.45)
 
 
 func show_first(who: int, _picking: bool, bright: bool) -> void:
 	var delta := get_process_delta_time()
 	var spot: bool = who >= 0 and (who == 1 or not game.b_toss.visible and not game.casting.b_go.visible)
 	_chip.visible = spot and not _peek
-	_says.goal = 0.0 if not spot or _slide < 1.0 or _peek else 1.0 if bright else 0.75
+	_says.goal = 0.0 if not spot or _slide < 1.0 or _peek else 1.0 if bright else 0.88
 	if who < 0:
 		return
 	if who != _side:
@@ -107,8 +108,11 @@ func show_first(who: int, _picking: bool, bright: bool) -> void:
 	_chip.position = a.lerp(b, e) + Vector3(-0.35 * sin(PI * e), 0.30 * sin(PI * e), 0)
 	if bright:
 		_chip.position.y += 0.05 + 0.05 * sin(game._time * 5.0)
-	_says.write(first_line(who, bright), Kit.hot(who, 0.15), false)
-	_says.position = b + Vector3(CHIP + 0.18 + _says.size.x * 0.5, 0.0, 0.0)
+	_says.high = 0.28 if who == 0 else 0.48  # do lado de la tudo encolhe com a distancia
+	_chip.scale = Vector3.ONE * lerpf(1.0 if who == 1 else 1.3, 1.3 if who == 1 else 1.0, e)
+	var short: bool = who == 1 and not (bright and game.phase == game.Phase.PICK)  # a ficha ja esta na metade dele
+	_says.write("Escolhe primeiro" if short else first_line(who, bright), Kit.hot(who, 0.15), false)
+	_says.position = b + Vector3(CHIP * (1.3 if who == 1 else 1.0) + 0.16 + _says.size.x * 0.5, 0.0, 0.0)
 
 
 func show_slots(delta: float) -> void:
@@ -120,7 +124,7 @@ func show_slots(delta: float) -> void:
 			g[0].material_override.set_shader_parameter("shown", 1.0 if in_combat() else 0.45)
 			g[1].goal = 0.0 if not on else 1.0 if in_combat() else 0.45
 	var any: bool = [0, 1, 2].any(func(s: int) -> bool: return game.field[0][s] != null and game.field[0][s].is_in_group("field"))
-	_hint.goal = 0.7 if any and may_read() and strip_free() and not _peek and reader.held == null else 0.0
+	_hint.goal = 0.8 if any and may_read() and strip_free() and not _peek and reader.held == null else 0.0
 	# O dedo parado na beirada levanta as cartas.
 	if _pending and reader.held == null and grabs(_from) and game._held.is_empty() and may_read() and any and not game._acting and game._flying == 0:
 		_held += delta
@@ -153,10 +157,13 @@ func _rise() -> void:
 		var x := 540.0 + (s - 1) * 252.0
 		var d: float = game.HAND_DEPTH * 0.62
 		var unit := Rig.HALF * d / 540.0
-		var rows: Array = [[main, Vector2(x, 985), 0.0, 214.0]]
+		var rows: Array = [[main, Vector2(x, 1052), 0.0, 214.0]]
 		var over: Array[Card] = game.pile(0, s)
 		for i in over.size():
-			rows.append([over[i], Vector2(x, 1206 + 62 * i), PI * 0.5, 160.0])
+			if over.size() == 1:
+				rows.append([over[i], Vector2(x, 1273), PI * 0.5, 160.0])
+			else:  # em leque, com os numeros todos a vista e sem chegar ao seu painel
+				rows.append([over[i], Vector2(x, 1254 + 60 * i), -PI * 0.5, 118.0])
 		for i in rows.size():
 			var c: Card = rows[i][0]
 			_homes[c] = [c.global_transform, c.front, c.concealed]
@@ -167,7 +174,7 @@ func _rise() -> void:
 			_move(c, to, 0.22, 0.03 * s)
 		var it := sum(0, s)
 		var t := _tags[s]
-		t.transform = game.rig.goal * Transform3D(Basis(), game.rig.at(Vector2(x, 762), d))
+		t.transform = game.rig.goal * Transform3D(Basis(), game.rig.at(Vector2(x, 850), d))
 		t.high = 92.0 * unit
 		t.text = ""
 		t.write(number(it.total), tone(it), false)
@@ -275,11 +282,25 @@ func crew(c: Card, side: int, s: int) -> Array:
 	for i in range(1, all.size()):
 		if side == 1 and all[i].concealed:
 			continue
-		out.append([all[i], Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3.ONE * 214.0 * unit), game.rig.at(Vector2(262, 1406 + 168 * (i - 1)), d - 0.01 * i))])
+		out.append([all[i], Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3.ONE * _tall(all.size() - 1) * unit), game.rig.at(Vector2(262, _row(i - 1, all.size() - 1)), d - 0.01 * i))])
+	_low = out.size() > 1
 	return out
 
 
+## Os reforcos cabem todos inteiros entre a carta e o pe da tela.
+func _tall(n: int) -> float:
+	return minf(214.0, 600.0 / n - 12.0)
+
+
+func _row(i: int, n: int) -> float:
+	return 1299.0 + _tall(n) * 0.5 + (_tall(n) + 12.0) * i
+
+
 func reading(on: bool) -> void:
+	super(on)
+	if _low:  # com dois reforcos ou mais, a mao desce para dar lugar
+		create_tween().tween_property(game.holder, "position:y", -1.3 if on else 0.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_low = on
 	for b: CanvasItem in [game.panels[0], game.b_ready]:
 		b.create_tween().tween_property(b, "modulate:a", 0.0 if on else 1.0, 0.12)
 
@@ -288,9 +309,10 @@ func reading(on: bool) -> void:
 func account(r: Keywords, it: Dictionary, c: Card, _round: int) -> void:
 	var last := "?" if not it.known else number(it.total)
 	r.note(last, 210, Vector2(330, 505), tone(it), 0.24)
-	var place := Vector2(452, 730)
+	var place := Vector2(446, 730)
 	var held: bool = c == game.field[0][r._place_of(c)[1]] or c == game.field[1][r._place_of(c)[1]]
 	var extra := 0
+	var many: int = maxi(1, game.pile(r._place_of(c)[0], r._place_of(c)[1]).size())
 	for i in it.terms.size():
 		var t: Array = it.terms[i]
 		if i == 0:
@@ -300,11 +322,11 @@ func account(r: Keywords, it: Dictionary, c: Card, _round: int) -> void:
 		elif t[1].begins_with("reforço"):
 			if held:
 				var known: bool = t[0] != "+?"
-				r.note(t[0] if known else "reforço oculto  +?", 104 if known else 52, Vector2(492 if known else 330, 1406 + 168 * extra), t[2], 0.08 * i)
+				r.note(t[0] if known else "reforço oculto  +?", 104 if known else 52, Vector2(492 if known else 330, _row(extra, many)), t[2], 0.08 * i)
 			else:
 				r.note(t[0], 74, Vector2(150 + 150 * extra, 1360), t[2], 0.08 * i)
 			extra += 1
 		else:
 			r.note(t[0], 100, place, t[2], 0.08 * i)
-			r.note(t[1].replace("\n", " "), 28, place + Vector2(-8, 58), Kit.CREAM, 0.08 * i)
+			r.note(t[1].replace("\n", " "), 26, place + Vector2(0, 58), Kit.CREAM, 0.08 * i)
 			place.y += 128.0

@@ -3,6 +3,8 @@ extends Node
 ##   demo=mesa opcao=1 rival=1            para jogar com o dedo, contra a IA (voce= e rival= valem; compra=1 e descarte=1 tambem)
 ##   demo=mesa opcao=1 roteiro=video      o roteiro que mostra os seis itens, com voce primeiro e com o oponente primeiro
 ##   demo=mesa opcao=1 roteiro=casos      confere os numeros da tela com as regras em cada caso
+##   demo=mesa opcao=1 roteiro=cheia voce=2 rival=3   a mesa no caso mais apertado: tres reforcos, varios selos e o contador do Mosqueteiro
+##   demo=mesa opcao=1 roteiro=dedo       joga contra a IA so com toques de verdade na tela, como no celular (pode ser com --headless)
 ##   demo=mesa opcao=1 roteiro=maratona turns=12   joga sozinho, ao acaso, com toques longos no meio (rode com --headless)
 
 const NAMES := ["giz", "pecas", "debrucar"]
@@ -23,8 +25,8 @@ func run(d: Demo) -> void:
 	game.add_child(mesa)
 	mesa.run(d)
 	var script: String = d.args.get("roteiro", "")
-	mesa.set_process_unhandled_input(script == "")
-	mesa.set_process_input(script == "")
+	mesa.set_process_unhandled_input(script in ["", "dedo"])
+	mesa.set_process_input(script in ["", "dedo"])
 	if script == "":
 		if OS.has_feature("pc") and not d.args.has("grava"):
 			get_window().size = Vector2i(540, 960)
@@ -140,6 +142,40 @@ func unbury() -> void:
 	mesa.grave_count = 0
 
 
+## A sua mao passa a ser esta. Carta que esteja no Cemiterio troca de lugar com uma do baralho, nas regras e na tela.
+func my_hand(ranks: Array) -> void:
+	var st: MatchState = game.engine.state
+	for r: int in ranks:
+		var is_it := func(c: CardData) -> bool: return Card.face_of(c.rank, c.suit)[0] == r
+		if (st.deck + st.players[0].hand).filter(is_it).size() >= ranks.count(r):
+			continue
+		var gone: Array = st.discard.filter(is_it)
+		if gone.is_empty():
+			continue
+		var other: CardData = st.deck.pop_front()
+		st.deck.append(gone[0])
+		st.discard[st.discard.find(gone[0])] = other
+		for c: Card in game.grave:
+			if c.label == gone[0].label():
+				c.id = other.id
+				c.become(other.label())
+				c.conceal(false)
+	Demo.refill(game, ranks)
+
+
+## Joga ate o turno acabar.
+func finish(turn: int, s: int) -> void:
+	while game.turn == turn or game.phase == game.Phase.BUSY:
+		if game.phase == game.Phase.PICK:
+			await demo.wait(0.4)
+			if game._waiting():
+				await push(game.b_ready)
+			else:
+				await tap(at(0, s))
+		await get_tree().process_frame
+	await free_now()
+
+
 func deck_to(n: int) -> void:
 	var st: MatchState = game.engine.state
 	if st.deck.size() > n:
@@ -213,7 +249,7 @@ func video() -> void:
 	await until(game.Phase.DRAW)
 	await demo.wait(0.3)
 	# 1 e 4: duas saem para o Cemiterio, duas chegam do baralho
-	Demo.refill(game, [2, 6, 9, 3, 4, 10, 7, 5])
+	my_hand([2, 6, 9, 3, 4, 10, 7, 5])
 	await demo.wait(0.5)
 	demo.mark("descarta")
 	await tap(in_hand(10))
@@ -261,19 +297,13 @@ func video() -> void:
 	await until(game.Phase.PICK)
 	await demo.wait(0.7)
 	demo.mark("volta")  # 4: o Cemiterio passa de 20 e metade volta
-	bury(maxi(0, 17 - eng.state.discard.size()))
-	await tap(at(0, 2))  # slot vazio: vale 1
-	while game.turn == 1 or game.phase == game.Phase.BUSY:
-		if game.phase == game.Phase.PICK and game._waiting():
-			await demo.wait(0.4)
-			await push(game.b_ready)
-		await get_tree().process_frame
-	await free_now()
+	bury(maxi(0, 18 - eng.state.discard.size()))
+	await finish(1, 1)
 	await demo.wait(0.6)
 	same("depois da volta")
 	# turno 2: o oponente escolhe primeiro
 	demo.mark("turno2")
-	Demo.refill(game, [2, 7, 5, 4, 1, 8, 9, 3])
+	my_hand([2, 7, 5, 4, 1, 8, 9, 3])
 	await demo.wait(0.4)
 	eng.apply({"type": "ready", "player": 1, "value": true})
 	await push(game.b_ready)
@@ -297,16 +327,11 @@ func video() -> void:
 	await until(game.Phase.PICK)
 	await demo.wait(0.5)
 	await tap(at(0, 1))
-	while game.turn == 2 or game.phase == game.Phase.BUSY:
-		if game.phase == game.Phase.PICK:
-			await demo.wait(0.5)
-			await tap(at(0, 2))
-		await get_tree().process_frame
-	await free_now()
+	await finish(2, 2)
 	# 1: quase vazio, vazio e a volta de tudo
 	demo.mark("vazio")
 	eng.config.auto_shuffle = false
-	Demo.refill(game, [2, 7, 5, 10, 1, 11, 9, 3])
+	my_hand([2, 7, 5, 10, 1, 11, 9, 3])
 	deck_to(3)
 	await demo.wait(1.2)
 	for r: int in [10, 11, 1]:
@@ -323,6 +348,57 @@ func video() -> void:
 	await free_now()
 	await demo.wait(1.0)
 	same("depois da volta inteira")
+
+
+# ------------------------------------------------------------- a mesa apertada
+
+func cheia() -> void:
+	var st: MatchState = game.engine.state
+	await until(game.Phase.DRAW)
+	st.first_player = 1
+	st.players[1].spell_discards = [2, 1, 0]
+	st.players[0].ready = true
+	st.players[1].ready = false
+	game.engine.apply({"type": "ready", "player": 1, "value": true})
+	game._leave_draw()
+	await until(game.Phase.STRATEGY)
+	my_hand([2, 6, 9, 3])
+	for seat: Array in [[6, 0, 0, false], [9, 0, 1, true], [3, 0, 2, false], [8, 1, 0, true], [7, 1, 1, false], [5, 1, 2, true]]:
+		demo._seat(seat[0], seat[1], seat[2], seat[3])
+	for r: Array in [[0, 0, 4], [0, 2, 1], [1, 0, 2], [1, 2, 9]]:
+		demo._seat(r[2], r[0], r[1], r[0] == 1 and r[1] == 0, true)
+	for r: int in [3, 2]:  # mais dois no mesmo slot
+		var card: CardData = st.deck.filter(func(c: CardData) -> bool: return c.rank == r + 1)[0]
+		st.deck.erase(card)
+		st.players[0].field[0].horizontals.append(card)
+		var first: Card = game.extra[0][0]
+		var c := Card.new().setup(r, 0, 0)
+		game.add_child(c)
+		first.mates.append(c)
+		c.id = card.id
+		c.become(card.label())
+		c.conceal(true)
+		c.spot = Arena.slot_pos(0, 0)
+		var xf: Transform3D = game.slot_xf(0, 0, true)
+		xf.origin += Vector3(0, 0.03, 0.26) * first.mates.size()
+		c.global_transform = xf
+		c.lie_down(xf.origin.y)
+	bury(14)
+	st.players[0].protected_slots.append_array([0, 1])
+	st.players[0].field[1].main.transformed = 0
+	mark_card(0, 1, "besta", "mul", 2)
+	mark_card(0, 1, "mosqueteiro", "add", -3)
+	mark_card(0, 0, "mosqueteiro", "add", -2)
+	mark_card(1, 0, "besta", "mul", 2)
+	await demo.wait(0.8)
+	await free_now()
+	demo.mark("mesa")
+	await demo.wait(0.6)
+	demo.mark("gesto")
+	await peek(1.2)
+	for which: Array in [[0, 0], [0, 1], [1, 0], [1, 1], [1, 2]]:
+		demo.mark("le_%d_%d" % which)
+		await read(at(which[0], which[1]), 2.4)
 
 
 # --------------------------------------------------------------------- os casos
@@ -497,6 +573,90 @@ func check_sum(side: int, s: int, total: int, terms: Array) -> void:
 		need(it.total == game.engine.state.players[side].field[s].combat_value(), "a conta nao bate com o motor: %s" % it)
 
 
+# ---------------------------------------------------------------- toque de verdade
+
+func _event(p: Vector2, pressed: Variant) -> void:
+	var e: InputEventMouse = InputEventMouseMotion.new() if pressed == null else InputEventMouseButton.new()
+	e.position = p
+	if pressed != null:
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+	get_viewport().push_input(e, true)
+
+
+func _finger(from: Vector2, to: Vector2, before: float, after := 0.05) -> void:
+	_event(from, true)
+	await demo.wait(before)
+	for i in 12:
+		if from != to:
+			_event(from.lerp(to, (i + 1) / 12.0), null)
+			await get_tree().process_frame
+	await demo.wait(after)
+	_event(to, false)
+	await demo.wait(0.5)
+
+
+func dedo() -> void:
+	var eng: MatchEngine = game.engine
+	await until(game.Phase.DRAW)
+	_event(game.b_ready.get_global_rect().get_center(), true)
+	_event(game.b_ready.get_global_rect().get_center(), false)
+	while not (mesa.locked and game.phase == game.Phase.STRATEGY):
+		await get_tree().process_frame
+	need(mesa.locked, "sem anuncio")
+	var ready: bool = eng.state.players[0].ready
+	_event(game.b_ready.get_global_rect().get_center(), true)
+	_event(game.b_ready.get_global_rect().get_center(), false)
+	need(eng.state.players[0].ready == ready, "o Pronto passou por baixo do anuncio")
+	await free_now()
+	Demo.refill(game, [2, 6, 9, 3])
+	await demo.wait(0.6)
+	await free_now()
+	await _finger(in_hand(6), demo._slot_point(0) - game.lift(), 0.05)
+	await free_now()
+	need(not eng.state.players[0].field[0].is_empty(), "arrastar")
+	await _finger(in_hand(9), in_hand(9), 0.05)
+	await _finger(demo._slot_point(1), demo._slot_point(1), 0.05)
+	await free_now()
+	need(not eng.state.players[0].field[1].is_empty(), "tocar")
+	while eng.state.players[1].ready == false:  # ele joga ate ficar pronto
+		await get_tree().process_frame
+	await demo.wait(1.2)
+	await free_now()
+	_event(at(0, 1), true)
+	await demo.wait(1.0)
+	need(mesa.reader.held == game.field[0][1] and mesa.reader._notes.size() > 0, "segurar nao abriu a carta")
+	_event(at(0, 1), false)
+	await demo.wait(0.6)
+	need(game.field[0][1].concealed and mesa.reader.held == null, "a carta nao voltou")
+	await _finger(at(0, 1), at(0, 1), 0.05)
+	need(game.b_back.visible, "o toque nao abriu os botoes")
+	await _finger(Vector2(1000, 600), Vector2(1000, 600), 0.05)
+	if int(demo.args.get("opcao", 1)) == 3:
+		await _finger(Vector2(620, 1130), Vector2(620, 1330), 0.05)
+		need(mesa.leaning, "puxar nao aproximou")
+		await _finger(Vector2(620, 1300), Vector2(620, 1100), 0.05)
+		need(not mesa.leaning, "empurrar nao voltou")
+	if int(demo.args.get("opcao", 1)) == 2:
+		var p: Vector2 = game.rig.unproject_position(Vector3(0.9, 0, 2.5))
+		_event(p, true)
+		await demo.wait(0.7)
+		need(mesa._peek and not game.field[0][0].concealed, "segurar a beirada nao levantou")
+		_event(p, false)
+		await demo.wait(0.6)
+		need(not mesa._peek and game.field[0][0].concealed, "as cartas nao desceram")
+	_event(game.b_ready.get_global_rect().get_center(), true)
+	_event(game.b_ready.get_global_rect().get_center(), false)
+	await until(game.Phase.PICK)
+	_event(at(0, 0), true)
+	await demo.wait(0.9)
+	_event(at(0, 0), false)
+	await demo.wait(0.5)
+	need(eng.state.selection[0] == -1 and game.phase == game.Phase.PICK, "segurar escolheu a carta no Combate")
+	await _finger(at(0, 0), at(0, 0), 0.05)
+	need(game.phase != game.Phase.PICK or eng.state.combats > 0, "tocar nao escolheu")
+
+
 # ------------------------------------------------------------------ a maratona
 
 func maratona() -> void:
@@ -531,13 +691,18 @@ func _poke() -> void:
 
 func _watch() -> void:
 	var turns := 0
-	var worst := 0.0
+	var wrong := 0
 	while true:
 		await get_tree().process_frame
 		if mesa._calm > 0.4 and not mesa._back and mesa._queue.is_empty():
 			var st: MatchState = game.engine.state
 			if mesa.deck_count != st.deck.size() or mesa.grave_count != st.discard.size():
+				wrong += 1
+				if wrong < 4:
+					continue  # a jogada deste quadro ainda nao comecou a ser mostrada
 				push_error("contas: %d/%d e %d/%d" % [mesa.deck_count, st.deck.size(), mesa.grave_count, st.discard.size()])
+			else:
+				wrong = 0
 		if game.turn != turns:
 			turns = game.turn
 			print("MESA turno %d voltaram %d correcoes %d anuncios %d" % [turns, mesa.returned, mesa.fixes, mesa.announced.size()])

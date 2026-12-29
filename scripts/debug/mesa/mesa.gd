@@ -30,6 +30,7 @@ var _queue: Array[Dictionary] = []
 var _coming := 0               ## cartas que as regras ja puseram no baralho e a tela ainda nao
 var _back := false             ## a volta esta acontecendo
 var _calm := 0.0
+var _reading := false
 var _stalled := 0.0
 var _said := ""
 var _eater := Control.new()
@@ -81,10 +82,21 @@ func announce(_aviso: Control, _title: String, _phrase: String) -> void: pass
 func carry(_cards: Array[Card]) -> void: pass
 func account(_r: Keywords, _sum: Dictionary, _c: Card, _round: int) -> void: pass
 func crew(_c: Card, _side: int, _s: int) -> Array: return []
-func reading(_on: bool) -> void: pass
 func grabs(_p: Vector2) -> bool: return false          ## este ponto da mesa comeca o gesto da opcao?
 func gesture(_from: Vector2, _to: Vector2) -> bool: return false
 func gesture_end() -> void: pass
+
+
+## Lendo uma carta, o rosto dele sai de tras da conta.
+func reading(on: bool) -> void:
+	_reading = on
+	game.foe_tag.modulate.a = 0.0 if on else 1.0
+	if not on:
+		game.stand.visible = true
+	game.enemy.appear(not on)
+	if on:
+		await game.fx.wait(0.16)
+		game.stand.visible = not _reading  # nem um grao dele sobra
 
 
 # ------------------------------------------------------------------------ contas
@@ -169,12 +181,16 @@ func _process(delta: float) -> void:
 		return
 	if _engine != game.engine:
 		_meet()
-	for d: Dictionary in game._deals.values():
-		if not d.has("mesa"):  # sai de cima do monte, com a altura que ele tem
+	for c: Card in game._deals:
+		var d: Dictionary = game._deals[c]
+		if _back or not _queue.is_empty():  # primeiro as cartas voltam, depois saem do baralho
+			d.t0 += delta
+			c.visible = false
+			d.erase("mesa")
+		elif not d.has("mesa"):  # sai de cima do monte, com a altura que ele tem
 			d["mesa"] = true
+			c.visible = true
 			d.from = game.rig.goal.affine_inverse() * Transform3D(Basis(Card.lying(false)).scaled(Vector3.ONE * Arena.PILE), Arena.DECK + Vector3.UP * (_height(deck_count) + 0.02 * (d.n - d.o)))
-		if _back or not _queue.is_empty():
-			d.t0 += delta  # primeiro as cartas voltam, depois saem do baralho
 	_count(delta)
 	_phase()
 	var fighting: bool = game._fighting
@@ -216,21 +232,26 @@ func _count(delta: float) -> void:
 	for c: Variant in _landed.keys():
 		if not is_instance_valid(c):
 			_landed.erase(c)
-		elif not c in game.grave:  # saiu do monte por uma magia, ou foi para o fundo dele
+		elif not c in game.grave:
 			_landed.erase(c)
+			if not c.is_queued_for_deletion():  # uma magia a tirou do monte; a que so foi para o fundo dele continua contando
+				grave_count = maxi(0, grave_count - 1)
 	for c: Card in game.grave:
 		if not _landed.has(c) and c.is_in_group("field") and Vector2(c.global_position.x - Arena.GRAVE.x, c.global_position.z - Arena.GRAVE.z).length() < 0.15:
 			_landed[c] = true
 			grave_count += 1
 	_calm = _calm + delta if quiet() else 0.0
 	if not _back and not _queue.is_empty():
-		_stalled += delta
-		if grave_count >= _queue[0].rest + _queue[0].count or _calm > 0.0 or (_stalled > 0.7 and not game._deals.is_empty()):
+		_stalled = _stalled + delta if not game._deals.is_empty() else 0.0
+		# Nunca por cima do golpe: na hora calma, ou logo antes de as cartas da Compra sairem do baralho.
+		var buying: bool = not game._deals.is_empty() and not game._fighting
+		if _calm > 0.0 or buying and (grave_count >= _queue[0].rest + _queue[0].count or _stalled > 0.7):
 			_return(_queue.pop_front())
 	elif _queue.is_empty():
 		_stalled = 0.0
 	if _calm > 0.12 and not _back and _queue.is_empty() and grave_count != state().discard.size():
 		fixes += 1
+		print("ACERTO %d -> %d depois de %s" % [grave_count, state().discard.size(), game.engine.events.slice(-4).map(func(e: Dictionary) -> String: return e.type)])
 		grave_count = state().discard.size()
 	deck_count = maxi(0, state().deck.size() - _coming)
 
@@ -277,7 +298,7 @@ func _return(q: Dictionary) -> void:
 		c.conceal(true)
 		c.global_transform = Transform3D(Basis(Card.lying(true)).scaled(Vector3.ONE * Arena.PILE), Arena.GRAVE + Vector3.UP * 0.04)
 		out.push_front(c)
-	_fill_grave(q)
+	_fill_grave()
 	for c in out:
 		c.pick_up()
 		c.rest = 0.0
@@ -288,13 +309,13 @@ func _return(q: Dictionary) -> void:
 
 
 ## O monte continua com o que ficou nele de verdade.
-func _fill_grave(q: Dictionary) -> void:
+func _fill_grave() -> void:
 	var here: Array = game.grave.map(func(c: Card) -> String: return c.label)
 	var ids: Array = game.grave.map(func(c: Card) -> int: return c.id)
 	for card: CardData in state().discard:
-		if game.grave.size() >= mini(SEEN, q.rest):
+		if game.grave.size() >= mini(SEEN, state().discard.size()):
 			return
-		if not card.id in q.ids or card.id in ids or card.label() in here:
+		if card.id in ids or card.label() in here:
 			continue
 		var c := lay_grave(card)
 		game.grave.erase(c)
@@ -338,8 +359,8 @@ func deck_xf() -> Transform3D:
 # ---------------------------------------------------------------------- anuncios
 
 func _phase() -> void:
-	if locked or not game.ui.visible:
-		return
+	if locked or not game.ui.visible or _back or not _queue.is_empty():
+		return  # as cartas voltam ao baralho antes de a fase ser anunciada
 	var t: int = game.turn
 	if game.l_phase.text.ends_with("Compra") and state().phase == MatchState.Phase.DRAW and state().turn == t and _said != "c%d" % t:
 		_said = "c%d" % t

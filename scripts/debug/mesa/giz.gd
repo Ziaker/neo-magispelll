@@ -15,11 +15,11 @@ func build() -> void:
 	_grave = letra(0.46, 1.15, 1.6)
 	_deck.lay(Arena.DECK + Vector3(-1.10, 0.02, 0.02))
 	_grave.lay(Arena.GRAVE + Vector3(1.10, 0.02, 0.02))
-	_first = letra(0.27, 3.9, 1.35)
+	_first = letra(0.27, 3.9, 1.35).wiped()
 	for side in 2:
 		for s in 3:
-			_total[side].append(letra(0.40 if side == 0 else 0.50, 1.2, 1.35))
-			_line[side].append(letra(0.23 if side == 0 else 0.30, 1.32, 1.35))
+			_total[side].append(letra(0.40 if side == 0 else 0.56, 1.2, 1.35).wiped())
+			_line[side].append(letra(0.24 if side == 0 else 0.36, 1.32, 1.35).wiped())
 			var one := letra(0.62, 1.0, 1.3, 0.1)
 			one.lay(Arena.slot_pos(side, s))
 			one.write("1", Kit.hot(side, 0.35))
@@ -32,11 +32,11 @@ func show_counts(_delta: float) -> void:
 
 
 func show_first(who: int, _picking: bool, bright: bool) -> void:
-	_first.goal = 0.0 if who < 0 or game.b_toss.visible or game.casting.b_go.visible else 1.0 if bright else 0.72
+	_first.goal = 0.0 if who < 0 or game.b_toss.visible or game.casting.b_go.visible else 1.0 if bright else 0.85
 	if who < 0:
 		return
 	_first.lay(Vector3(0, 0.02, 3.17))  # abaixo da Magia Numeral pronta
-	_first.write(first_line(who, bright), Kit.hot(who, 0.15), false)
+	_first.write(first_line(who, bright), Kit.hot(who, 0.25), false)
 
 
 func show_slots(_delta: float) -> void:
@@ -63,14 +63,14 @@ func show_slots(_delta: float) -> void:
 			var x := Arena.slot_pos(side, s).x
 			big.goal = 1.0
 			big.write(number(it.total), tone(it))
-			small.goal = 0.0 if it.plain else 0.85
+			small.goal = 0.0 if it.plain or side == 0 and more > 0.3 else 0.85  # sem lugar para ela, fica so o total
 			small.write(line_of(it), Kit.CREAM, false)
 			if side == 0:
-				big.lay(Vector3(x, 0.02, (2.10 if not it.plain else 2.20) + more))
+				big.lay(Vector3(x, 0.02, minf((2.10 if not it.plain else 2.20) + more, 2.62)))
 				small.lay(Vector3(x, 0.02, 2.60 + more))
 			else:
-				big.lay(Vector3(x, 0.02, -2.22 - more))
-				small.lay(Vector3(x, 0.02, -2.95 - more))
+				big.lay(Vector3(x, 0.02, -2.18 - more))
+				small.lay(Vector3(x, 0.02, -3.02 - more))
 
 
 func announce(aviso: Control, title: String, phrase: String) -> void:

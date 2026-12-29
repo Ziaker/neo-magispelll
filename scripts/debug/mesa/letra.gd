@@ -13,6 +13,7 @@ var size := Vector2.ZERO       ## quanto ele ocupa, em metros
 var _now := 0.0
 var _pop := 1.0
 var _mat := ShaderMaterial.new()
+var _back: MeshInstance3D      ## o giz da mesa apagado atras do texto
 
 
 func setup(height: float, most := 9.0, stretch := 1.0, front := 0.3) -> MeshInstance3D:
@@ -24,6 +25,20 @@ func setup(height: float, most := 9.0, stretch := 1.0, front := 0.3) -> MeshInst
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
+	return self
+
+
+## Apaga o que esta atras, para a hachura da mesa nao atrapalhar a leitura.
+func wiped() -> MeshInstance3D:
+	_back = MeshInstance3D.new()
+	_back.mesh = QuadMesh.new()
+	_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/debug/mesa/apagado.gdshader")
+	m.render_priority = -1
+	_back.material_override = m
+	_back.position.z = -0.002
+	add_child(_back)
 	return self
 
 
@@ -56,6 +71,11 @@ func write(t: String, color: Color = ink, bounce := true) -> void:
 		k = wide / box.x
 	size = Vector2(box.x * k, k * _digit)
 	_fit = k
+	if _back != null:
+		var full := mesh.get_aabb()
+		_back.mesh.size = Vector2(full.size.x + 0.45, _digit * 1.75)
+		_back.position = Vector3(full.get_center().x, _digit * 0.45, -0.002)
+		_back.material_override.set_shader_parameter("quad", _back.mesh.size)
 	if bounce and _now > 0.0:
 		_pop = 1.35
 
@@ -68,5 +88,7 @@ func _process(delta: float) -> void:
 	_pop = move_toward(_pop, 1.0, delta * 2.2)
 	visible = _now > 0.01 and text != ""
 	scale = Vector3(_fit, _fit * tall, _fit) * _pop
+	if _back != null:
+		_back.material_override.set_shader_parameter("shown", _now)
 	_mat.set_shader_parameter("shown", 1.0 if goal > 0.0 else _now)
 	_mat.set_shader_parameter("ink", Color(ink.lerp(Kit.VOID, 1.0 - clampf(_now, 0.0, 1.0)), 1.0))

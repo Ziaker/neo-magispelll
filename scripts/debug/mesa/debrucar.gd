@@ -2,7 +2,7 @@ extends "res://scripts/debug/mesa/mesa.gd"
 ## Opcao 3, Debrucar: a mesa fica limpa, com plaquinhas pequenas so para o que se precisa ver sempre. Puxar a mesa para baixo com o dedo faz voce se
 ## debrucar sobre ela: o campo cresce, as suas cartas ocultas deixam ver o que sao e cada slot mostra a conta. Empurrar para cima volta.
 
-const NEAR := 5.72             ## distancia da camera ate o meio da mesa
+const NEAR := 6.25             ## distancia da camera ate o meio da mesa
 const TIP := 64.0              ## e a inclinacao, em graus
 
 var leaning := false
@@ -26,10 +26,12 @@ func _plate(fs: int) -> Plate:
 
 
 func build() -> void:
-	_deck = _plate(46)
-	_grave = _plate(46)
+	_deck = _plate(66)
+	_grave = _plate(66)
 	_tab = _plate(38)
-	_hint = _plate(32)
+	_hint = _plate(34)
+	for p: Plate in [_tab, _hint]:
+		p.material = game._cut  # as cartas que passam por aqui ficam na frente
 	_hint.color = Kit.ACCENT[0]
 	_hint.modulate.a = 0.0
 	for side in 2:
@@ -37,11 +39,21 @@ func build() -> void:
 			_worth[side].append(_plate(36))
 
 
+## O contador do Mosqueteiro mora na tela e, com a mesa mais perto, cairia em cima do monte.
+func _stack_up() -> void:
+	super()
+	if _went > 0.05 and game != null and is_instance_valid(game):
+		for r: Node3D in game.rounds:
+			r.visible = false
+
+
 func _px(p: Vector3) -> Vector2:
 	return game.rig.unproject_position(p)
 
 
 func _fade(p: Plate, on: bool, most := 1.0) -> void:
+	if reader.held != null:
+		most *= 0.18  # lendo uma carta, o resto recua com a mesa
 	p.modulate.a = move_toward(p.modulate.a, most if on and not game._fighting else 0.0, get_process_delta_time() / 0.16)
 	p.visible = p.modulate.a > 0.01
 
@@ -54,10 +66,10 @@ func show_counts(delta: float) -> void:
 		var p: Plate = [_deck, _grave][i]
 		var n: int = [deck_count, grave_count][i]
 		p.text = ["%d", "%d"][i] % n
-		var wide := 112.0
+		var wide := 124.0
 		var pile := _px([Arena.DECK, Arena.GRAVE][i])
 		var beside := Vector2(clampf(pile.x + [-135.0, 142.0][i], 8.0 + wide * 0.5, game.vs.x - 8.0 - wide * 0.5), pile.y - 28.0)
-		p.place(Rect2(beside.lerp(pile + Vector2(0, 40), smoothstep(0.0, 1.0, _went)) - Vector2(wide, 72) * 0.5, Vector2(wide, 72)))
+		p.place(Rect2(beside.lerp(pile + Vector2(0, 40), smoothstep(0.0, 1.0, _went)) - Vector2(wide, 78) * 0.5, Vector2(wide, 78)))
 		if n != _counts[i]:
 			if _counts[i] >= 0:
 				p.pop(1.18)
@@ -67,7 +79,7 @@ func show_counts(delta: float) -> void:
 
 ## Uma aba presa ao painel de quem escolhe primeiro.
 func show_first(who: int, _picking: bool, bright: bool) -> void:
-	_fade(_tab, who >= 0 and (who == 1 or strip_free() or game.b_back.visible), 1.0)
+	_fade(_tab, who >= 0 and (who == 1 or not game.casting.b_go.visible), 1.0)
 	if who < 0:
 		return
 	_tab.text = ("Sua vez: 1º a escolher" if who == 0 else "%s já escolheu" % Kit.NAMES[1].capitalize()) if bright and game.phase == game.Phase.PICK else "Escolhe primeiro"
@@ -93,12 +105,15 @@ func show_slots(_delta: float) -> void:
 			if is_empty(side, s):
 				on = true
 				p.text = "vale 1"
-				_put(p, _px(Arena.slot_pos(side, s)), 34)
+				p.color = Color(0, 0, 0, 0)  # so a letra: o tracejado do slot ja e a moldura
 				p.paper = 0.0
+				_put(p, _px(Arena.slot_pos(side, s)), 50 if leaning else 42)
+				p.modulate = Color(Kit.hot(side, 0.45), p.modulate.a)
 				_fade(p, true, 1.0 if in_combat() or leaning else 0.55)
 				continue
 			if c != null and leaning and _went > 0.7 and c.is_in_group("field"):
 				var it := sum(side, s)
+				p.modulate = Color(1, 1, 1, p.modulate.a)
 				if it.known:
 					on = true
 					p.paper = 0.94
@@ -106,19 +121,22 @@ func show_slots(_delta: float) -> void:
 					p.color = Kit.ACCENT[side] if tone(it) == Kit.CREAM else tone(it)
 					var more: int = maxi(0, game.pile(side, s).size() - 1)
 					var edge := 0.94 + 0.80 + 0.12 + 0.26 * more
-					_put(p, _px(Vector3(Arena.slot_pos(side, s).x, 0, edge * Arena.toward(side))) + Vector2(0, 30.0 * Arena.toward(side)), 40)
+					if Kit.FONT.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x > 168.0:
+						p.text = number(it.total)  # conta comprida nao cabe entre os vizinhos: ela esta em segurar a carta
+					_put(p, _px(Vector3(Arena.slot_pos(side, s).x, 0, edge * Arena.toward(side))) + Vector2(0, 30.0 * Arena.toward(side)), 52)
 			_fade(p, on)
 	var any: bool = [0, 1, 2].any(func(s: int) -> bool: return game.field[0][s] != null and game.field[0][s].is_in_group("field"))
 	_hint.text = "Empurre para voltar" if leaning else "Puxe a mesa para baixo"
-	_hint.place(Rect2(game.vs.x * 0.5 + 20.0, game.vs.y - game.PANEL - 66.0, 370, 56))
+	_hint.place(Rect2(game.vs.x * 0.5 + 20.0, game.vs.y - game.PANEL - 66.0, 372, 58))
 	_fade(_hint, any and may_read() and strip_free() and reader.held == null, 0.85)
 	_see_through(leaning)
 
 
 func _put(p: Plate, at: Vector2, fs: int) -> void:
 	p.font_size = fs
-	var wide := maxf(96.0, Kit.FONT.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 46.0)
-	p.place(Rect2(at - Vector2(wide, 58) * 0.5, Vector2(wide, 58)))
+	var wide := maxf(104.0, Kit.FONT.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 46.0)
+	wide = minf(wide, 212.0)
+	p.place(Rect2(at - Vector2(wide, 66) * 0.5, Vector2(wide, 66)))
 
 
 ## Debrucado, as suas ocultas mostram no verso o que tem na face, mais apagado: elas continuam ocultas para o outro.
@@ -142,7 +160,7 @@ func _back_of(c: Card, face: bool) -> void:
 	m.set_shader_parameter("cell", c._face if face else _seen_through[c])
 	m.set_shader_parameter("to_rank", c.copied - 1.0 - c.rank)
 	m.set_shader_parameter("base", c._face.y * Kit.ATLAS_COLS + c._face.x if face and c.copied > 0 else -1.0)
-	m.set_shader_parameter("ink", Kit.ACCENT[0].darkened(0.28) if face else Kit.ACCENT[0])
+	m.set_shader_parameter("ink", Kit.ACCENT[0].darkened(0.16) if face else Kit.ACCENT[0])
 
 
 func grabs(p: Vector2) -> bool:
@@ -164,7 +182,7 @@ func _lean() -> void:
 	leaning = true
 	game._close_choice()
 	var b := Basis(Vector3.RIGHT, -deg_to_rad(TIP))
-	game.rig.move(Transform3D(b, b * -game.rig.at(Vector2(540, 905), NEAR)), 0.42, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+	game.rig.move(Transform3D(b, b * -game.rig.at(Vector2(540, 845), NEAR)), 0.42, Tween.TRANS_CUBIC, Tween.EASE_OUT)
 	game.fx.sfx("card-play", 0.6, -10.0)
 
 
