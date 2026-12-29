@@ -38,6 +38,7 @@ func build() -> void:
 	game.ui.add_child(_badge)
 	game.ui.move_child(_badge, 0)
 	eye = Olho.new().make(0, 56.0)
+	eye.modulate.a = 0.0
 	game.ui.add_child(eye)
 	game.ui.move_child(eye, 0)
 	eye.pressed.connect(func() -> void:
