@@ -214,18 +214,3 @@ func _token(k: int, c: Rect2, mid: float) -> void:
 		write("", name, Vector2(x + w * 0.5, mid), a, Color(Kit.CREAM, 0.4) if stay == 0 else Kit.CREAM, self, INF, 0)
 	write("valor:%s" % name, many, Vector2(x + w + 3.0 + _width(many, b) * 0.5, mid + 4.0), b, Color.WHITE if less else color, self, INF, 0)
 
-
-## O Coringa nao tem letra: um gorro de bobo, com uma ponta em pe e duas que caem.
-func _jester(c: Vector2, r: float) -> void:
-	for way_ in [-1.0, 1.0, 0.0]:
-		var foot := Vector2(way_ * 0.32, 0.55)
-		var mid := Vector2(way_ * 0.95, -1.35 if way_ != 0.0 else -0.2)
-		var tip := Vector2(way_ * 1.15, 0.05 if way_ != 0.0 else -0.95)
-		var last := foot
-		for i in range(1, 9):
-			var u := i / 8.0
-			var at := foot.lerp(mid, u).lerp(mid.lerp(tip, u), u)
-			draw_line(c + last * r, c + at * r, Kit.CREAM, lerpf(0.52, 0.14, u) * r, true)
-			last = at
-		draw_circle(c + tip * r, 0.21 * r, Kit.CREAM)
-	draw_line(c + Vector2(-0.72, 0.85) * r, c + Vector2(0.72, 0.85) * r, Kit.CREAM, 0.20 * r, true)

@@ -1,6 +1,6 @@
 extends Node
 ## As tres propostas para a mao, numa partida de verdade.
-##   demo=mao opcao=1            Montes, para jogar com o dedo (2 = Estante, 3 = Regua); voce= e rival= escolhem os personagens
+##   demo=mao opcao=4            Lacos, para jogar com o dedo (5 = Lousa, 6 = Lupa; as primeiras: 1 = Montes, 2 = Estante, 3 = Regua); voce= e rival= escolhem os personagens
 ##   demo=mao opcao=1 modo=video   o roteiro que mostra os cinco itens
 ##   demo=mao opcao=1 modo=casos   um retrato de cada situacao, em debug/out/mao_<opcao>_<caso>.png
 ##   demo=mao opcao=1 modo=prova   compara a tela com as regras em todos os casos e prova os gestos (serve com --headless)
@@ -24,7 +24,7 @@ func open(d: Demo) -> void:
 	demo = d
 	game = d.game
 	mode = d.args.get("modo", "")
-	which = clampi(int(d.args.get("opcao", "1")), 1, 3)
+	which = clampi(int(d.args.get("opcao", "4")), 1, 6)
 	if not "way" in game:
 		_swap.call_deferred()
 		return
@@ -222,20 +222,74 @@ func check(where: String) -> void:
 	var stay := {}
 	for pair: Array in CONTAS.counts(me.hand.filter(func(card: CardData) -> bool: return not card.id in out).map(func(card: CardData) -> int: return CONTAS.key_of(card))):
 		stay[pair[0]] = pair[1]
-	for pair: Array in all:
-		var name := "valor:" + CONTAS.label(pair[0])
-		need(said.get(name) == "×%d" % stay.get(pair[0], 0), "%s: %s diz %s e as regras ×%d" % [where, name, said.get(name), stay.get(pair[0], 0)])
-	need(said.keys().filter(func(s: String) -> bool: return s.begins_with("valor:")).size() == all.size(), "%s: valores a mais na tela: %s" % [where, said])
+	if which <= 3:
+		for pair: Array in all:
+			var name := "valor:" + CONTAS.label(pair[0])
+			need(said.get(name) == "×%d" % stay.get(pair[0], 0), "%s: %s diz %s e as regras ×%d" % [where, name, said.get(name), stay.get(pair[0], 0)])
+		need(said.keys().filter(func(s: String) -> bool: return s.begins_with("valor:")).size() == all.size(), "%s: valores a mais na tela: %s" % [where, said])
+	else:
+		await _check_new(where, all, stay)
 	if state.phase == MatchState.Phase.DRAW:
 		need([said.get("feitos"), said.get("marcadas"), said.get("limite")] == [me.discards, out.size(), game.engine.config.discard_limit], "%s: descartes na tela %s" % [where, said])
 		need(said.get("descartes") == "%d/%d" % [me.discards, game.engine.config.discard_limit], "%s: descartes escritos %s" % [where, said.get("descartes")])
 	need(game.hand.size() == me.hand.size() and game.hand.all(func(c: Card) -> bool: return me.find_in_hand(c.id) != null and CONTAS.key(c) == CONTAS.key_of(me.find_in_hand(c.id))), "%s: a mao da tela nao e a das regras" % where)
 	if game.auto:
-		var keys: Array = game.hand.map(func(c: Card) -> int: return CONTAS.key(c))
+		var keys: Array = game.hand.map(func(c: Card) -> int: return CONTAS.key(c) + (2000 if which == 6 and c in game.marked else 0))  # na Lupa as que saem vao para a ponta
 		var sorted := keys.duplicate()
 		sorted.sort()
 		need(keys == sorted, "%s: fora de ordem %s" % [where, keys])
 	_inside(where)
+
+
+## Nas opcoes 4 a 6, carta sozinha nao leva numero. Nos Lacos ele esta sempre a vista; na Lousa, com ela aberta; na Lupa, na carta aberta.
+func _check_new(where: String, all: Array, stay: Dictionary) -> void:
+	if which == 5:
+		await _open_board()
+	for pair: Array in all:
+		var k: int = pair[0]
+		var name := "valor:" + CONTAS.label(k)
+		if which == 6:
+			if mode == "casos" or game.hand.size() < 2 or not game.marked.is_empty() or game.phase == game.Phase.BUSY:
+				continue
+			await _look_at(one(k))
+		var now: int = stay.get(k, 0)
+		var wants: Variant = null if pair[1] == 1 and now == 1 or which == 4 and now == 0 else "×%d" % now
+		if which == 4 and game.numeral.nines.any(func(c: Card) -> bool: return is_instance_valid(c) and CONTAS.key(c) == k):
+			continue  # as tres da Magia Numeral ja estao amarradas pela borda dela
+		need(way.said.get(name) == wants, "%s: %s diz %s e devia dizer %s" % [where, name, way.said.get(name), wants])
+		if which >= 5:
+			var real: int = game.engine.state.deck.filter(func(card: CardData) -> bool: return CONTAS.key_of(card) == k).size()
+			need(way.said.get("resta:" + CONTAS.label(k)) == str(real), "%s: restam %s de %s e nas regras %d" % [where, way.said.get("resta:" + CONTAS.label(k)), CONTAS.label(k), real])
+		if which == 6:
+			lift()
+			await wait(0.35)
+			need(way.asked == null and not way.sliding and game.dragging == null and game.selected == null and game.marked.is_empty(), "%s: a olhada deixou algo preso" % where)
+	if which == 5:
+		await tap(game.panels[0].position + Vector2(80, 40))
+		need(not way.open, "%s: a lousa nao fechou" % where)
+	if which == 6 and not game.marked.is_empty():
+		need(way.said.get("saem", "").ends_with(" %d" % game.marked.size()) or game.marked.size() == game.hand.size(), "%s: saem %s" % [where, way.said.get("saem")])
+
+
+func _open_board() -> void:
+	if not way.open:
+		await tap(game.panels[0].position + Vector2(80, 40))
+		await wait(0.2)
+	need(way.open, "a lousa nao abriu")
+
+
+## Corre o dedo ate a carta, sem parar antes: a Lupa.
+func _look_at(c: Card) -> void:
+	var i: int = game.hand.find(c)
+	var others := range(game.hand.size()).filter(func(j: int) -> bool: return j != i and not game.hand[j].raw_ace())
+	others.sort_custom(func(a: int, b: int) -> bool: return absi(a - i) < absi(b - i))
+	var other: int = others[0]
+	var x := func(j: int) -> float: return game.vs.x * 0.5 + way._rest[j] - way.CARD.x * 0.5 + 40.0
+	await glide(Vector2(x.call(other), game.vs.y - 150.0), 0.12)
+	_send(true)
+	await glide(Vector2(x.call(i), game.vs.y - 150.0), 0.12)
+	await wait(0.4)
+	need(way.asked != null and CONTAS.key(way.asked) == CONTAS.key(c), "a lupa nao parou na carta %s" % CONTAS.label(CONTAS.key(c)))
 
 
 ## Nada passa das bordas nem entra no painel, e cada carta tem por onde ser tocada.
@@ -258,11 +312,13 @@ func ask_all(where: String) -> void:
 	var keys := {}
 	for c: Card in game.hand:
 		keys[CONTAS.key(c)] = true
+	if which >= 5:
+		return  # ja foi conferido junto com os valores
 	if which == 1:
 		await touch(way.on_table(Arena.DECK))
 		await wait(0.5)
 	for k: int in keys:
-		if which == 2:
+		if which in [2, 4]:
 			await touch(at(one(k)))
 			await wait(0.95)
 		elif which == 3:
@@ -274,11 +330,11 @@ func ask_all(where: String) -> void:
 			await wait(0.15)
 		var real: int = game.engine.state.deck.filter(func(card: CardData) -> bool: return CONTAS.key_of(card) == (CONTAS.ACE if k == CONTAS.ACE else k)).size()
 		var says: Variant = way.said.get("resta:" + CONTAS.label(k))
-		if which == 2 and says == null:
+		if which in [2, 4] and says == null:
 			await wait(0.2)
 			says = way.said.get("resta:" + CONTAS.label(k))
 		need(says == str(real), "%s: restam %s de %s na tela e %d nas regras" % [where, says, CONTAS.label(k), real])
-		if which == 2:
+		if which in [2, 4]:
 			lift()
 			await wait(0.8)
 	if down:
@@ -315,7 +371,11 @@ func _cases() -> void:
 		var h: Array = HANDS[name]
 		await deal(h[0], h[1], h[2], h[3])
 		await check(name)
+		if which == 5:
+			await _open_board()
 		await _shot(name)
+		if which == 5:
+			await tap(game.panels[0].position + Vector2(80, 40))
 	if demo.args.has("so"):
 		return
 	await deal(HANDS.cheia[0])
@@ -327,6 +387,10 @@ func _cases() -> void:
 	game.engine.state.players[0].discards = 1
 	await wait(0.2)
 	await _shot("marcadas_e_feitas")
+	if which == 5:
+		await _open_board()
+		await _shot("sobra")
+		await tap(game.panels[0].position + Vector2(80, 40))
 	game.engine.state.players[0].discards = 0
 	game.unmark()
 	await wait(0.4)
@@ -345,6 +409,21 @@ func _cases() -> void:
 
 
 func _ask_shot() -> void:
+	if which >= 4:
+		if which == 4:
+			await touch(at(one(5)))
+		elif which == 5:
+			await _open_board()
+		else:
+			await _look_at(one(5))
+		await wait(0.9)
+		await _shot("baralho")
+		if which == 5:
+			await tap(game.panels[0].position + Vector2(80, 40))
+		else:
+			lift()
+		await wait(0.6)
+		return
 	await touch([Vector2.ZERO, way.on_table(Arena.DECK), at(one(5)), way._cell(1, 5).get_center() if which == 3 else Vector2.ZERO][which])
 	await wait(0.9)
 	await _shot("baralho")
@@ -360,7 +439,18 @@ func button() -> Vector2:
 
 
 func _toggle() -> void:
-	await tap(button())
+	if which == 5:
+		await _open_board()
+		await tap(way._button(1 if game.auto else 0).get_center())
+		await tap(game.panels[0].position + Vector2(80, 40))
+		await wait(0.3)
+	elif which >= 4 and game.auto:
+		game.set_auto(false)  # nestas o Manual comeca ao arrastar uma carta; _reorder prova o gesto
+		await wait(0.35)
+	elif which >= 4:
+		await tap(way._wheel())
+	else:
+		await tap(button())
 
 
 # -------------------------------------------------------------------------- prova
@@ -415,11 +505,11 @@ func _discard_and_new() -> void:
 	await calm()
 	need(game.engine.state.players[0].discards == 2, "o descarte nao saiu")
 	need(game.born.size() == 2, "%d cartas marcadas como novas, e chegaram 2" % game.born.size())
-	await check("depois do descarte")
-	await wait(2.6)
+	await wait(2.5)
 	need(game.born.size() == 2, "a marca da nova acabou cedo")
-	await wait(1.4)
-	need(game.born.is_empty(), "a marca da nova passou de 4 segundos")
+	await wait(0.7)
+	need(game.born.is_empty(), "a marca da nova passou de 3 segundos")
+	await check("depois do descarte")
 	# O limite do turno e o das regras.
 	for i in 3:
 		var free: Array = game.hand.filter(func(c: Card) -> bool: return not c in game.marked)
@@ -487,7 +577,7 @@ func _reorder() -> void:
 	need(game.auto, "nao voltou ao Auto")
 	await check("de volta ao auto")
 	# Uma carta com selo tambem muda de lugar.
-	if which == 2:
+	if which in [2, 4, 5, 6]:
 		await deal(HANDS.reveladas[0], HANDS.reveladas[1], HANDS.reveladas[2])
 		var tied: Card = game.hand[-1]
 		await _carry(tied)
@@ -504,7 +594,7 @@ func _carry(c: Card) -> void:
 			await touch(at(c))
 			await wait(0.1)
 			await glide(Vector2(150, spot.y), 0.8)
-		2:
+		2, 4, 5, 6:
 			await touch(at(c))
 			await wait(0.75)
 			await glide(Vector2(150, 1650.0 + game.vs.y - 1920.0), 0.8)
@@ -540,6 +630,24 @@ func _strategy_gestures() -> void:
 	await calm()
 	need(not game.engine.state.players[0].field[0].is_empty(), "tocar no slot nao jogou a carta")
 	await check("uma no campo")
+	# Devolvida a mao, ela nao e carta nova.
+	await tap(game.rig.unproject_position(Arena.slot_pos(0, 0)))
+	await wait(0.2)
+	await tap(game.b_back.position + game.b_back.size * 0.5)
+	await wait(0.8)
+	await calm()
+	need(c in game.hand and game.born.is_empty(), "a carta devolvida ganhou a marca de nova: %s" % game.born)
+	if which == 6:  # da lupa direto para a mesa
+		await _look_at(c)
+		await glide(game.rig.unproject_position(Arena.slot_pos(0, 0)), 0.5)
+		await wait(0.1)
+		lift()
+	else:
+		await tap(at(c))
+		await tap(game.rig.unproject_position(Arena.slot_pos(0, 0)))
+	await wait(0.5)
+	await calm()
+	need(not game.engine.state.players[0].field[0].is_empty(), "a carta nao voltou para o slot")
 	c = one(3)
 	await touch(at(c))
 	await glide(game.rig.unproject_position(Arena.slot_pos(0, 1)) - game.lift(), 0.45)
@@ -558,8 +666,8 @@ func _strategy_gestures() -> void:
 	lift()
 	await wait(1.0)
 	await calm()
-	await wait(0.8)
 	need(ace.copied == 8, "o As nao copiou o 8: %d" % ace.copied)
+	need(game.born.has(ace.id), "o As alterado nao ganhou a marca")
 	need(cards(8).size() == 3, "o As que vale 8 nao conta com os 8")
 	await check("As que vale 8")
 	await ask_all("As que vale 8")
@@ -570,7 +678,7 @@ func _strategy_gestures() -> void:
 	lift()
 	await wait(0.6)
 	need(game.keywords._open == null and game._held.is_empty(), "a explicacao nao fechou")
-	if which == 2:  # segurada e levada para cima, a carta ainda e jogada
+	if which in [2, 4, 5, 6]:  # segurada e levada para cima, a carta ainda e jogada
 		c = one(8, [ace])
 		if not c.revealed:
 			await touch(at(c))
@@ -617,9 +725,9 @@ func _video() -> void:
 	say("A mão se arruma sozinha")
 	await calm()
 	await wait(1.6)
-	say("Quantas de cada valor, e a mão com o limite")
+	say(["", "Quantas de cada valor, e a mão com o limite", "Quantas de cada valor, e a mão com o limite", "Quantas de cada valor, e a mão com o limite", "O laço amarra as iguais; a quantidade e o limite estão no painel", "A quantidade e o limite estão no painel", "A quantidade e o limite estão no painel"][which])
 	await wait(2.4)
-	say(["", "Segurar o baralho: quantas iguais ainda tem", "Segurar a carta: ela vira e diz quantas iguais restam", "Correr o dedo na régua: o baralho diz quantas restam"][which])
+	say(["", "Segurar o baralho: quantas iguais ainda tem", "Segurar a carta: ela vira e diz quantas iguais restam", "Correr o dedo na régua: o baralho diz quantas restam", "Segurar a carta: o laço diz quantas iguais restam", "Tocar no seu painel: sobe a lousa com tudo", "Correr o dedo pelas cartas: a lupa"][which])
 	await _film_ask()
 	say("Compra: marcadas, descartes do turno e o que sobra")
 	await wait(0.6)
@@ -627,13 +735,18 @@ func _video() -> void:
 		await tap(at(one(k)))
 		await wait(0.55)
 	await wait(1.6)
+	if which == 5:
+		say("A lousa mostra o que sobra")
+		await _open_board()
+		await wait(2.4)
+		await tap(game.panels[0].position + Vector2(80, 40))
 	stack([8, 0, 4])
 	await tap(game.b_toss.position + game.b_toss.size * 0.5)
-	say("A carta nova fica marcada por 4 segundos")
+	say("A carta nova fica marcada por %d segundos" % game.NEW)
 	await wait(0.4)
 	await calm()
 	await wait(4.6)
-	say(["", "Toque na roda: solta para arrumar com o dedo", "Segure e arraste: a ordem passa a ser a sua", "Manual: arraste o valor na régua"][which])
+	say(["", "Toque na roda: solta para arrumar com o dedo", "Segure e arraste: a ordem passa a ser a sua", "Manual: arraste o valor na régua", "Segure e arraste: a ordem passa a ser a sua", "Segure e arraste: a ordem passa a ser a sua", "Segure e arraste: a ordem passa a ser a sua"][which])
 	await wait(0.4)
 	await _carry(one(902))
 	await wait(1.0)
@@ -650,7 +763,14 @@ func _video() -> void:
 	await calm()
 	await wait(1.8)
 	say("De volta ao Auto")
-	await _toggle()
+	if which == 5:
+		await _open_board()
+		await wait(0.6)
+		await tap(way._button(0).get_center())
+		await wait(1.2)
+		await tap(game.panels[0].position + Vector2(80, 40))
+	else:
+		await _toggle()
 	await wait(1.6)
 	say("Na Estratégia: tocar e arrastar como sempre")
 	await tap(game.b_ready.position + game.b_ready.size * 0.5)
@@ -686,6 +806,23 @@ func _film_ask() -> void:
 				lift()
 				await wait(0.6)
 			return
+		4:
+			for k in [5, 902]:
+				await touch(at(one(k)), 0.6)
+				await wait(2.0)
+				lift()
+				await wait(0.6)
+			return
+		5:
+			await _open_board()
+			await wait(3.4)
+			await tap(game.panels[0].position + Vector2(80, 40))
+			return
+		6:
+			await touch(at(game.hand[0]), 0.6)
+			for i in [1, 3, 5, 6, 7]:
+				await glide(Vector2(game.vs.x * 0.5 + way._rest[i] - way.CARD.x * 0.5 + 45.0, game.vs.y - 130.0), 0.25)
+				await wait(0.85)
 		3:
 			var row: Array = way._keys()
 			await touch(way._cell(0, row.size()).get_center(), 0.6)
