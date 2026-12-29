@@ -306,7 +306,7 @@ func test_draw_limit() -> void:
 	act(e, 0, "draw", {"count": 99})
 	act(e, 1, "draw", {"count": 99})
 	ok(e.state.players[1].hand.size() == 4, "draw limit")
-	ok(e.state.players[0].hand.size() == 6, "Benção Eterna raises the draw limit per activation")
+	ok(e.state.players[0].hand.size() == 6, "Bênção Eterna raises the draw limit per activation")
 	ok(act(e, 1, "draw") == "draw_limit", "limit is per turn")
 
 
@@ -397,7 +397,7 @@ func test_numeral_common_rules() -> void:
 	ok(act(e, 0, "numeral") == "", "casts")
 	ok(e.state.turn == 2 and e.state.phase == Phase.DRAW, "combat is skipped")
 	ok(e.state.players[1].hand.size() == 3 and e.state.players[1].monster == null, "opponent's field and monster return")
-	ok(e.state.players[0].hand_limit() == 9, "Benção Eterna: +1 hand limit")
+	ok(e.state.players[0].hand_limit() == 9, "Bênção Eterna: +1 hand limit")
 	e = setup("anjo", "mago", {"phase": "strategy", "players": [{"hand": ["3", "3", "A=3"]}, {"hand": [], "monster": 3}]})
 	ok(act(e, 0, "numeral") == "" and e.state.players[1].hand.is_empty(), "ace counts; spent monster is discarded")
 
@@ -757,7 +757,7 @@ func test_anjo_numerals_only() -> void:
 		for event in match_runner.engine.events:
 			if event.type in ["magic_cast", "numeral_cast", "monster_activated"] and int(event.player) == 0:
 				cast[str(event.name)] = true
-	ok(cast.has("Benção Divina") and cast.has("Reforço Angelical") and cast.has("Benção Eterna"),
+	ok(cast.has("Bênção Divina") and cast.has("Reforço Angelical") and cast.has("Bênção Eterna"),
 		"the AI casts the Anjo's J, K and Magia Numeral over several seeds", cast.keys())
 	ok(cast.has("Visão Celestial") and cast.has("Proteção Divina"),
 		"the AI casts Visão Celestial and activates Proteção Divina over several seeds", cast.keys())

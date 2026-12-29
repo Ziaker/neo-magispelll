@@ -88,6 +88,7 @@ func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
 	if muted:
 		return
 	var p := AudioStreamPlayer.new()
+	p.bus = Prefs.BUS
 	p.stream = SOUNDS[name]
 	p.pitch_scale = pitch
 	p.volume_db = db
@@ -111,6 +112,8 @@ func _mesh(shape: Mesh, mat: Material, xf := Transform3D()) -> MeshInstance3D:
 
 ## Lascas de giz. "params" vai direto para o shader spark: from, to, sweep, aim, speed...
 func sparks(count: int, ink: Color, params: Dictionary) -> void:
+	if not Prefs.particles:
+		return
 	params["ink"] = ink
 	if not params.has("to"):
 		params["to"] = params["from"]
@@ -193,6 +196,8 @@ func aim_focus(at: Vector3) -> void:
 
 ## Quadro de impacto: o vazio vira cor e o desenho vira preto por um instante.
 func invert(ink: Color, seconds: float) -> void:
+	if not Prefs.flash:
+		return
 	_invert.material.set_shader_parameter("ink", ink)
 	_invert.visible = true
 	await get_tree().create_timer(seconds, true, false, true).timeout

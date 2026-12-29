@@ -25,6 +25,7 @@ const SHADERS := {
 	"card": preload("res://shaders/card.gdshader"),
 	"icon": preload("res://shaders/icon.gdshader"),
 	"besta": preload("res://shaders/besta.gdshader"),
+	"mago": preload("res://shaders/mago.gdshader"),
 	"anjo": preload("res://shaders/anjo.gdshader"),
 	"mosqueteiro": preload("res://shaders/mosqueteiro.gdshader"),
 	"spark": preload("res://shaders/spark.gdshader"),

@@ -1,13 +1,13 @@
 class_name Title
 extends CanvasLayer
 ## A tela de titulo: um oponente sorteado aparece no escuro, a mesa se desenha e os dois botoes sao cartas na sua mao.
-## A tocada voa para a mesa com o Giro. O nome tem um L por personagem de Kit.HEROES, na cor dele.
+## A tocada voa para a mesa com o Giro. A engrenagem no canto abre as opcoes (settings.gd). O nome tem um L por personagem de Kit.HEROES, na cor dele.
 
 signal chosen(which: int)        ## 0 = Novo Jogo, 1 = Partida Rapida
 
 const WORD := "MAGISPE"
 const HAND := preload("res://assets/fonts/Giz.ttf")  ## o nome e sempre a giz, qualquer que seja a fonte equipada
-const FACES := 67                ## lugar das duas cartas na folha
+const FACES := 67                ## lugar das duas cartas na folha; as duas em ingles vem logo depois
 const WIDE := 960.0              ## largura do nome
 const BASE := 330.0              ## e a linha em que ele se apoia
 const STEM := 0.76               ## altura da haste do L, em tamanhos de fonte
@@ -21,10 +21,13 @@ const READY := 2.75              ## e em que as duas ja respondem
 
 var game: Node3D
 var cards: Array[Card] = []
+var settings: Settings
+var away := 0.0                  ## 1 = as opcoes abertas: o nome apagado e as cartas abaixo da tela
 var t := -1.0                    ## negativo: ainda nao comecou
 var _left := INF                 ## instante do toque
 var _other := -1                 ## a carta que nao foi tocada
 var _foe := 1                    ## quem estava do outro lado antes do sorteio
+var _drawn := 1                  ## o sorteado, enquanto a tela de estilos usa a mesa
 var _hold := Control.new()       ## segura todo toque
 var _page := Control.new()       ## a tela de 1080 x 1920 dentro da de verdade
 var _logo: Array[Chalk] = []
@@ -99,13 +102,15 @@ func _ready() -> void:
 	add_child(_page)
 	_write()
 	for i in 2:
-		var c := Card.new().setup(FACES - 65 + i, 5, 0)
+		var c := Card.new().setup(FACES - 65 + i + 2 * Lang.now(), 5, 0)
 		c.rank = 9  # bate na mesa com a forca de um 10
 		c.revealed = true
 		c.param("ink", Kit.CREAM)
 		c.visible = false
 		game.add_child(c)
 		cards.append(c)
+	settings = Settings.new().setup(self)
+	add_child(settings)
 	get_viewport().size_changed.connect(_place)
 	_place()
 
@@ -159,6 +164,7 @@ func _process(delta: float) -> void:
 	game.arena.visible = t > 0.70
 	_light(smoothstep(0.70, 1.50, t))
 	var gone := smoothstep(0.75, 1.15, t - _left)
+	_page.modulate.a = 1.0 - smoothstep(0.0, 0.5, away)
 	for i in _logo.size():
 		_logo[i].draw_to(clampf((t - 1.0) / 0.60, 0.0, 1.0) if i == 0 else clampf((t - 1.60 - i * _beat) / 0.14, 0.0, 1.0))
 		_logo[i].fade_to(gone)
@@ -184,6 +190,7 @@ func _in_hand(i: int) -> Transform3D:
 	var way := -1.0 if i == 0 else 1.0
 	var px := Vector2(540.0 + way * lerpf(120.0, 222.0, e), lerpf(2620.0, 1590.0, e) + sin(t * 1.6 + i * 1.4) * 7.0 * smoothstep(0.5, 1.4, s))
 	px.y += 1250.0 * pow(clampf((t - _left) / 0.40, 0.0, 1.0), 2.0)
+	px.y += 1250.0 * smoothstep(0.0, 0.6, away)
 	var turn := Basis(Vector3.BACK, -way * (0.075 + 0.5 * (1.0 - e)))
 	return Transform3D(turn * Basis.from_scale(Vector3.ONE * CARD * Rig.HALF * DEPTH / 540.0), game.rig.at(px, DEPTH))
 
@@ -202,7 +209,7 @@ func _touch(e: InputEvent) -> void:
 
 
 func choose(which: int) -> void:
-	if t < READY or _left < INF:
+	if not waiting() or away > 0.0:
 		return
 	_left = t
 	_other = 1 - which
@@ -223,6 +230,51 @@ func choose(which: int) -> void:
 	await game.fx.wait(0.32)
 	_restore()
 	chosen.emit(which)
+
+
+## As duas cartas na mao, a espera de um toque.
+func waiting() -> bool:
+	return t >= READY and _left == INF
+
+
+## Quanto a engrenagem aparece: chega com as cartas e sai com a escolhida.
+func ready_for_gear() -> float:
+	return smoothstep(DEAL, READY, t) * (1.0 - smoothstep(0.0, 0.40, t - _left))
+
+
+## Quem voce vai enfrentar de verdade; o do titulo e so um sorteio.
+func rival() -> int:
+	return _foe
+
+
+## O idioma mudou: as palavras desenhadas nas duas cartas tambem.
+func relabel() -> void:
+	for i in 2:
+		var index := FACES + i + 2 * Lang.now()
+		cards[i].param("cell", Vector2(index % Kit.ATLAS_COLS, index / Kit.ATLAS_COLS))
+
+
+## A tela de estilos usa a mesa: ela volta a ser a da partida, com o seu oponente, e depois o sorteado retorna.
+func lend(on: bool) -> void:
+	set_process(not on)
+	visible = not on
+	for c: Card in get_tree().get_nodes_in_group("cards"):
+		c.visible = on and not c in cards
+	if on:
+		_drawn = game.foe
+		game.meet(_foe)
+		game.stand.global_transform = game._stand_xf()
+		game._give_room(true)
+		game.enemy.appear(true, 0.01)
+		if game.lots:
+			game.sit_down(game.me, -1)  # aleatorio: la ele tambem fica sem nome
+		return
+	_foe = game.foe
+	game.meet(_drawn)
+	game.ui.visible = false
+	game.enemy._reveal = 0.0
+	game.enemy._param("reveal", 0.0)
+	game.enemy.appear(true, 0.30)
 
 
 func _restore() -> void:

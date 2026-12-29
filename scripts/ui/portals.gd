@@ -1,6 +1,6 @@
 class_name Portals
 extends AngelFx
-## Benção Divina (J), dois portais: o J vira duas argolas de giz. Uma pousa no baralho e o Ás sobe por dentro dela; a outra
+## Bênção Divina (J), dois portais: o J vira duas argolas de giz. Uma pousa no baralho e o Ás sobe por dentro dela; a outra
 ## o devolve acima da mão de quem usou, e ele desce como pluma. No Anjo quem devolve a carta é a auréola dele, no gesto.
 
 const LAID := 0.60                     ## o J reaparece no Cemitério
