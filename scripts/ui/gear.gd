@@ -23,6 +23,8 @@ const STRIKES := preload("res://assets/cards/golpes.png")  ## os desenhos dos go
 const SPELLS := preload("res://assets/cards/magias.png")   ## e os das magias: os de Swap.OWN, um personagem depois do outro
 const TOSSES := preload("res://assets/cards/descartes.png")  ## e os dos descartes, na ordem de CATS
 const COUNTS := preload("res://assets/cards/contagem.png")  ## e os da contagem do Coringa, na ordem de Uses
+const ENGLISH := "res://assets/cards/%s_en.png"             ## as mesmas folhas com o nome em ingles: tools/ingles/folhas.py
+const FIRST := 55                ## a primeira opcao da folha de cartas; em ingles elas tem fileira propria
 const RAGES := ["Cisão", "Rugido"]   ## o Monstro da Besta divide a aba Magia com o Q dela: um de cada fica equipado
 const RAGE := 6                       ## o lugar dele em game.gear
 const TAB := Vector2(1046.0 / 4.0, 88.0)  ## de uma aba a outra: duas fileiras de quatro, para os nomes caberem grandes
@@ -48,6 +50,7 @@ var showing := false                  ## uma demonstracao esta na mesa
 var _again := false                   ## escolheram outra enquanto isso
 var _stale := false                   ## e esta ja nao e de quem esta na tela
 var _leaving := false
+var _leaves := "Jogar"
 var _hold := Control.new()            ## segura todo toque que nao for de um botao
 var _top := Control.new()
 var _low := Control.new()
@@ -71,10 +74,11 @@ class Word extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var w := Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var said := Lang.say(text)
+		var w := Kit.FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var fit := floori(fs * minf(1.0, room / maxf(w, 1.0)))
-		w = Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x
-		draw_string(Kit.FONT, Vector2(-w * 0.5, fit * 0.33), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit, ink)
+		w = Kit.FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x
+		draw_string(Kit.FONT, Vector2(-w * 0.5, fit * 0.33), said, HORIZONTAL_ALIGNMENT_LEFT, -1, fit, ink)
 
 
 ## Uma opcao: um desenho da folha de cartas, dos golpes ou das magias.
@@ -108,7 +112,9 @@ class Tile extends Control:
 		draw_texture_rect_region(sheet, Rect2(Vector2.ZERO, size), Rect2(cell * one, one))
 
 
-func setup(main: Node3D) -> Gear:
+## "leaves" e a palavra do botao que sai daqui.
+func setup(main: Node3D, leaves := "Jogar") -> Gear:
+	_leaves = leaves
 	game = main
 	layer = 2
 	hero = 1 if game.foe_mago else 0
@@ -128,7 +134,7 @@ func _ready() -> void:
 	_word(_top, "Contra", Vector2(170, 70), 76, Kit.CREAM)
 	_word(_top, "Efeitos", Vector2(170, 182), 76, Kit.CREAM)
 	var names := Kit.HEROES.slice(1)
-	var wide := names.map(func(t: String) -> float: return Kit.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x + 44.0)
+	var wide := names.map(func(t: String) -> float: return Kit.FONT.get_string_size(Lang.say(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x + 44.0)
 	var spare: float = (670.0 - 14.0 * (names.size() - 1) - wide.reduce(func(sum: float, w: float) -> float: return sum + w)) / names.size()
 	var x := 370.0
 	if game.lots:  # quem e, so se sabe na partida: nem o nome nem os efeitos dele aparecem
@@ -146,7 +152,7 @@ func _ready() -> void:
 		faces[i].pressed.connect(func() -> void: switch_hero(i))
 		faces[i].chosen = i == hero
 		faces[i].visible = i == 0 or not game.lots
-	go = _plate(_top, "Jogar", Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
+	go = _plate(_top, _leaves, Rect2(20, 262, 1040, 104), 56, Kit.CREAM)
 	go.pressed.connect(leave)
 	for c in CATS.size():
 		var at := Vector2(20, TABS_TOP) + TAB * Vector2(c % 4, c / 4)
@@ -264,8 +270,12 @@ func open(c: int, anim := true) -> void:
 		t.queue_free()
 	tiles.clear()
 	var all := choices(c)
+	var own := {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}
+	var sheet: Texture2D = own.get(c)
+	if Lang.now() == 1:
+		sheet = load(ENGLISH % {STRIKE: "golpes", SPELL: "magias", TOSS: "descartes", USES: "contagem"}.get(c, "lancamentos"))
 	for i in all.size():
-		var t := Tile.new().make(all[i][1], SIDE, ink(c), on(c, i), {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}.get(c))
+		var t := Tile.new().make(all[i][1] - (FIRST if sheet != null and not c in own else 0), SIDE, ink(c), on(c, i), sheet)
 		_low.add_child(t)
 		tiles.append(t)
 	_tell()

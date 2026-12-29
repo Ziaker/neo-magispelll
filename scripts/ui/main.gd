@@ -80,7 +80,7 @@ const FOE_FAN := Vector2(207.0, 0.105)  ## leque fechado: raio, em pixels, e o g
 const SAVED := ["view", "me", "foe", "lots", "has_chosen", "gear", "entrance", "font", "loss", "away", "reactions", "pause", "pace", "only_seen", "toss_by", "draw_by"]
 const SPELL_TEXT := {"Destruição de Reforço": ["Escolha um slot do oponente que ainda não lutou.", "O reforço dele é destruído."],
 		"Revelação Forçada": ["Escolha 1 carta da mão do oponente.", "Se estiver oculta, ela é revelada.", "Se já estiver revelada, ela é descartada."],
-	"Benção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
+	"Bênção Divina": ["Busque um Ás no baralho.", "Ele vai para a sua mão."],
 	"Reforço Angelical": ["Neste turno, você pode posicionar", "mais uma carta horizontal."],
 	"Visão Celestial": ["Escolha uma carta oculta do oponente.", "Ela fica revelada. Se for J, Q, K ou Coringa, também trancada."],
 	"Recuperação Selvagem": ["Pegue até 2 numerais do Cemitério."],
@@ -154,6 +154,7 @@ var b_back: Plate
 var b_swap: Plate
 var b_toss: Plate               ## Descartar, enquanto ha cartas escolhidas na Compra
 var l_phase: Plate
+var _phase_name := ""            ## como esta no codigo, para reescrever quando o idioma muda
 var toast: Plate
 var foe_tag: Plate               ## "Pronta", ao lado do leque da Besta
 var _foe_ready := false          ## ela ja bateu na mesa e espera o combate
@@ -178,6 +179,7 @@ func _ready() -> void:
 	by_hand = _saves or args.has("mao")
 	toss_by = int(args.get("descarte", 0))
 	draw_by = int(args.get("compra", 0))
+	Prefs.start(_saves and not args.has("voce") and not args.has("idioma"), get_viewport(), args.get("idioma", ""))
 	if _saves:
 		_load()
 	view = int(args.get("view", view)) as View
@@ -199,7 +201,7 @@ func _ready() -> void:
 		worn[5] = int(args.get("usos", worn[5]))
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
-	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo", "escolha"]
+	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo", "escolha", "config"]
 	_chooses = args.get("demo", "escolha") == "escolha" and not foe_mago and not args.has("voce")
 	if font > 0:
 		Kit.use_font(font)
@@ -259,7 +261,7 @@ func _ready() -> void:
 	_status("Compra")
 	_sync()
 	var title: Title
-	if not args.has("demo") or args["demo"] == "titulo" or args.has("abertura"):
+	if not args.has("demo") or args["demo"] in ["titulo", "config"] or args.has("abertura"):
 		title = Title.new().setup(self, int(args.get("titulo", 0)))
 		add_child(title)
 	await fx.warm_up()
@@ -573,12 +575,13 @@ func _show_options() -> void:
 	menu.show_values([view, launch, landing, loss, reactions, pause, toss_by, draw_by], away)
 
 
-func _save() -> void:
+## No titulo o oponente na mesa e so um sorteio: "rival" diz quem e o de verdade.
+func _save(rival := foe) -> void:
 	if not _saves:
 		return
 	var file := ConfigFile.new()
 	for k in SAVED:
-		file.set_value("opcoes", k, get(k))
+		file.set_value("opcoes", k, rival if k == "foe" else get(k))
 	file.save(SAVE)
 
 
@@ -604,7 +607,8 @@ func pick_versions(new_launch: int, new_landing: int, both := false) -> void:
 
 
 func _status(name: String) -> void:
-	l_phase.text = "Turno %d · %s" % [turn, name]
+	_phase_name = name
+	l_phase.text = Lang.say("Turno %d · %s") % [turn, Lang.say(name)]
 
 
 func _sync() -> void:
@@ -910,7 +914,7 @@ func _why_not(c: Card) -> String:
 		return "Você já está pronto"
 	match engine.check({"type": "discard", "player": 0, "cards": (marked + [c]).map(func(m: Card) -> int: return m.id)}):
 		"": return ""
-		"discard_limit": return "Só %d descartes por turno" % engine.config.discard_limit
+		"discard_limit": return Lang.say("Só %d descartes por turno") % engine.config.discard_limit
 		"revealed_card": return "Carta revelada não se descarta"
 	return "Agora não"
 
@@ -1939,7 +1943,7 @@ func _touch_joker(p: Vector2) -> bool:
 		arena.clear_marks()
 		var who: String = engine.state.players[0].character
 		if engine.state.players[0].monster.monster_used:
-			_say("%s só uma vez por turno" % engine.rules_of(0).monster_name, -1, 1.3)
+			_say(Lang.say("%s só uma vez por turno") % Lang.say(engine.rules_of(0).monster_name), -1, 1.3)
 			return true
 		if engine.state.players[0].monster.monster_uses >= MatchEngine.MAX_MONSTER_USES:  # o Anjo pode gastar os tres no mesmo turno
 			_say("Este Coringa já gastou os 3 usos", -1, 1.3)
@@ -2999,7 +3003,7 @@ func _try_place(c: Card, s: int, flick := Vector2.ZERO) -> void:
 		"": pass
 		"horizontal_limit":
 			var most := engine.max_horizontals(0)  # o Tiro de Cobertura e o Reforco Angelical dao mais um
-			_say("Só %d reforço%s por turno" % [most, "" if most == 1 else "s"], -1, 0.9)
+			_say(Lang.say("Só %d reforço%s por turno") % [most, "" if most == 1 else "s"], -1, 0.9)
 			return
 		_: return
 	hand.erase(c)
@@ -3690,7 +3694,7 @@ func _clash(mine: int, opp: int, totals: Array) -> void:
 	if decisive:
 		return  # a vida sai agora, sem esperar as cartas
 	await fx.wait(0.12)  # o numero grande acaba de sair
-	_say("Empate" if win < 0 else "%s vence: %d a %d" % [Kit.NAMES[win].capitalize(), totals[win], totals[1 - win]], win, 0.9)
+	_say("Empate" if win < 0 else Lang.say("%s vence: %d a %d") % [Lang.say(Kit.NAMES[win]).capitalize(), totals[win], totals[1 - win]], win, 0.9)
 	await fx.wait(0.43 + 0.07 * leaving.size())
 
 
@@ -3818,9 +3822,9 @@ func _on_wound(side: int, last: bool) -> void:
 	if last:
 		if side == 1:
 			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
-		_say("%s vence o duelo!" % Kit.NAMES[1 - side].capitalize(), 1 - side, 2.2)
+		_say(Lang.say("%s vence o duelo!") % Lang.say(Kit.NAMES[1 - side]).capitalize(), 1 - side, 2.2)
 	else:
-		_say("%s perde 1 vida" % Kit.NAMES[side].capitalize(), 1 - side, 1.1)
+		_say(Lang.say("%s perde 1 vida") % Lang.say(Kit.NAMES[side]).capitalize(), 1 - side, 1.1)
 
 
 ## O rosto da Besta, que durante um golpe continua apagado. Os cacos ja o entregam inteiro.

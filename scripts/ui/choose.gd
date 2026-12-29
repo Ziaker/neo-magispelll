@@ -20,7 +20,8 @@ const TAP := 40.0
 const NEAR := 0.96               ## a camera chega um pouco mais perto da mesa
 const DOWN := -70.0              ## e a mesa sobe um pouco
 
-static var _sheet: ImageTexture  ## as faces das cartas, desenhadas uma vez so
+static var _sheet: ImageTexture  ## as faces das cartas, desenhadas uma vez por idioma
+static var _said := -1           ## o idioma dos nomes nelas
 
 var game: Node3D
 var total := Kit.HEROES.size()
@@ -90,7 +91,7 @@ func _ready() -> void:
 		_stage.add_child(figures[i])
 		figures[i].setup(game.rig, i)
 	for t: String in ["Quem é você?", "Contra quem?"]:
-		var c := Title.Chalk.new().make(t, 128, Kit.CREAM)
+		var c := Title.Chalk.new().make(Lang.say(t), 128, Kit.CREAM)
 		c.position = Vector2(540.0 - c.wide() * 0.5, 320)
 		_page.add_child(c)
 		ask[t] = c
@@ -127,7 +128,8 @@ func _view() -> Transform3D:
 
 
 func _open() -> void:
-	if _sheet == null:
+	if _sheet == null or _said != Lang.now():
+		_said = Lang.now()
 		_sheet = await _faces()
 	for i in total + 2:
 		var c := Card.new().setup(4, 0, 0)      # cai na mesa com a forca de um 5: sem onda
@@ -246,7 +248,7 @@ func _print(ink: Control, said: String, salt: int) -> void:
 # ---------------------------------------------------------------------- pecas
 
 func _name(them: int) -> String:
-	return "Aleatório" if them < 0 else Kit.HEROES[them]
+	return Lang.say("Aleatório" if them < 0 else Kit.HEROES[them])
 
 
 func _ink(them: int) -> Color:
@@ -275,7 +277,7 @@ func _plate(text: String, rect: Rect2, fs: int) -> Plate:
 ## Texto deitado na mesa.
 func _laid(text: String, at: Vector3, tall: float) -> Label3D:
 	var l := Label3D.new()
-	l.text = text
+	l.text = Lang.say(text)
 	l.font = Title.HAND
 	l.font_size = 200
 	l.outline_size = 40

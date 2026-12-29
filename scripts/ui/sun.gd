@@ -1,6 +1,6 @@
 class_name Sun
 extends AngelFx
-## Benção Eterna (3, 3, 3), o sol em três pulsos: cada 3 solta um anel de luz na mesa, que devolve à mão um slot do outro, e
+## Bênção Eterna (3, 3, 3), o sol em três pulsos: cada 3 solta um anel de luz na mesa, que devolve à mão um slot do outro, e
 ## põe um aro no sol. Com os três traços girando em volta, ele desce na mão de quem usou e abre mais um lugar no leque: "+1".
 
 const SUN := Vector2(540, 1006)

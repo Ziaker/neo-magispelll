@@ -12,7 +12,7 @@ const FAR := Vector2(110, 1330)
 const TABLE := Vector2(540, 1150)
 const HANDS := {"bj": [10, 2, 6, 3, 8, 4, 1, 12], "bq": [11, 6, 2, 7, 1, 4, 3, 5], "bk": [12, 6, 2, 7, 1, 4, 3, 5],
 		"aj": [10, 2, 6, 3, 8, 4, 1, 7], "ak": [12, 6, 2, 7, 1, 4, 3, 5], "mq": [11, 1, 2, 7, 3, 4, 6, 5]}
-const NAMES := {"bj": "Recuperação Selvagem", "bq": "Troca Predatória", "bk": "Roubo Brutal", "aj": "Benção Divina", "ak": "Reforço Angelical", "mq": "Rajada Reveladora"}
+const NAMES := {"bj": "Recuperação Selvagem", "bq": "Troca Predatória", "bk": "Roubo Brutal", "aj": "Bênção Divina", "ak": "Reforço Angelical", "mq": "Rajada Reveladora"}
 
 class Ear extends Logger:
 	var heard: Array[String] = []

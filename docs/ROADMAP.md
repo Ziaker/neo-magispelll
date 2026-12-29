@@ -268,7 +268,6 @@ As perguntas sem marcação abaixo ainda aguardam decisão.
 - Como o jogo cobra?
 - O público inclui menores de 18 anos?
 - Sai só no Android, ou também no iPhone e no PC?
-- Em que idiomas?
 - Quem é o dono do jogo, e em nome de quem fica a conta da loja?
 
 ## Fontes

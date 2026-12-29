@@ -19,8 +19,8 @@ FUNDO, OURO = np.array([11, 9, 8], np.float32), (107, 215, 255)
 X, Y, W, H = 270, 90, 540, 960                      # pedaco da partida
 ROSTO, ESCALA, PRIMEIRO, VOLTA = (540, 501), 85.7 / 226, 176, 480
 NOMES = {"idle": "Parado", "look": "Pensando", "throw_low": "Lançar 1", "throw_spin": "Lançar 2", "throw_high": "Lançar 3", "react": "Susto",
-         "attack": "Atacar", "damage": "Receber dano", "laugh": "Venceu", "hurt": "Perdeu", "magic_j": "J · Benção Divina", "magic_q": "Q · Visão Celestial",
-         "magic_k": "K · Reforço Angelical", "monster": "Monstro · Proteção Divina", "numeral": "Numeral · Benção Eterna"}
+         "attack": "Atacar", "damage": "Receber dano", "laugh": "Venceu", "hurt": "Perdeu", "magic_j": "J · Bênção Divina", "magic_q": "Q · Visão Celestial",
+         "magic_k": "K · Reforço Angelical", "monster": "Monstro · Proteção Divina", "numeral": "Numeral · Bênção Eterna"}
 
 POUSO, NA_MESA = {"throw_low": 81, "throw_spin": 83, "throw_high": 85}, {}      # quadro em que a carta ja pousou
 

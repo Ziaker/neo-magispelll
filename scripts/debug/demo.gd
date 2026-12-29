@@ -63,6 +63,7 @@ extends CanvasLayer
 ## demo=revanche vence=0 rival=2    o fim de uma partida e o comeco da outra; as opcoes estao em magias/ensaio_revanche.gd
 ## demo=escolha voce1=3 rival1=2 antes=  a tela de escolha, a de efeitos e a partida; as opcoes estao em magias/ensaio_escolha.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
+## demo=config titulo=2 rival=1      a tela de opcoes principal, do titulo ate a partida; veja magias/ensaio_config.gd
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
@@ -2420,8 +2421,8 @@ func besta() -> void:
 	var acts := [["attack", "ataca", 1.9], ["damage", "recebe dano", 2.2], ["laugh", "venceu", 3.9], ["hurt", "perdeu", 3.9], ["magic_j", "Recuperação Selvagem", 2.7],
 			["magic_q", "Troca Predatória", 3.8], ["magic_k", "Roubo Brutal", 3.6], ["monster", "Fúria Selvagem", 3.4], ["numeral", "Fúria Sanguinária", 4.8]]
 	if game.foe == 2:
-		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.4], ["hurt", "perdeu", 3.4], ["magic_j", "Benção Divina", 2.8],
-				["magic_q", "Visão Celestial", 2.9], ["magic_k", "Reforço Angelical", 3.2], ["monster", "Proteção Divina", 2.8], ["numeral", "Benção Eterna", 4.0]]
+		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.4], ["hurt", "perdeu", 3.4], ["magic_j", "Bênção Divina", 2.8],
+				["magic_q", "Visão Celestial", 2.9], ["magic_k", "Reforço Angelical", 3.2], ["monster", "Proteção Divina", 2.8], ["numeral", "Bênção Eterna", 4.0]]
 	if game.foe == 3:
 		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.3], ["hurt", "perdeu", 3.5], ["magic_j", "Tiro de Cobertura", 2.1],
 				["magic_q", "Rajada Reveladora", 2.4], ["magic_k", "Tiro Certeiro", 2.8], ["monster", "Recarga Rápida", 2.5], ["numeral", "Munição Infinita", 2.9]]
@@ -2670,6 +2671,13 @@ func erros() -> void:
 	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_erros.gd").new()
 	add_child(rehearsal)
 	await rehearsal.run(self)
+
+
+## A tela de opcoes principal, aberta do titulo.
+func config() -> void:
+	var it: Node = load("res://scripts/debug/magias/ensaio_config.gd").new()
+	add_child(it)
+	await it.run(self)
 
 
 func _to_grave(rank: int, side: int) -> void:

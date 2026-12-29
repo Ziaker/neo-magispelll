@@ -132,8 +132,8 @@ func spell_w() -> float:
 ## 1. Anuncio.
 func announce(who: int, magic: Card, name_: String, text: Array) -> void:
 	side = who
-	title = name_
-	about = text
+	title = Lang.say(name_)
+	about = text.map(Lang.say)
 	from = eye(magic.global_transform)
 	if who == 1 and magic.concealed:  # a que voce ja conhecia vem de frente mesmo
 		magic.conceal(false)
@@ -221,7 +221,7 @@ func pause(seconds: float) -> void:
 func ask(mine: Array) -> Card:
 	options.assign(mine)
 	clock_side = 1 - side
-	hint = "Reaja com %s!" % spell.label.left(1) if side == 1 else "O oponente pode reagir"
+	hint = Lang.say("Reaja com %s!") % spell.label.left(1) if side == 1 else Lang.say("O oponente pode reagir")
 	go("hinted", 1.0, 0.2)
 	go("dark", 0.55, 0.25)
 	for c in options:
