@@ -25,6 +25,8 @@ func build() -> void:
 		l.wide = 0.56
 		l.tall = 1.45
 		l._mat.set_shader_parameter("front", 1.42)  # por cima da carta do topo, por baixo das que voam
+	_grave.high = 0.33
+	_grave.wide = 0.48
 	_grave.halo()
 	for side in 2:
 		for s in 3:
@@ -62,7 +64,7 @@ func show_counts(delta: float) -> void:
 	_went = move_toward(_went, 1.0 if leaning else 0.0, delta / 0.35)
 	_deck.ink = DECK_INK
 	_deck.lay(Arena.DECK + Vector3(0, _height(deck_count) + 0.02, 0))
-	_grave.lay(Arena.GRAVE + Vector3(0, _height(grave_count) + 0.02, 0))
+	_mark_grave()
 	game.arena._piles[0].set_shader_parameter("ink", DECK_INK)
 	game.arena._piles[1].set_shader_parameter("ink", GRAVE_INK)
 	for c: Card in game.grave:
@@ -79,6 +81,22 @@ func show_counts(delta: float) -> void:
 	eye.awake = leaning
 	eye.position = Vector2(game.vs.x * 0.5 + 344.0, game.vs.y - game.PANEL - 104.0) - eye.size * 0.5
 	_see_through(leaning)
+
+
+## O total do Cemiterio entra no lugar do naipe grande da carta do topo, que e so desenho: o numero e o naipe pequeno dela
+## continuam a vista. Ele acompanha a carta, torta como ela caiu.
+func _mark_grave() -> void:
+	var top: Card = null
+	for c: Card in game.grave:
+		if _landed.has(c) and c.is_in_group("field"):
+			top = c
+	_grave._back.visible = top != null
+	if top == null:
+		_grave.lay(Arena.GRAVE + Vector3(0, 0.02, 0))
+		return
+	_grave.box = Vector2(0.70, 0.67) * Arena.PILE
+	_grave.position = top.global_transform * Vector3(0.115, -0.338, 0.0) + Vector3.UP * 0.02
+	_grave.quaternion = top.global_transform.basis.get_rotation_quaternion()
 
 
 func show_first(who: int, _picking: bool, bright: bool) -> void:

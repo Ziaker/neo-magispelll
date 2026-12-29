@@ -5,6 +5,7 @@ extends Node
 ##   demo=mesa roteiro=casos      confere os numeros da tela com as regras em cada caso
 ##   demo=mesa roteiro=cheia voce=2 rival=3   a mesa no caso mais apertado: tres reforcos, varios selos e o contador do Mosqueteiro
 ##   demo=mesa roteiro=dedo       joga contra a IA so com toques de verdade na tela, como no celular (pode ser com --headless)
+##   demo=mesa roteiro=monte rival=2       o total em cima do Cemiterio com cartas diferentes no topo
 ##   demo=mesa roteiro=maratona turns=12   joga sozinho, ao acaso, com toques longos no meio (rode com --headless)
 
 var demo: Demo
@@ -343,6 +344,25 @@ func video() -> void:
 	await free_now()
 	await demo.wait(1.0)
 	same("depois da volta inteira")
+
+
+# ------------------------------------------------------------- o topo do Cemiterio
+
+func monte() -> void:
+	await until(game.Phase.DRAW)
+	var st: MatchState = game.engine.state
+	await demo.wait(0.4)
+	for rank: int in [10, 7, 12, 14, 0, 2, 13, 9, 8, 11, 4, 5]:
+		var card: CardData = st.deck.filter(func(c: CardData) -> bool: return c.rank == rank)[0]
+		st.deck.erase(card)
+		st.discard.append(card)
+		mesa._users[card.label()] = st.discard.size() % 2
+		var c: Card = mesa.lay_grave(card)
+		mesa._landed[c] = true
+		mesa.grave_count += 1
+		demo.mark("topo_%d" % rank)
+		await demo.wait(0.7)
+		same("topo %d" % rank)
 
 
 # ------------------------------------------------------------- a mesa apertada

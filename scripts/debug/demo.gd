@@ -133,7 +133,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		game.script_ranks["fight"] = true
 	if args["demo"] == "mesa":
 		game.by_hand = true
-		game.script_ranks = {"hold": true} if args.get("roteiro", "") in ["video", "casos", "cheia"] else {}
+		game.script_ranks = {"hold": true} if args.get("roteiro", "") in ["video", "casos", "cheia", "monte"] else {}
 	if args["demo"] == "seis":
 		_six = load("res://scripts/debug/magias/ensaio_seis.gd").new().setup(self)
 	return self

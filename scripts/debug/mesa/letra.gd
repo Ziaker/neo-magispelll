@@ -14,6 +14,7 @@ var _now := 0.0
 var _pop := 1.0
 var _mat := ShaderMaterial.new()
 var _tight := false
+var box := Vector2.ZERO         ## tamanho do fundo escuro, em metros, quando ele tem de cobrir um desenho certo
 var _back: MeshInstance3D      ## o giz da mesa apagado atras do texto
 
 
@@ -98,5 +99,10 @@ func _process(delta: float) -> void:
 	scale = Vector3(_fit, _fit * tall, _fit) * _pop
 	if _back != null:
 		_back.material_override.set_shader_parameter("shown", _now)
+	if _back != null and box != Vector2.ZERO:
+		_back.mesh.size = box / Vector2(_fit, _fit * tall)
+		_back.position = Vector3(0, 0, -0.002)
+		_back.material_override.set_shader_parameter("crisp", 1.0)
+		_back.material_override.set_shader_parameter("quad", _back.mesh.size)
 	_mat.set_shader_parameter("shown", 1.0 if goal > 0.0 else _now)
 	_mat.set_shader_parameter("ink", Color(ink.lerp(Kit.VOID, 1.0 - clampf(_now, 0.0, 1.0)), 1.0))
