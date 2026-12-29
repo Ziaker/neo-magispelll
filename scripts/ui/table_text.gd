@@ -79,6 +79,12 @@ static func _built(t: String) -> ArrayMesh:
 					tool.add_vertex(Vector3(v.x, v.y, 0.0))
 		pen.x += g.advance * g.repeat
 	ts.free_rid(line)
+	var out := tool.commit()
+	var box := out.get_aabb()
+	# na altura em que a letra a giz escreve: sem isto os algarismos antigos da Playfair, que descem da linha, saem do lugar
+	var up := box.size.y * 0.1 - box.get_center().y
+	tool.clear()
+	tool.append_from(out, 0, Transform3D(Basis(), Vector3(0, up, 0)))
 	return tool.commit()
 
 

@@ -357,7 +357,8 @@ func _explain(c: Card) -> void:
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_sheet.add_child(box)
 		box.add_child(icon(words[i], 112))
-		line(box, word[0], 46, Rect2(130, 4, 330, 60), word[2])
+		var long := Kit.FONT.get_string_size(Lang.say(word[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x  # nome longo encolhe para caber em uma linha
+		line(box, word[0], int(46 * minf(1.0, 322.0 / long)), Rect2(130, 4, 330, 60), word[2])
 		line(box, word[1], 34, Rect2(130, 62, 320, 130), Color(Kit.CREAM, 0.8))
 		var goal := Vector2(600, 740 + (words.size() - 1 - i) * 230) + shift
 		box.position = goal - Vector2(90, 0)

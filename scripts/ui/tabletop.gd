@@ -268,7 +268,7 @@ func _count(delta: float) -> void:
 	if _calm > 0.12 and not _back and _queue.is_empty():
 		var kept: Array = game.engine.state.discard
 		grave_count = kept.size()
-		if game.grave.any(func(c: Card) -> bool: return c.id >= 0 and not kept.any(func(d: CardData) -> bool: return d.id == c.id)):
+		if game.grave.all(func(c: Card) -> bool: return _landed.has(c)) and game.grave.any(func(c: Card) -> bool: return c.id >= 0 and not kept.any(func(d: CardData) -> bool: return d.id == c.id)):
 			_restock()  # uma carta que caiu depois da volta, e ja esta no baralho
 	deck_count = maxi(0, game.engine.state.deck.size() - _coming)
 
@@ -463,9 +463,6 @@ func _show_eye(delta: float) -> void:
 	# No canto da mesa: acima das palavras do ritmo e a esquerda do Arrumar.
 	eye.position = Vector2(game.vs.x * 0.5 + 354.0, game.vs.y - game.PANEL - 164.0) - eye.size * 0.5
 	_see_through(leaning)
-	if _went > 0.05:  # o contador do Mosqueteiro mora na tela, e o monte passaria por baixo dele
-		for r: Node3D in game.rounds:
-			r.visible = false
 
 
 func lean() -> void:
