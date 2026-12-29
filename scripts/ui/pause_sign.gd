@@ -1,9 +1,9 @@
+class_name PauseSign
 extends Control
 ## Um desenho da pausa, riscado a giz: a palavra, o sinal dela e a moldura. Tem relogio proprio, porque a partida esta parada.
 
-const GIZ := preload("res://scripts/debug/pausa/giz_vivo.gdshader")
-const HAND := preload("res://assets/fonts/Giz.ttf")
-enum {TITLE, GO, SETUP, AGAIN, LEAVE, CRACK}
+const CHALK := preload("res://shaders/pausa_giz.gdshader")
+enum { GO, SETUP, AGAIN, LEAVE, CRACK }
 
 var kind := GO
 var text := ""
@@ -11,12 +11,12 @@ var fs := 120
 var ink := Kit.CREAM
 var edge := Kit.CREAM
 var tall := false             ## o sinal em cima da palavra, em vez de ao lado
-var framed := true
 var hit := 0.0                ## 1 = acabou de ser tocado
+var asking := false           ## a palavra e uma pergunta: ela fica acesa ate a resposta
 var _tick := -1
 
 
-func make(what: int, word: String, area: Rect2, letters: int, upright := false) -> Control:
+func make(what: int, word: String, area: Rect2, letters: int, upright := false) -> PauseSign:
 	kind = what
 	text = word
 	position = area.position
@@ -26,8 +26,7 @@ func make(what: int, word: String, area: Rect2, letters: int, upright := false) 
 	edge = Kit.ACCENT[0]
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	material = ShaderMaterial.new()
-	material.shader = GIZ
-	material.set_shader_parameter("box", size)
+	material.shader = CHALK
 	return self
 
 
@@ -44,29 +43,33 @@ func _draw() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _tick % 3 + kind * 7
-	if framed:
-		_fill(PackedVector2Array([Vector2(14, 14), Vector2(size.x - 14, 14), size - Vector2(14, 14), Vector2(14, size.y - 14)]),
-				Color(edge, 0.20 + 0.60 * hit), 34.0 - 14.0 * hit, 5.0)
-		for p in 2:
-			var c := [Vector2(14, 14), Vector2(size.x - 14, 14), size - Vector2(14, 14), Vector2(14, size.y - 14)]
-			for i in 4:
-				_rough(c[i], c[(i + 1) % 4], edge.lerp(Color.WHITE, hit * 0.7), 6.0, rng)
-	var w := HAND.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var up := (HAND.get_ascent(fs) - HAND.get_descent(fs)) * 0.5
-	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.5 + up)
-	if kind != TITLE:
-		var r := minf(size.x * 0.25, size.y * 0.22) if tall else size.y * 0.27
-		if tall:
-			_sign(Vector2(size.x * 0.5, size.y * 0.36), r)
-			at.y = size.y * 0.76 + up
-		else:
-			var gap := r * 0.75
-			var left := (size.x - w - gap - 2.0 * r) * 0.5
-			_sign(Vector2(left + r, size.y * 0.5), r)
-			at.x = left + 2.0 * r + gap
-	draw_string_outline(HAND, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(fs * 0.20), Kit.VOID)  # a hachura nao encosta na letra
-	draw_string_outline(HAND, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(fs * 0.03), ink)
-	draw_string(HAND, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	var lit := maxf(hit, 0.35 if asking else 0.0)
+	var c := PackedVector2Array([Vector2(14, 14), Vector2(size.x - 14, 14), size - Vector2(14, 14), Vector2(14, size.y - 14)])
+	_fill(c, Color(edge, 0.20 + 0.60 * lit), 34.0 - 14.0 * lit, 5.0)
+	for p in 2:
+		for i in 4:
+			_rough(c[i], c[(i + 1) % 4], edge.lerp(Color.WHITE, lit * 0.7), 6.0, rng)
+	var said := Lang.say(text)
+	var r := minf(size.x * 0.25, size.y * 0.22) if tall else size.y * 0.27
+	var gap := r * 0.75
+	var room := size.x - 84.0 - (0.0 if tall else 2.0 * r + gap)
+	var px := int(fs * minf(1.0, room / _wide(said, fs)))   # palavra ou fonte mais larga encolhe ate caber
+	var w := _wide(said, px)
+	var up := (Kit.FONT.get_ascent(px) - Kit.FONT.get_descent(px)) * 0.5
+	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.76 + up)
+	if tall:
+		_sign(Vector2(size.x * 0.5, size.y * 0.36), r)
+	else:
+		var left := (size.x - w - gap - 2.0 * r) * 0.5
+		_sign(Vector2(left + r, size.y * 0.5), r)
+		at = Vector2(left + 2.0 * r + gap, size.y * 0.5 + up)
+	draw_string_outline(Kit.FONT, at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(px * 0.20), Kit.VOID)  # a hachura nao encosta na letra
+	draw_string_outline(Kit.FONT, at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(px * 0.03), ink)
+	draw_string(Kit.FONT, at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
+
+
+func _wide(said: String, px: int) -> float:
+	return Kit.FONT.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
 func _rough(a: Vector2, b: Vector2, col: Color, w: float, rng: RandomNumberGenerator) -> void:
@@ -119,12 +122,17 @@ func _sign(c: Vector2, r: float) -> void:
 			var out := Vector2.from_angle(-0.95)
 			var head := PackedVector2Array([tip + back * r * 0.52, tip + out * r * 0.36, tip - out * r * 0.36])
 			draw_colored_polygon(head, ink)
-		LEAVE:
-			draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Kit.VOID)
-			draw_polyline(PackedVector2Array([c + Vector2(0.10, -0.52) * r, c + Vector2(0.10, -0.90) * r, c + Vector2(-0.80, -0.88) * r, c + Vector2(-0.78, 0.90) * r,
-					c + Vector2(0.10, 0.88) * r, c + Vector2(0.10, 0.52) * r]), ink, w, true)
-			draw_polyline(PackedVector2Array([c + Vector2(-0.38, 0) * r, c + Vector2(0.90, 0.02) * r]), ink, w, true)
-			draw_polyline(PackedVector2Array([c + Vector2(0.50, -0.40) * r, c + Vector2(0.95, 0.02) * r, c + Vector2(0.50, 0.42) * r]), ink, w, true)
+		LEAVE:                       # a porta aberta e a seta que sai por ela
+			var door := PackedVector2Array([c + Vector2(0.10, -0.52) * r, c + Vector2(0.10, -0.90) * r, c + Vector2(-0.80, -0.88) * r, c + Vector2(-0.78, 0.90) * r,
+					c + Vector2(0.10, 0.88) * r, c + Vector2(0.10, 0.52) * r])
+			var shaft := PackedVector2Array([c + Vector2(-0.38, 0) * r, c + Vector2(0.90, 0.02) * r])
+			var head := PackedVector2Array([c + Vector2(0.50, -0.40) * r, c + Vector2(0.95, 0.02) * r, c + Vector2(0.50, 0.42) * r])
+			draw_colored_polygon(door, Kit.VOID)
+			for line: PackedVector2Array in [door, shaft, head]:   # a hachura nao encosta no sinal
+				draw_polyline(line, Kit.VOID, w * 3.2, true)
+			draw_colored_polygon(PackedVector2Array([head[0], head[1], head[2], c + Vector2(0.10, 0.42) * r, c + Vector2(0.10, -0.40) * r]), Kit.VOID)
+			for line: PackedVector2Array in [door, shaft, head]:
+				draw_polyline(line, ink, w, true)
 
 
 ## A marca que a barra deixa no chao: rachaduras curtas que saem do pe dela.

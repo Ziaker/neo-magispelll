@@ -385,7 +385,6 @@ func wear(i: int) -> void:
 	for k in tiles.size():
 		tiles[k].equip(on(cat, k))
 	_tell()
-	game._show_options()
 	game._save()
 	if cat != FONT or _stage.is_empty():  # com cartas na mesa, os numeros delas ja mudaram
 		_demonstrate()

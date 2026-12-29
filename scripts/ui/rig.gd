@@ -5,6 +5,7 @@ extends Camera3D
 static var HALF := 0.32491970       ## tangente de meia tela: 540 pixels, a 1 metro da camera
 
 ## Lente aberta e camera baixa, perto da mesa: altura, distancia ao meio, inclinacao e lente. Vazio = visao antiga.
+const LENS := 0.32491970             ## e a de fabrica
 const SEATS := {"forte": [2.23, 3.680, 42.7, 0.9391], "media": [3.0, 4.586, 36.4, 0.7105],
 	"afastado": [3.880, 4.652, 41.99, 0.7714, 9.6], "longe": [4.829, 5.915, 36.54, 0.6353, 11.4]}
 static var seat: Array = []
@@ -14,7 +15,7 @@ static var FAR := 1.0           ## o que e medido a partir da camera chega esse 
 static func sit(name: String) -> void:
 	seat = SEATS.get(name, [])
 	if not seat.is_empty():
-		FAR = HALF / float(seat[3])
+		FAR = LENS / float(seat[3])
 		HALF = seat[3]
 
 

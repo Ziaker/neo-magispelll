@@ -223,8 +223,8 @@ func _process(delta: float) -> void:
 	rolled = move_toward(lerpf(rolled, goal, 1.0 - exp(-9.0 * delta)), goal, delta * 0.4)
 	strip.position = _small().position
 	strip.size = _small().size
-	strip.modulate.a = game.b_options.modulate.a      # no golpe ela sai junto com os botoes
-	strip.mouse_filter = game.b_options.mouse_filter
+	strip.modulate.a = game.b_glossary.modulate.a      # no golpe ela sai junto com os botoes
+	strip.mouse_filter = game.b_glossary.mouse_filter
 	strip.queue_redraw()
 	if not open and u <= 0.0:
 		return

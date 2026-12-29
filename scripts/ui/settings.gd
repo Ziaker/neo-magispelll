@@ -145,7 +145,6 @@ func _on_chosen(key: String, v: Variant) -> void:
 			game.set(key, v)
 		if key == "reactions":
 			game.engine.config.reactions = v  # a primeira partida ja esta montada, mas ainda nao comecou
-		game._show_options()
 		game._save(title.rival())
 	else:
 		flashes[key] = 1.0

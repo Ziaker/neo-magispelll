@@ -20,7 +20,6 @@ extends CanvasLayer
 ## demo=jota_dela foe=mago json=   o mesmo, com o J do oponente contra a sua mao
 ## demo=rei arrasta reage json=     o K do Mago no combate, por toque ou arrastado, com ou sem o contra-ataque
 ## demo=rei_dela foe=mago reage     o mesmo, com o K do oponente contra o seu reforco
-## demo=opcoes rival=2 perda=0     o menu Opcoes; perda= so a amostra desta versao de perder vida
 ## demo=ritmo                      as tres palavras do ritmo, com uma carta so no campo; minha=1 mostra tambem a roda de arrumar
 ## demo=numeral de=0 entrada=1     a Magia Numeral inteira, sua (0) ou do oponente (1, com foe=mago)
 ## demo=visao de=0                 so o efeito da Visao Arcana
@@ -64,7 +63,7 @@ extends CanvasLayer
 ## demo=escolha voce1=3 rival1=2 antes=  a tela de escolha, a de efeitos e a partida; as opcoes estao em magias/ensaio_escolha.gd
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
 ## demo=config titulo=2 rival=1      a tela de opcoes principal, do titulo ate a partida; veja magias/ensaio_config.gd
-## demo=pausa rival=3                prototipo escolhido da tela de pausa, Duas barras; veja pausa/pausa.gd
+## demo=pausa rival=3 modo=          a pausa: Continuar, Opcoes, Reiniciar e Sair, tocados de verdade; as provas estao em magias/ensaio_pausa.gd
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
@@ -660,29 +659,6 @@ func jota_dela() -> void:
 		var f := FileAccess.open(args["json"], FileAccess.WRITE)
 		f.store_string(JSON.stringify(rows))
 		f.close()
-	get_tree().quit()
-
-
-## O painel de opcoes: liga uma reacao por fase e a pausa de 2 s.
-func opcoes() -> void:
-	await _until_strategy()
-	await wait(0.6)
-	mark("abre")
-	await _push(game.b_options)
-	await wait(1.0)
-	if args.has("perda"):  # so a amostra de perder vida
-		var b: Plate = game.menu._choices[game.menu._rows.find(3)][int(args["perda"])]
-		await _glide(game.menu.position + b.position + b.size * 0.5, 0.32)
-		b.press()
-		await wait(3.4)
-		mark("fim")
-		get_tree().quit()
-		return
-	game._on_option(4, 1)
-	await wait(0.8)
-	game._on_option(5, 2)
-	await wait(1.6)
-	mark("fim")
 	get_tree().quit()
 
 
@@ -1802,12 +1778,12 @@ func bordas() -> void:
 		await _to_combat(0)
 		if not await _bordas_until(which, func() -> bool: return game.phase == game.Phase.PICK and game._spell == null):
 			return
-		game.open_menu(true)
+		game.open_glossary(true)
 		game.pace = Pace.SKIP
 		await wait(1.0)
-		if game.phase != game.Phase.PICK or not game.menu.visible:
-			bad.call("as opcoes nao seguraram o Pular: fase %d, menu %s" % [game.phase, game.menu.visible])
-		game.open_menu(false)
+		if game.phase != game.Phase.PICK or not game.glossary.visible:
+			bad.call("o glossario nao segurou o Pular: fase %d, aberto %s" % [game.phase, game.glossary.visible])
+		game.open_glossary(false)
 		await _bordas_until(which, func() -> bool: return game.phase != game.Phase.PICK, 2000, "o combate nao saiu da escolha em 2 s")
 		if not game.holder.visible or not game.panels[0].visible or not game.b_ready.visible:
 			bad.call("a interface ficou escondida: %s" % [[game.holder.visible, game.panels[0].visible, game.b_ready.visible]])
@@ -1966,19 +1942,18 @@ func bordas() -> void:
 		if not await _bordas_until(which, func() -> bool: return game._spell is Beam, 40000, "o Q dele nao virou facho"):
 			get_tree().quit()
 			return
-		game.open_menu(true)
 		game.open_glossary(true)
-		if game.menu.visible or game.glossary.visible or not game.holder.visible:
-			bad.call("as opcoes ou o glossario abriram no meio do facho: %s" % [[game.menu.visible, game.glossary.visible, game.holder.visible]])
+		if game.glossary.visible or not game.holder.visible:
+			bad.call("o glossario abriu no meio do facho: %s" % [[game.glossary.visible, game.holder.visible]])
 		if not await _bordas_until(which, func() -> bool: return game.phase == game.Phase.STRATEGY and game.engine.state.players[1].ready and game._spell == null and game._held.is_empty() and not game._acting and game._flying == 0, 40000, "a Estrategia nao ficou esperando por voce"):
 			get_tree().quit()
 			return
-		game.open_menu(true)
-		if not game.menu.visible:
-			bad.call("as opcoes nao abriram quando a Estrategia espera por voce")
-		game.open_menu(false)
-		if game.menu.visible:
-			bad.call("as opcoes nao fecharam")
+		game.open_glossary(true)
+		if not game.glossary.visible:
+			bad.call("o glossario nao abriu quando a Estrategia espera por voce")
+		game.open_glossary(false)
+		if game.glossary.visible:
+			bad.call("o glossario nao fechou")
 		await wait(0.4)
 		mark("fim")
 		print("CONFERE")
@@ -2663,10 +2638,13 @@ func revanche() -> void:
 
 func pausa() -> void:
 	finger.visible = false
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_pausa.gd").new()
+	add_child(rehearsal)
+	if rehearsal.leaving:
+		await rehearsal.watch(self)
+		return
 	await _until_strategy()
-	var draft: Node = load("res://scripts/debug/pausa/%s.gd" % ("botao" if args.has("botao") else "pausa")).new()
-	add_child(draft)
-	await draft.run(self)
+	await rehearsal.run(self)
 
 
 func toque() -> void:
@@ -2932,7 +2910,8 @@ func maratona() -> void:
 		if args.has("noves"):
 			_nines(1 if args["noves"] == "dele" or game.foe_mago and args["noves"] != "eu" else 0)
 		await _no_spell()
-		check()
+		if not game._acting:  # no meio de uma jogada dele as regras ja andaram, e a carta ainda vai sair da mao
+			check()
 		if await _peek():
 			continue
 		for step in 8:
@@ -3054,7 +3033,12 @@ func _buy() -> void:
 	for worn: Array in game.gear:
 		worn[4] = randi() % 4
 	if randf() < 0.04 and game._spell == null:
-		game._on_option(6 + randi() % 2, randi() % 2)
+		game.halt.stop()
+		game.halt.setup_open = true
+		game.halt._on_setup(6 + randi() % 2, randi() % 2)
+		game.halt.resume()
+		while get_tree().paused:
+			await get_tree().process_frame
 	await wait(randf_range(0.0, 0.5))
 	if game.phase != game.Phase.DRAW:
 		return
@@ -3759,7 +3743,7 @@ func _look_up(players: Array) -> void:
 	await _filter()
 	await wait(1.0)
 	mark("volta")
-	await _push(game.b_options)
+	await _push(game.b_glossary)  # fecha, e abre de novo ja sem elas
 	await wait(0.4)
 	await _push(game.b_glossary)
 	await _filter()
@@ -3774,7 +3758,7 @@ func _look_up(players: Array) -> void:
 		push_error("sobrou palavra no glossario: %s" % [game.glossary._shown])
 	await _tap(Vector2(540, 1050))
 	await wait(0.3)
-	if game.glossary.visible or game.menu.visible or not game.holder.visible or not game.b_ready.visible:
+	if game.glossary.visible or not game.holder.visible or not game.b_ready.visible:
 		push_error("o glossario nao fechou")
 	mark("fim")
 	get_tree().quit()

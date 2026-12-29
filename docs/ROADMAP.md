@@ -6,7 +6,7 @@ O Neo Magispelll tem um duelo pronto nas regras e forte na imagem, mas ainda nã
 
 | Meta | Já existe | O que mais falta |
 | --- | --- | --- |
-| Duelo completo | Regras, IA e os 20 efeitos de 4 personagens | Pausar, tela de resultado, tutorial, música |
+| Duelo completo | Regras, IA e os 20 efeitos de 4 personagens | Tela de resultado, tutorial, música |
 | Arcade | Partidas de 4 a 7 minutos, sem contar o tempo de pensar | Pontuação, recorde e dificuldade que sobe |
 | Infinito | Um motor que serve de base | Toda a Expedição: relíquias, chefes, encantamentos e salvamento |
 | Comercial | Godot já compatível com a exigência do Android | Gerar o aplicativo, testar em celular, cadastro na loja, forma de cobrar |
@@ -59,7 +59,7 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 
 **Controlar a partida**
 
-- Não há pausa, desistir, reiniciar nem voltar ao título. Pelo padrão do Godot, o botão Voltar do Android fecha o jogo.
+- A pausa já existe, com Continuar, Opções, Reiniciar e Sair. O botão Voltar do Android a abre, e sair do aplicativo pausa sozinho.
 - Não há tela de vitória ou derrota. O som de vitória toca também quando a pessoa perde.
 - Fechar o aplicativo perde a partida.
 
@@ -214,7 +214,7 @@ No Brasil, o Google fica com [15% do primeiro US$ 1 milhão por ano](https://sup
 ```mermaid
 flowchart TD
     subgraph F1["Frente 1 — Duelo e Expedição"]
-        D["Duelo completo<br/>Pausa, fim de partida<br/>Tutorial, som e equilíbrio"]
+        D["Duelo completo<br/>Fim de partida<br/>Tutorial, som e equilíbrio"]
         DE["Decisão: regras da Expedição<br/>O que é arcade, relíquias, chefes, elenco<br/>Escrita no GDD"]
         M["Motor da tentativa<br/>Gatilhos das relíquias, regras por jogador<br/>Semente e salvamento da tentativa"]
         C["Conteúdo da Expedição<br/>Relíquias, encantamentos, chefes<br/>Personagens, dificuldade, conquistas"]

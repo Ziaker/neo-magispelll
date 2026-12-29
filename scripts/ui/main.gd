@@ -8,7 +8,6 @@ extends Node3D
 enum View { HIGH, TILTED, LOW }
 enum Phase { BUSY, STRATEGY, PICK, DRAW }
 
-const VIEW_NAMES := ["Alta", "Inclinada", "Baixa"]
 ## Inclinacao em graus, distancia ate a borda de ca, altura dela na tela, e altura e distancia do inimigo.
 const VIEWS := [[54.0, 9.5, 1405.0, 368.0, 23.5], [37.0, 8.2, 1390.0, 400.0, 18.0], [21.0, 7.8, 1350.0, 520.0, 17.0]]
 static var FIGHT_DEPTH := 6.0         ## distancia da camera ate o meio da mesa durante o golpe
@@ -26,9 +25,6 @@ const PANEL := 492.0             ## do topo do seu painel ate o pe da tela
 const PANEL_FIGHT := 250.0       ## no golpe ele e a mao descem para dar palco
 const TOAST_TABLE := 0.44        ## no meio da mesa (fracao da altura), sem tapar o rosto da Besta
 const TOAST_LOW := 0.655         ## abaixo dos seus slots, quando e para tocar num deles
-## Distancia de cada um ate o campo, em relacao a da visao escolhida.
-const AWAY_ME := Vector2(0.90, 1.60)
-const AWAY_FOE := Vector2(0.60, 1.80)
 const SAVE := "user://opcoes.cfg"
 
 var view := View.TILTED
@@ -144,8 +140,6 @@ var script_ranks := {}           ## roteiro de gravacao: "hand" fixa a mao, "pic
 
 var ui := CanvasLayer.new()
 var panels: Array[Plate] = []
-var b_options: Plate
-var menu: Options
 var b_glossary: Plate
 var glossary: Glossary
 var journal: Journal             ## o registro das jogadas
@@ -157,7 +151,8 @@ var b_ready: Plate
 var b_back: Plate
 var b_swap: Plate
 var b_toss: Plate               ## Descartar, enquanto ha cartas escolhidas na Compra
-var l_phase: Plate
+var l_phase: Pause.TurnPlate      ## a placa do turno, que abre a pausa
+var halt: Pause
 var _phase_name := ""            ## como esta no codigo, para reescrever quando o idioma muda
 var toast: Plate
 var foe_tag: Plate               ## "Pronta", ao lado do leque da Besta
@@ -170,6 +165,13 @@ var _coming_back := []
 var _launched: Card              ## a sua carta em voo, que ainda pode estar sobre o painel
 var _cut := Kit.material("plate")
 var _fighting := false
+## A partida esta na mesa, e pode ser pausada. So nela o Voltar do Android nao fecha o jogo.
+var playing := false:
+	set(on):
+		playing = on
+		get_tree().quit_on_go_back = not on
+static var _next := ""           ## por que a cena recomecou: "again" = Reiniciar, "title" = Sair
+static var _kept := {}           ## e as escolhas que ela leva
 var _stand_move: Tween
 var _stage_move: Tween
 
@@ -183,9 +185,15 @@ func _ready() -> void:
 	by_hand = _saves or args.has("mao")
 	toss_by = int(args.get("descarte", 0))
 	draw_by = int(args.get("compra", 0))
+	var came := _next
+	_next = ""
 	Prefs.start(_saves and not args.has("voce") and not args.has("idioma"), get_viewport(), args.get("idioma", ""))
 	if _saves:
 		_load()
+	if came != "":
+		for k: String in _kept:
+			set(k, _kept[k])
+		_kept = {}
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
 	foe = int(args.get("rival", 1 if foe_mago else foe))
@@ -229,9 +237,9 @@ func _ready() -> void:
 	Rig.sit(args.get("persp", "longe"))
 	foe_face = float(args.get("rosto", foe_face))
 	if not Rig.seat.is_empty():
-		HAND_DEPTH *= Rig.FAR
-		FIGHT_DEPTH *= Rig.FAR
-		Combat.DEPTH *= Rig.FAR  # senao o duelo fica atras das cartas da mesa
+		HAND_DEPTH = 2.87 * Rig.FAR  # a cena pode recomecar: sempre a partir da medida original
+		FIGHT_DEPTH = 6.0 * Rig.FAR
+		Combat.DEPTH = 5.3 * Rig.FAR  # senao o duelo fica atras das cartas da mesa
 		Combat.RIVAL = 1.90
 		Combat.CHAMP = 2.15
 		Arena.AIR = 0.35
@@ -259,25 +267,40 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_open_panel)
 	if args.has("demo"):
 		add_child(Demo.new().setup(self, args))
-	elif OS.has_feature("windows") and not args.has("grava"):
+	elif came == "" and OS.has_feature("windows") and not args.has("grava"):
 		get_window().size = Vector2i(540, 960)
 		get_window().move_to_center()
 	_new_match()
 	_status("Compra")
 	_sync()
 	var title: Title
-	if not args.has("demo") or args["demo"] in ["titulo", "config"] or args.has("abertura"):
+	if came == "title" or came == "" and (not args.has("demo") or args["demo"] in ["titulo", "config"] or args.has("abertura")):
 		title = Title.new().setup(self, int(args.get("titulo", 0)))
 		add_child(title)
 	await fx.warm_up()
 	if title != null:
 		await title.play()  # Novo Jogo e Partida Rapida levam ao mesmo lugar: a escolha de personagem
 		title.queue_free()
-	await _dress()
+	if came != "again":
+		await _dress()
 	if not foe_mago and range(2).any(func(p: int) -> bool: return engine.state.players[p].character != Characters.IDS[role(p)]):  # escolhidos agora
 		_new_match()
 		_sync()
+	playing = true
 	_draw_phase(0.8)
+
+
+## Reiniciar ou Sair, da pausa: a cena recomeca do zero, com as mesmas escolhas. "again" = direto na partida; falso = no titulo.
+## A partida largada no meio nao entra nas estatisticas.
+func start_over(again: bool) -> void:
+	_next = "again" if again else "title"
+	for k: String in SAVED:
+		_kept[k] = get(k)
+	_save()
+	playing = false
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
 
 
 # --------------------------------------------------------------------- camera
@@ -290,10 +313,8 @@ func _arrange() -> void:
 			tw.custom_step(9.0)  # o que estava a caminho chega antes
 	rig.widen(vs.x)
 	panels[1].place(Rect2(20, 18, 610, 80))
-	b_options.place(Rect2(vs.x - 270, 112, 250, 68))
-	b_glossary.place(Rect2(vs.x - 270, 194, 250, 68))
+	b_glossary.place(Rect2(vs.x - 270, 112, 250, 150))
 	glossary.place(Rect2(20, vs.y - glossary.tall() - 20, vs.x - 40, glossary.tall()))
-	menu.place(Rect2(20, vs.y - menu.tall() - 20, vs.x - 40, menu.tall()))
 	wound.place(Rect2(Vector2.ZERO, vs))
 	panels[0].place(Rect2(20, vs.y - (PANEL_FIGHT if _fighting else PANEL), 610, 80))
 	l_phase.place(Rect2(vs.x - 430, 18, 410, 80))
@@ -360,7 +381,6 @@ func next_view() -> void:
 
 func set_view(v: int) -> void:
 	view = v as View
-	_show_options()
 	_give_room(false)
 	rig.move(_view_xf(), 0.6, Tween.TRANS_CUBIC, Tween.EASE_IN_OUT)
 	var from := stand.global_transform
@@ -384,16 +404,16 @@ func _plate(t := "", fs := 36, button := false) -> Plate:
 func _interface(playable: bool) -> void:
 	add_child(ui)
 	ui.add_child(ties.join(self))  # por baixo das placas
-	b_options = _plate("Opções", 36, true)
 	b_glossary = _plate("Glossário", 36, true)
 	b_glossary.pressed.connect(func(): open_glossary(not glossary.visible))
-	b_options.pressed.connect(func(): open_menu(not menu.visible))
 	for side in 2:
 		var p := _plate()
 		p.player = side
 		p.color = Kit.ACCENT[side]
 		panels.append(p)
-	l_phase = _plate()
+	l_phase = Pause.TurnPlate.new().setup(Rect2(), "", 36, true)
+	l_phase.game = self
+	ui.add_child(l_phase)
 	b_ready = _plate("Pronto", 44, true)
 	b_ready.pressed.connect(_on_ready)
 	b_ready.enabled = false
@@ -416,18 +436,6 @@ func _interface(playable: bool) -> void:
 	foe_tag = _plate("Pronta", 30)
 	foe_tag.color = Kit.ACCENT[1]
 	foe_tag.visible = false
-	var rows := [[3, "Perder vida", Wound.NAMES],
-			[4, "Reações", ["Desligadas", "1", "2", "3"]], [5, "Pausa", ["Não", "1 s", "2 s", "3 s", "4 s", "5 s"]],
-			[6, "Descarte", ["Tocar", "Arrastar"]], [7, "Compra", ["Automática", "Manual"]]]
-	var distances := []
-	if Rig.seat.is_empty():  # sentado a mesa, a camera e uma so
-		rows.push_front([0, "Visão", VIEW_NAMES])
-		distances = [["Você", AWAY_ME.x, AWAY_ME.y], ["Besta", AWAY_FOE.x, AWAY_FOE.y]]
-	menu = Options.new().build(rows, distances)
-	menu.visible = false
-	menu.picked.connect(_on_option)
-	menu.moved.connect(_on_distance)
-	ui.add_child(menu)
 	glossary = Glossary.new().build(keywords)
 	glossary.visible = false
 	glossary.only_seen = only_seen
@@ -451,7 +459,9 @@ func _interface(playable: bool) -> void:
 	over.add_child(wound)
 	ui.add_child(ties.top)
 	ties.plain = not playable
-	_show_options()
+	halt = Pause.new().setup(self)
+	add_child(halt)
+	l_phase.pressed.connect(halt.touch)
 	set_process_input(playable)
 	set_process_unhandled_input(playable)
 	_status("Estratégia")
@@ -481,32 +491,16 @@ func _open_panel() -> void:
 	_cut.set_shader_parameter("corner", corners)
 
 
-## As opcoes so abrem quando o jogo espera por voce. Elas ficam no lugar da mao.
-func open_menu(on: bool) -> void:
-	if on and (phase == Phase.BUSY or _spell is Voice or _spell is Beam):
-		return
-	if on:
-		open_glossary(false)
-	if not on and menu.visible:
-		_save()
-		hush()
-	selected = null
-	unmark()
-	_close_choice()
-	if phase == Phase.STRATEGY:
-		arena.clear_marks()
-	menu.visible = on
-	b_options.text = "Fechar" if on else "Opções"
-	for node in [holder, panels[0], b_ready]:
-		node.visible = not on
-
-
-## O glossario ocupa o mesmo lugar das opcoes: um fecha o outro.
+## O glossario so abre quando o jogo espera por voce. Ele fica no lugar da mao.
 func open_glossary(on: bool) -> void:
 	if on == glossary.visible or on and (phase == Phase.BUSY or _spell is Voice or _spell is Beam):
 		return
 	if on:
-		open_menu(false)
+		selected = null
+		unmark()
+		_close_choice()
+		if phase == Phase.STRATEGY:
+			arena.clear_marks()
 		glossary.open()
 	else:
 		glossary.visible = false
@@ -517,7 +511,7 @@ func open_glossary(on: bool) -> void:
 
 ## Uma das telas de consulta esta aberta: o combate espera, e uma magia do oponente a fecha.
 func reading() -> bool:
-	return menu.visible or glossary.visible or journal.open or graveyard.open
+	return glossary.visible or journal.open or graveyard.open
 
 
 ## Elas so abrem quando o jogo espera por voce.
@@ -528,37 +522,7 @@ func may_read() -> bool:
 func _close_menus() -> void:
 	journal.dismiss()
 	graveyard.dismiss()
-	if menu.visible:
-		open_menu(false)
 	open_glossary(false)
-
-
-func _on_option(row: int, choice: int) -> void:
-	match row:
-		0: set_view(choice)
-		3: _sample_loss(choice)
-		4:
-			reactions = choice
-			_show_options()
-			_say("Vale na próxima partida", -1, 1.6)
-		5:
-			pause = choice
-			_show_options()
-		6:
-			toss_by = choice
-			_show_options()
-		7:
-			draw_by = choice
-			_show_options()
-			if phase == Phase.DRAW:
-				_refill(0.0)  # de volta a automatica, a mao enche na hora
-
-
-## Escolher como se perde vida mostra na hora: primeiro na Besta, depois em voce. Nenhuma vida sai.
-func _sample_loss(choice: int) -> void:
-	loss = choice
-	_show_options()
-	rehearse(loss, [1, 0])
 
 
 ## Corta a amostra que estiver no ar. Ela pode ter deixado so os cacos do rosto.
@@ -586,17 +550,6 @@ func rehearse(version: int, sides: Array) -> void:
 		await fx.wait(0.25)
 		if mine != _samples:
 			return
-
-
-func _on_distance(who: int, value: float) -> void:
-	away[who] = value
-	if _stand_move != null:
-		_stand_move.kill()
-	_place_camera()
-
-
-func _show_options() -> void:
-	menu.show_values([view, launch, landing, loss, reactions, pause, toss_by, draw_by], away)
 
 
 ## No titulo o oponente na mesa e so um sorteio: "rival" diz quem e o de verdade.
@@ -627,7 +580,6 @@ func pick_versions(new_launch: int, new_landing: int, both := false) -> void:
 	for side in 2 if both else 1:
 		gear[role(side)][0] = new_launch
 		gear[role(side)][1] = new_landing
-	_show_options()
 
 
 func _status(name: String) -> void:
@@ -795,7 +747,6 @@ func wear_font(i: int) -> void:
 	for c in get_tree().get_nodes_in_group("cards"):
 		(c as Card).param("atlas", Kit.ATLAS)
 	numeral.text.font = Kit.FONT
-	menu.wear_font()
 	glossary.wear_font()
 
 
@@ -1288,12 +1239,11 @@ func _process(delta: float) -> void:
 	ties.step(delta)
 	panels[0].limit = engine.state.players[0].hand_limit()
 	_pulse += minf(delta, 1.0 / 30.0)
-	b_options.enabled = phase != Phase.BUSY
 	_match_grave()
 	if pacer.mode != pace:
 		pacer.start(pace)  # trocado na tela de opcoes
 	pacer.show_when(_paced())
-	b_glossary.enabled = b_options.enabled
+	b_glossary.enabled = phase != Phase.BUSY
 	var w := 1.0 - exp(-delta * 13.0)
 	for i in hand.size():
 		var c := hand[i]
@@ -2790,7 +2740,7 @@ func _press(p: Vector2) -> void:
 	drag_pos = p
 	_path = [[_pulse, p]]
 	if reading():
-		_close_menus()  # tocar na mesa fecha as opcoes
+		_close_menus()  # tocar na mesa fecha a consulta
 		pointer_down = false
 		return
 	if numeral.busy:
@@ -3224,7 +3174,7 @@ func _update_ready() -> void:
 	var buying := phase == Phase.DRAW and engine.state.phase == MatchState.Phase.DRAW
 	b_ready.enabled = not numeral.busy and (_flying == 0 and _spell == null and (fight or buying) or phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY)
 	b_ready.text = "Lutar" if fight else "Esperando" if (phase == Phase.STRATEGY or buying) and engine.state.players[0].ready else "Pronto"
-	b_toss.visible = buying and not marked.is_empty() and not menu.visible and not glossary.visible
+	b_toss.visible = buying and not marked.is_empty() and not glossary.visible
 	b_toss.enabled = _spell == null
 
 
@@ -3748,7 +3698,7 @@ func _stage(on: bool) -> void:
 		_give_room(true)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_stage_move = tw
-	for b: Plate in [b_options, b_glossary, b_ready]:
+	for b: Plate in [b_glossary, b_ready]:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
 		tw.tween_property(b, "modulate:a", 0.0 if on else 1.0, 0.14)
 	tw.tween_property(holder, "position:y", (PANEL_FIGHT - PANEL) * Rig.HALF * HAND_DEPTH / 540.0 if on else 0.0, 0.25)
@@ -3901,6 +3851,7 @@ func _face(on: bool) -> void:
 func _end_turn() -> void:
 	await clear_table()
 	if engine.state.winner >= 0:
+		playing = false
 		_face(true)
 		for c: Card in hand + foe_hand + monsters + grave:
 			if c != null:
@@ -3915,6 +3866,7 @@ func _end_turn() -> void:
 		uses.clear()
 		await _dress()
 		_new_match()
+		playing = true
 	turn = engine.state.turn
 	_draw_phase(0.4)
 

@@ -280,7 +280,7 @@ func _buttons() -> void:
 		text = "Usar"
 	elif card != null and key(card) == "mq" and not mine.is_empty():
 		text = Lang.say("Descartar %d") % mine.size() if _robs() and _step == 0 else "Atirar"
-	b_go.visible = text != "" and _waits == null and _free() and not game.menu.visible and not game.glossary.visible
+	b_go.visible = text != "" and _waits == null and _free() and not game.glossary.visible
 	b_go.text = text
 	var y: float = game.vs.y - game.PANEL - 118.0
 	var both: bool = b_go.visible and game.b_toss.visible

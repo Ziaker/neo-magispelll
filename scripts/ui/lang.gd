@@ -155,6 +155,8 @@ const EN := {
 	"Qualidade": "Quality", "Média": "Medium", "Partida": "Match", "Pausa após magia": "Pause after spell", "Ritmo": "Pace", "Escolher": "Choose",
 	"Estilos de efeito": "Effect styles", "Abrir": "Open", "Tutorial": "Tutorial", "Mão na mão": "Hands-on", "Assistir": "Watch",
 	"Desafios": "Challenges", "Ver": "Watch", "Voltar": "Back",
+	# a pausa
+	"Continuar": "Resume", "Reiniciar": "Restart", "Sair": "Quit", "Certeza?": "Sure?",
 }
 
 static var _ready := false

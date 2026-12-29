@@ -144,18 +144,21 @@ func whole() -> void:
 
 
 func options() -> void:
-	await demo._push(game.b_options)
+	var halt: Pause = game.halt
+	halt.touch()
+	while halt.u < 1.0:
+		await get_tree().process_frame
+	halt._choose(Pause.SETUP)
 	demo.mark("menu")
-	await demo.wait(0.7)
 	for at: Array in [[6, 1], [7, 1], [7, 0], [6, 0]]:
-		var line: Array = game.menu._choices[game.menu._rows.find(at[0])]
-		var b: Plate = line[at[1]]
-		await demo._glide(game.menu.position + b.position + b.size * 0.5, 0.35)
-		b.press()
-		await demo.wait(0.55)
+		(halt.menu._choices[halt.menu._rows.find(at[0])][at[1]] as Plate).press()
+		for i in 20:
+			await get_tree().process_frame
 		if [game.toss_by, game.draw_by][at[0] - 6] != at[1]:
 			push_error("a opcao nao mudou")
-	await demo._push(game.b_options)
+	halt.resume()
+	while get_tree().paused:
+		await get_tree().process_frame
 	await demo.wait(0.3)
 
 

@@ -388,6 +388,12 @@ func _strip(i: int) -> float:
 	return game.vs.x * 0.5 + _x[i] - WIDE * 0.5 + _gap() * 0.5
 
 
+## O dedo saiu sem avisar: a partida parou.
+func let_go() -> void:
+	_mine = false
+	_drop()
+
+
 func _drop() -> void:
 	if grabbed != null:
 		game._held.erase(grabbed)

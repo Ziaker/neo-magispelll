@@ -46,7 +46,7 @@ func run(d: Demo) -> void:
 	chalk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chalk.draw.connect(_draw_chalk)
 	gate.gui_input.connect(_touch)
-	for n: CanvasItem in [game.b_options, game.b_glossary, game.pacer]:
+	for n: CanvasItem in [game.b_glossary, game.pacer]:
 		n.visible = false
 	await lesson()
 	print("CONFERE")
