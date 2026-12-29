@@ -6,6 +6,8 @@ extends "res://scripts/debug/magias/ensaio_revanche.gd"
 ##   nu=1          so a tela, sem mostrar o toque nem o que vem depois
 ##   cheia=1       a mesa com os Coringas, as marcas dos efeitos e o Cemiterio cheio, como em demo=revanche
 ##   mudo=1        sem o som do fim, para as opcoes entrarem por cima
+##   perda=0|1|2   como a vida sai: golpe proprio, Estilhaco ou Coracao; arma=0|1|2 o golpe proprio de quem vence; eu=0..3 voce
+##   corte=1       para logo depois da palavra, para ver so a passagem
 ##   still=x.png   salva a tela pronta e sai
 
 
@@ -14,6 +16,11 @@ func run(d: Demo) -> void:
 	game = d.game
 	var win := int(d.args.get("vence", "0"))
 	var tap := int(d.args.get("toque", "1")) - 1
+	game.loss = int(d.args.get("perda", game.loss))
+	if d.args.has("eu"):
+		game.me = int(d.args["eu"])
+	if d.args.has("arma"):
+		game.gear[game.role(win)][2] = int(d.args["arma"])
 	var before := _state()
 	var fixed := _cards().size()
 	if d.args.has("cheia"):
@@ -47,8 +54,13 @@ func run(d: Demo) -> void:
 		await get_tree().process_frame
 	d.mark("tela")
 	screen.landed.connect(func() -> void: d.mark("trava"))
+	if d.args.has("corte"):
+		await screen.landed
+		await d.wait(0.7)
+		get_tree().quit()
+		return
 	game.fx.child_entered_tree.connect(func(n: Node) -> void:
-		need(not n is AudioStreamPlayer or n.stream == Fx.SOUNDS["victory" if win == 0 else "defeat"] or not _ended(), "tocou um som na tela de fim"))
+		need(not n is AudioStreamPlayer or game.wound.running or n.stream == Fx.SOUNDS["victory" if win == 0 else "defeat"] or not _ended(), "tocou um som na tela de fim"))
 	need(screen.won == (win == 0) and screen.facts.turnos == game.turn, "o resumo nao e o desta partida: %s" % screen.facts)
 	need(screen.facts.vidas == game.lives[win], "as vidas do resumo nao batem")
 	for i in 6:  # toques antes da hora nao valem

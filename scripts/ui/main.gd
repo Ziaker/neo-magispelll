@@ -26,6 +26,7 @@ const PANEL_FIGHT := 250.0       ## no golpe ele e a mao descem para dar palco
 const TOAST_TABLE := 0.44        ## no meio da mesa (fracao da altura), sem tapar o rosto da Besta
 const TOAST_LOW := 0.655         ## abaixo dos seus slots, quando e para tocar num deles
 const SAVE := "user://opcoes.cfg"
+const END_AFTER := 0.30          ## da batida que tira a ultima vida ate a mesa comecar a se erguer
 
 var view := View.TILTED
 var gear := [[1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0], [1, 1, 0, 0, 3, 0, 0]]  ## na ordem de Kit.HEROES: lancamento, chegada, golpe, magia (o Monstro do Mago e o Q da Besta), descarte, contagem do Coringa e o Monstro da Besta
@@ -3763,13 +3764,23 @@ func _lose_life(side: int) -> void:
 	_real_loss = true
 	var last: bool = lives[side] == 1
 	await _windup(side, loss)
+	if last and _ends and engine.state.winner >= 0:  # a mesa ja se ergue enquanto o golpe acaba de se desfazer
+		wound.play(loss, side, last, _strike(side))
+		await wound.hit
+		var after := END_AFTER + (0.25 if loss == 1 and side == 1 else 0.0)  # no Estilhaco o rosto dele so volta depois que os cacos caem
+		var fade := wound.create_tween()  # o golpe some antes da palavra, com os sons que faltavam
+		fade.tween_property(wound, "modulate:a", 0.0, 0.35).set_delay(after + 0.12)
+		fade.tween_callback(func() -> void:
+			wound.stop()
+			wound.modulate.a = 1.0)
+		await fx.wait(after)
+		_face(true)
+		return
 	await wound.play(loss, side, last, _strike(side))
 	if side == 1 and loss == 1 and not last:
 		enemy.mended()
 	_face(true)
-	if last and _ends and engine.state.winner >= 0:
-		await fx.wait(0.25)  # o Venceu ou o Perdeu dele e na tela de fim
-	elif not (last and await enemy.finale(side)):
+	if not (last and await enemy.finale(side)):
 		await fx.wait(1.5 if last else 0.25)
 
 
@@ -3829,8 +3840,39 @@ func _face(on: bool) -> void:
 	enemy.appear(on and not _fighting, 0.01 if wound.kind == 1 else 0.12)
 
 
+## Na ultima vida ninguem espera a mesa ser limpa: as cartas se apagam onde estao, mesmo as que ainda voam.
+func _drop_table() -> void:
+	var gone: Array = hand + foe_hand + monsters + grave
+	for side in 2:
+		for s in 3:
+			gone.append_array([field[side][s]] + pile(side, s))
+			if field[side][s] != null:
+				field[side][s].mates.clear()
+			field[side][s] = null
+			if extra[side][s] != null:
+				extra[side][s].mates.clear()
+			extra[side][s] = null
+	gone = gone.filter(func(c: Card) -> bool: return c != null)
+	for one: Variant in uses.keys():
+		if is_instance_valid(one) and one in monsters:
+			_count(one).leave(0.0)
+	for c: Card in gone:
+		c.tween_param("reveal", 1.0, 0.0, 0.14).tween_callback(c.hide)
+	points = [0, 0]
+	hand.clear()
+	foe_hand.clear()
+	grave.clear()
+	await fx.wait(1.2)
+	for c: Variant in gone:
+		if is_instance_valid(c):
+			c.queue_free()
+
+
 func _end_turn() -> void:
-	await clear_table()
+	if engine.state.winner >= 0 and _ends:
+		_drop_table()
+	else:
+		await clear_table()
 	if engine.state.winner >= 0:
 		playing = false
 		_face(true)

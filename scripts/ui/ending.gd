@@ -19,9 +19,9 @@ const BAR := Vector2(2.06, 0.43)
 const WORD_Z := -2.76
 const DATA := [Vector2(-1.10, -1.86), Vector2(1.10, -1.86), Vector2(-1.10, -0.70), Vector2(1.10, -0.70)]  ## o numero de cada dado; o nome fica embaixo
 const NAME_Z := 0.46
-const RISE := 0.30                     ## a mesa comeca a subir
-const LANDS := [1.10, 0.92]            ## e trava em pe, na vitoria e na derrota
-const READY := 3.0                     ## daqui em diante os botoes respondem
+const RISE := 0.08                     ## a mesa comeca a subir
+const LANDS := [0.62, 0.56]            ## e trava em pe, na vitoria e na derrota
+const READY := 2.3                     ## daqui em diante os botoes respondem
 const BACK := 0.60                     ## e isto depois do toque, tudo o que era da tela ja saiu
 const LIE := 0.60                      ## tempo de a mesa deitar de volta
 
@@ -172,7 +172,7 @@ func step() -> void:
 	var top := rig.to_px(game.arena.global_transform * Vector3(0, 0, -Arena.HALF.y))
 	var tall: bool = game.foe == 3  # o Mosqueteiro e mais alto: menor e mais acima, o mosquete dele nao fica atras da mesa
 	var up := (185.0 if tall else 150.0) if won else (275.0 if tall else 235.0)
-	var u := smoothstep(0.0, 1.0, _part(RISE, 0.8))
+	var u := smoothstep(0.0, 1.0, _part(RISE, 0.5))
 	if pressed < 0 or _closing < 0.0:
 		var size := lerpf(1.0, (1.45 if won else 2.25) * (0.78 if tall else 1.0), u)
 		game.stand.global_transform = Transform3D(rig.goal.basis.scaled_local(Vector3.ONE * size), rig.goal * rig.at(_home.lerp(Vector2(540, top.y - up), u), 18.0))
@@ -187,11 +187,11 @@ func _raise(back: float) -> void:
 	var goal: Transform3D
 	var k: float
 	if won:
-		k = smoothstep(0.0, 1.0, _part(RISE, 0.85))
-		goal = _standing(Vector2(540, 1178), 5.22, 15.0 - sin(PI * _part(RISE + 0.70, 0.45)) * 2.5 + sin(t * 0.9) * 0.4, 0.0)
+		k = smoothstep(0.0, 1.0, _part(RISE, 0.58))
+		goal = _standing(Vector2(540, 1178), 5.22, 15.0 - sin(PI * _part(RISE + 0.46, 0.45)) * 2.5 + sin(t * 0.9) * 0.4, 0.0)
 	else:
-		k = pow(_part(RISE, 0.62), 2.2)  # cai com o peso dela
-		var after := t - RISE - 0.62
+		k = pow(_part(RISE, 0.48), 2.2)  # cai com o peso dela
+		var after := t - RISE - 0.48
 		var rock := sin(after * 9.0) * 5.0 * exp(-after * 4.2) if after > 0.0 else 0.0
 		goal = _standing(Vector2(540, 1296), 4.98, -11.0 - rock, deg_to_rad(-2.6))
 	k *= 1.0 - back
@@ -201,23 +201,23 @@ func _raise(back: float) -> void:
 
 ## A cor de quem venceu toma a metade do outro, os slots se apagam e os botoes sao riscados. "back" desfaz tudo.
 func _paint(back: float, stays: float) -> void:
-	var take := _part(RISE, 0.55) * (1.0 - back)
-	var clean := _part(0.10, 0.40) * (1.0 - back)
+	var take := _part(RISE, 0.40) * (1.0 - back)
+	var clean := _part(0.0, 0.30) * (1.0 - back)
 	for side in 2:
 		_board.set_shader_parameter(["ink_near", "ink_far"][side], Kit.PRIMARY[side].lerp(Kit.PRIMARY[0 if won else 1], take))
 	_board.set_shader_parameter("old_slots", 1.0 - clean)
 	_board.set_shader_parameter("mid", 1.0 - clean)
-	_board.set_shader_parameter("cleared", _part(0.7, 0.4) * (1.0 - back))
+	_board.set_shader_parameter("cleared", _part(0.35, 0.3) * (1.0 - back))
 	_board.set_shader_parameter("focus", lerpf(lerpf(0.25, 1.0 if won else 0.62, stays), 1.0, back))
-	_board.set_shader_parameter("shade_near", maxf(0.0 if t > 0.9 else 1.0 - _part(0.3, 0.6), back))
+	_board.set_shader_parameter("shade_near", maxf(1.0 - _part(RISE, 0.45), back))
 	_board.set_shader_parameter("gone", 1.0 - _left(BACK, 0.35) if pressed in [CHARACTERS, TITLE] else 0.0)
 	var on := PackedFloat32Array()
 	var lit := PackedFloat32Array()
 	for i in 3:
 		var keeps := stays if i != pressed else _left(0.55, 0.30)
-		on.append(_part(2.20 + i * 0.16, 0.35) if keeps > 0.5 else 0.0)
+		on.append(_part(1.55 + i * 0.14, 0.35) if keeps > 0.5 else 0.0)
 		lit.append(1.0 if i == pressed else 0.0)
-		_texts[i].draw_to(_part(2.30 + i * 0.16, 0.40))
+		_texts[i].draw_to(_part(1.65 + i * 0.14, 0.40))
 		_texts[i].param("gone", 1.0 - keeps)
 	_board.set_shader_parameter("box_on", on)
 	_board.set_shader_parameter("box_lit", lit)
@@ -227,11 +227,11 @@ func _tell(stays: float) -> void:
 	_word.draw_to(_part(LANDS[0 if won else 1], 0.50))
 	_word.param("gone", 1.0 - stays)
 	for i in _said.size():
-		_said[i].draw_to(_part(1.55 + i * 0.09, 0.20))
+		_said[i].draw_to(_part(1.0 + i * 0.08, 0.20))
 		_said[i].param("gone", 1.0 - stays)
 	if stays > 0.4:
 		for i in 3:
-			_heart(Vector2(DATA[1].x + (i - 1) * 0.60, DATA[1].y - 0.04), 0.25, i < facts.vidas, _part(1.65 + i * 0.10, 0.28), i)
+			_heart(Vector2(DATA[1].x + (i - 1) * 0.60, DATA[1].y - 0.04), 0.25, i < facts.vidas, _part(1.08 + i * 0.10, 0.28), i)
 
 
 ## Cheio = contorno e riscos; vazio = so o contorno, apagado e rasurado.
@@ -258,7 +258,7 @@ func _heart(at: Vector2, r: float, full: bool, drawn: float, salt: int) -> void:
 
 ## A rachadura desce pelos cantos de onde ele a segurou, sem passar pelas letras.
 func _cracks() -> void:
-	var grown := 1.0 - pow(1.0 - _part(0.92, 0.35), 3.0)
+	var grown := 1.0 - pow(1.0 - _part(LANDS[1], 0.35), 3.0)
 	for path: Array in [[-1.05, -3.52, -1.22, -3.38, -1.08, -3.28, -1.34, -3.18], [-1.22, -3.38, -1.60, -3.30], [1.35, -3.52, 1.52, -3.36, 1.38, -3.24, 1.72, -3.14, 2.02, -3.20], [2.38, 3.02, 2.24, 3.18, 2.30, 3.34, 2.02, 3.52]]:
 		var line := PackedVector3Array()
 		var n := path.size() / 2
