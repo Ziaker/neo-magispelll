@@ -66,6 +66,7 @@ extends CanvasLayer
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
+## demo=mao opcao=1|2|3            as tres propostas para a mao, para jogar; modo=video, casos ou prova. Veja mao/ensaio.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -3748,3 +3749,8 @@ func quica() -> void:
 	await wait(0.8)
 	print("CONFERE")
 	get_tree().quit()
+
+
+## As propostas para a mao: uma partida de verdade, na mesa de scripts/debug/mao.
+func mao() -> void:
+	load("res://scripts/debug/mao/ensaio.gd").new().open(self)
