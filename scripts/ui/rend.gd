@@ -38,8 +38,6 @@ func step() -> void:
 	if side == 1 and once("gesto dela", -WIND):
 		game.enemy.cast("magic_j")
 	strips()
-	if once("assenta", 0.90):
-		game.settle_grave()  # o monte desce para o lugar das que sairam
 	if once("deita", 1.25):
 		lay(spell)
 	var mid := big_hole()

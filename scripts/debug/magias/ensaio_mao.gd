@@ -167,7 +167,6 @@ func deal(ranks: Array, shown := [], tied := [], limit := 8) -> void:
 		me.hand[i].revealed = i in shown
 		me.hand[i].locked = i in tied
 		game.hand[i].revealed = i in shown
-	way._whose = null  # uma mao nova nao e carta nova
 	game._sync()
 	await wait(0.9)
 
@@ -335,7 +334,6 @@ func _toggle() -> void:
 func _proof() -> void:
 	await calm()
 	await check("primeira mao")
-	need(way.born.is_empty(), "a primeira mao nao devia estar marcada")
 	for name: String in HANDS:
 		var h: Array = HANDS[name]
 		await deal(h[0], h[1], h[2], h[3])
@@ -369,6 +367,13 @@ func _proof() -> void:
 	await _strategy_gestures()
 
 
+## A carta que chega nao tem contorno nenhum (o criador recusou a marca de carta nova).
+func dark() -> void:
+	for c: Card in game.hand:
+		var prey: Variant = c._mats[0].get_shader_parameter("prey")
+		need(prey == null or prey.a < 0.02, "carta com contorno na mao: %s" % c.label)
+
+
 func _discard_and_new() -> void:
 	await deal(HANDS.cheia[0])
 	stack([9, 0])
@@ -378,11 +383,8 @@ func _discard_and_new() -> void:
 	await wait(0.2)
 	await calm()
 	need(game.engine.state.players[0].discards == 2, "o descarte nao saiu")
-	need(way.born.size() == 2, "%d cartas marcadas como novas, e chegaram 2" % way.born.size())
-	await wait(2.5)
-	need(way.born.size() == 2, "a marca da nova acabou cedo")
-	await wait(0.7)
-	need(way.born.is_empty(), "a marca da nova passou de 3 segundos")
+	dark()
+	await wait(0.6)
 	await check("depois do descarte")
 	# O limite do turno e o das regras.
 	for i in 3:
@@ -489,7 +491,8 @@ func _strategy_gestures() -> void:
 	await tap(game.b_back.position + game.b_back.size * 0.5)
 	await wait(0.8)
 	await calm()
-	need(c in game.hand and way.born.is_empty(), "a carta devolvida ganhou a marca de nova: %s" % way.born)
+	need(c in game.hand, "a carta devolvida nao voltou a mao")
+	dark()
 	await tap(at(c))
 	await tap(game.rig.unproject_position(Arena.slot_pos(0, 0)))
 	await wait(0.5)
@@ -514,7 +517,7 @@ func _strategy_gestures() -> void:
 	await wait(1.0)
 	await calm()
 	need(ace.copied == 8, "o As nao copiou o 8: %d" % ace.copied)
-	need(way.born.has(ace.id), "o As alterado nao ganhou a marca")
+	dark()
 	need(cards(8).size() == 3, "o As que vale 8 nao conta com os 8")
 	await check("As que vale 8")
 	await ask_all("As que vale 8")
@@ -584,10 +587,9 @@ func _video() -> void:
 	await wait(1.6)
 	stack([8, 0, 4])
 	await tap(game.b_toss.position + game.b_toss.size * 0.5)
-	say("A carta nova fica marcada por %d segundos" % Ties.NEW)
 	await wait(0.4)
 	await calm()
-	await wait(4.6)
+	await wait(1.6)
 	say("Segure e arraste: a ordem passa a ser a sua")
 	await wait(0.4)
 	await _carry(one(902))

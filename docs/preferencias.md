@@ -7,6 +7,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Vídeo sempre, dos dois lados** (você usa, o oponente usa), com imagens grandes. Aguardar o julgamento dele; nunca dizer que está bom.
 - **Opções de verdade diferentes entre si.** Ele recusa variações da mesma ideia. O padrão tem sido três por escolha, mas quem diz quantas é ele.
 - **Lembrar o que já foi escolhido.** Ao refazer um efeito, dizer em uma linha qual magia é, o que já valia e o que acontece com o anterior.
+- **Aprovou, vai para o `master` na hora (29/12/2026):** a aprovação dele já é a ordem de juntar e enviar. Não perguntar, não esperar outra ordem, não deixar no ramo.
 - **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
 - Respostas curtas, sem jargão.

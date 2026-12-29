@@ -48,6 +48,8 @@ const SHADERS := {
 	"laje": preload("res://shaders/laje.gdshader"),
 	"olho": preload("res://shaders/olho.gdshader"),
 	"dobra": preload("res://shaders/dobra.gdshader"),
+	"tampo": preload("res://shaders/tampo.gdshader"),
+	"apagado": preload("res://shaders/apagado.gdshader"),
 	"peca": preload("res://shaders/peca.gdshader"),
 }
 

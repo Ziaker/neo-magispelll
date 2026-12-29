@@ -52,7 +52,7 @@ func _ready() -> void:
 		mi.material_override = _mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-	for place in [[DECK, PILE, Kit.CREAM], [GRAVE, PILE, Kit.CREAM], [monster_pos(0), MONSTER_SIZE, Kit.PRIMARY[0]], [monster_pos(1), MONSTER_SIZE, Kit.PRIMARY[1]]]:
+	for place in [[DECK, PILE, Kit.CREAM], [GRAVE, PILE, Color("9BA0B5")], [monster_pos(0), MONSTER_SIZE, Kit.PRIMARY[0]], [monster_pos(1), MONSTER_SIZE, Kit.PRIMARY[1]]]:
 		var at := Vector3(place[0].x, 0.0, place[0].z)
 		var mi := MeshInstance3D.new()
 		var half := Vector2(0.60, 0.80) * float(place[1])

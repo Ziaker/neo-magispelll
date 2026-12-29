@@ -32,7 +32,6 @@ var close: Plate
 var order: Plate
 var whose := {}                   ## numero da carta -> quem a usou por ultimo
 var came := {}                    ## numero da carta -> a vez em que ela chegou; as regras embaralham as que ficam
-var stale := false                ## parte dele voltou ao baralho, e o monte da mesa ainda mostra o de antes
 var _turns := 0
 var by_value := false             ## falso = mais novas primeiro
 var spot: Array[int] = []         ## pilha -> lugar dela na ordem de agora
@@ -77,7 +76,6 @@ func follow(engine: MatchEngine) -> void:
 	_engine = engine
 	whose.clear()
 	came.clear()
-	stale = false
 	engine.event_emitted.connect(_on_event)
 
 
@@ -93,8 +91,6 @@ func _on_event(e: Dictionary) -> void:
 		for shown: Dictionary in e.cards:
 			whose[int(shown.id)] = int(e.player)
 	_note()
-	if e.type == "deck_reshuffled":
-		stale = true
 
 
 func _note() -> void:

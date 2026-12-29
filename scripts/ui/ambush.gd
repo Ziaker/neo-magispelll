@@ -50,8 +50,6 @@ func dive() -> void:
 		fresh.visible = d[1] < 0.98
 		fresh.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(d[5])) * _grave_at.basis * Basis.from_scale(Vector3(1.0 - 0.75 * d[1], 1.0 - 0.92 * d[1], 1.0)), _grave_at.origin.lerp(pit(), d[1]))
 		fresh.param("glow", 0.8 * d[1])
-	if once("monte", 0.70):
-		game.settle_grave()
 
 
 func road(u: float) -> Vector3:

@@ -41,7 +41,8 @@ func _process(delta: float) -> void:
 	t += delta
 	var state: MatchState = game.engine.state
 	var was := visible
-	visible = game.ui.visible and state.players[side].character == "mosqueteiro"  # as telas de titulo e de efeitos escondem a ui
+	visible = game.ui.visible and state.players[side].character == "mosqueteiro" \
+			and game.tabletop._went <= 0.05  # as telas de titulo e de efeitos escondem a ui; com a mesa de perto o baralho passaria por baixo dele
 	if _engine != game.engine:  # outra partida
 		_engine = game.engine
 		_coming.clear()

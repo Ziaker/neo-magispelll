@@ -67,6 +67,7 @@ extends CanvasLayer
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
+## demo=mesa rival=1                 o que a mesa conta: montes, valores, leitura, anuncio das fases e o olho, para jogar; os roteiros estao em magias/ensaio_mesa.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
 ## demo=cemiterio cartas=24          o Cemiterio aberto; as opcoes estao em magias/ensaio_consulta.gd
 ## demo=registro                    o registro das jogadas, 3 linhas que abrem a folha inteira; veja magias/ensaio_consulta.gd
@@ -74,6 +75,7 @@ extends CanvasLayer
 ## demo=tutorial opcao=1            prototipo do tutorial (1 = Mao na mao, 2 = Assistir, 3 = Desafios); veja tutorial/aula.gd
 ## demo=fichas opcao=1              prototipo escolhido das fichas dos personagens, Na mao; veja ajuda/tela.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
+## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
 
@@ -137,6 +139,9 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
 	if args["demo"] == "golpe":
 		game.script_ranks["fight"] = true
+	if args["demo"] == "mesa":
+		game.by_hand = true
+		game.script_ranks = {"hold": true} if args.get("roteiro", "") in ["video", "casos", "cheia", "monte"] else {}
 	if args["demo"] == "seis":
 		_six = load("res://scripts/debug/magias/ensaio_seis.gd").new().setup(self)
 	return self
@@ -871,6 +876,8 @@ func _to_combat(first: int) -> void:
 
 
 func _until_pick() -> void:
+	for i in 2:  # o toque numa carta do campo so vale quando o dedo sai
+		await get_tree().process_frame
 	while game.phase != game.Phase.PICK or game._spell != null:
 		await get_tree().process_frame
 
@@ -2600,7 +2607,7 @@ func fera() -> void:
 	if game.grave.size() != before[0] - in_view + spent or state.discard.size() != before[1] - taken.size() + spent:
 		push_error("sobrou ou faltou carta no Cemiterio: %s" % [[before, game.grave.size(), state.discard.size()]])
 	for i in game.grave.size():
-		if absf(game.grave[i].global_position.y - game._stack(i)) > 0.002:
+		if absf(game.grave[i].global_position.y - game.tabletop.grave_y(i)) > 0.002:
 			push_error("a carta %d do monte esta fora de altura" % i)
 	if not game._held.is_empty() or game._spell != null:
 		push_error("sobrou carta presa ou magia ativa")
@@ -2657,6 +2664,12 @@ func toque() -> void:
 
 func seis() -> void:
 	add_child(_six)
+
+
+func mesa() -> void:
+	var rehearsal: Node = load("res://scripts/debug/magias/ensaio_mesa.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
 
 
 func erros() -> void:
@@ -2800,7 +2813,7 @@ func _peek() -> bool:
 	for d: CardData in game.engine.state.discard:
 		if not grave.whose.has(d.id):
 			push_error("ninguem usou %s" % d.label())
-	if not grave.stale:  # o monte da mesa mostra as mais novas das que as regras tem, na cor de quem usou
+	if game.tabletop.settled():  # o monte da mesa mostra as mais novas das que as regras tem, na cor de quem usou
 		var top := grave.inside().slice(-mini(12, game.grave.size()))
 		for i in top.size():
 			var c: Card = game.grave[game.grave.size() - top.size() + i]
@@ -3849,3 +3862,8 @@ func quica() -> void:
 ## A sua mao: a ordem, os lacos e os gestos dela.
 func mao() -> void:
 	load("res://scripts/debug/magias/ensaio_mao.gd").new().open(self)
+
+
+## O que cada magia faz, quais servem agora, a ultima de cada um e os efeitos em vigor.
+func quadro() -> void:
+	load("res://scripts/debug/magias/ensaio_quadro.gd").new().open(self)

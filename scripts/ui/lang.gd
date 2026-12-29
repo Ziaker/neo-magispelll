@@ -56,6 +56,19 @@ const EN := {
 	"A antiga volta para a mão do dono do slot.": "The old one returns to the slot owner's hand.",
 	# a sua mao
 	"Arrumar": "Sort", "resta %d no baralho": "%d left in the deck", "restam %d no baralho": "%d left in the deck",
+	# as magias, contadas pelas cartas
+	"Revela a mão do oponente. No turno seguinte, o que ele comprar também chega revelado.": "Reveals the opponent's hand. Next turn, the cards they draw also arrive revealed.",
+	"O oponente descarta a mão e compra outra. Até o fim do turno seguinte, as numerais acima de 6 dele são descartadas.": "The opponent discards their hand and draws a new one. Until the end of next turn, their numerals above 6 are discarded.",
+	"Seu limite de mão aumenta em 1 até o fim da partida.": "Your hand limit goes up by 1 for the rest of the match.",
+	"No turno seguinte, seu limite de mão aumenta em 1 por carta que suas magias descartaram nos últimos 3 turnos.": "Next turn, your hand limit goes up by 1 for each card your spells discarded in the last 3 turns.",
+	"O campo do oponente volta para a mão dele, e o Combate é pulado.": "The opponent's field returns to their hand, and Combat is skipped.",
+	"Estratégia ou Combate": "Strategy or Combat", "carta %s": "card %s", "três 3": "three 3s", "três 6": "three 6s", "três 9": "three 9s",
+	"Dá para usar agora": "You can use it now", "Você tem %d das 3": "You have %d of the 3", "Só com o seu campo vazio": "Only with your field empty",
+	"A outra ainda está valendo": "The last one is still in effect", "Já gastou os 3 usos": "All 3 charges used", "Já usou neste turno": "Already used this turn",
+	"Só na Estratégia e no Combate": "Only in Strategy and Combat", "Sem alvo agora": "No target now", "Sem Coringa": "No Joker",
+	"Ponha o Coringa na Zona Monstro": "Place the Joker in the Monster Zone", "Sem a carta": "You don't have the card",
+	"última": "last", "anulada": "countered", "usada no turno %d": "used on turn %d", "anulada no turno %d": "countered on turn %d",
+	"neste turno": "this turn", "a partida toda": "all match", "mais %d turnos": "%d more turns",
 	# palavras-chave
 	"Revelada": "Revealed", "O oponente também vê esta carta.": "The opponent sees this card too.",
 	"Ás Transformado": "Transformed Ace", "Este valor foi copiado de outra carta.": "This value was copied from another card.",
@@ -145,6 +158,10 @@ const EN := {
 	"empate": "tie", "%s venceu": "%s won", "restam %d": "%d left", "resta 1": "1 left", "nenhuma resta": "none left",
 	"%s perdeu uma vida: %s": "%s lost a life: %s", "%s venceu a partida": "%s won the match", "Saiu da mesa: %s": "Left the table: %s",
 	"Do Cemitério para o baralho: %s": "From the Graveyard to the deck: %s",
+	# o que a mesa conta: o anuncio das fases, a conta do valor e quem escolhe primeiro
+	"Descarte até %d e receba outras": "Discard up to %d and draw others", "Descarte até %d e compre no baralho": "Discard up to %d, draw from the deck",
+	"Posicione até 3 cartas e 1 reforço": "Place up to 3 cards and 1 support", "carta": "card", "oculta": "hidden", "reforço": "support",
+	"reforço\noculto": "hidden\nsupport", "era %d": "was %d", "Ás virou\n%d": "Ace became\n%d", "1º": "1st",
 	# o Cemiterio aberto
 	"Cemitério": "Graveyard", "Nenhuma carta ainda": "No cards yet", "Ordem: mais novas": "Order: newest", "Ordem: do 2 ao Ás": "Order: 2 to Ace",
 	# a tela de escolha de personagem

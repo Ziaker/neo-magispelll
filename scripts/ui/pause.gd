@@ -150,12 +150,17 @@ func _hold() -> void:
 	game.ties.let_go()
 	game._let_go()   # o dedo que arrastava nao vai avisar que saiu
 	game._close_menus()
+	game.spells.vanish()
 	_speed = Engine.time_scale
 	_eye = rig.global_transform
 	get_tree().paused = true
 	Engine.time_scale = STILL
 	for n: Node in game.ui.get_children() + game.find_children("*", "CanvasLayer", true, false):
 		if n != game.ui and n != _layer and not n is Demo and not n in [game.panels[0], game.panels[1], game.l_phase, game.b_ready] and n.visible:
+			_was[n] = true
+			n.visible = false
+	for n: Node3D in [game.keywords._shade, game.keywords._open]:   # a carta que estava sendo lida taparia as barras
+		if n != null and n.visible:
 			_was[n] = true
 			n.visible = false
 	game.l_phase.plain = true
@@ -271,7 +276,12 @@ func _notification(what: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not _held() or setup_open or _s > 0.0 or not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed):
+	if setup_open or _s > 0.0 or not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed):
+		return
+	if not _held():
+		if game.tabletop.locked and game.l_phase.get_global_rect().has_point(e.position):   # o anuncio da fase segura os toques, menos este
+			get_viewport().set_input_as_handled()
+			touch()
 		return
 	get_viewport().set_input_as_handled()
 	if not open or u < 1.0 or gone >= 0.0:

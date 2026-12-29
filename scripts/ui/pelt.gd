@@ -75,8 +75,6 @@ func enter() -> void:
 	if t < 0.44:
 		return
 	var n := piece("N")
-	if once("monte", 0.60):
-		game.settle_grave()
 	if t < 0.84:
 		if once("salta", 0.44):
 			fx.sfx("card-flip", 1.1, -4.0)

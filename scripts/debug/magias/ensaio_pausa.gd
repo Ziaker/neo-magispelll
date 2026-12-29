@@ -363,6 +363,7 @@ func proof() -> void:
 		await closed()
 		if not game.holder.visible or not game.b_glossary.visible or halt.asking != -1:
 			bad("a mesa nao voltou inteira")
+		await _over_the_table()
 		var at: Vector2 = demo._hand_point(6)   # com uma carta no dedo
 		game.press(at)
 		game.drag(at + Vector2(0, -300))
@@ -414,6 +415,68 @@ func proof() -> void:
 	await opened()
 	halt._choose(Pause.AGAIN)
 	halt._choose(Pause.AGAIN)
+
+
+## O que se abre por cima da mesa: o quadro de magias, a vista de perto, a carta lida e o anuncio da fase.
+func _over_the_table() -> void:
+	game.spells.plain = false
+	await sleep(0.3)
+	game.spells.show_board(true)
+	await sleep(0.5)
+	if not game.spells.open:
+		bad("o quadro de magias nao abriu")
+	tell(NOTIFICATION_WM_GO_BACK_REQUEST)
+	if game.spells.open or game.spells._shade.visible or not game.stand.visible or not halt.open:
+		bad("o quadro de magias ficou por baixo da pausa")
+	await opened()
+	demo.mark("quadro")
+	await sleep(0.2)
+	tell(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await closed()
+	await sleep(0.4)
+	game.tabletop.lean()
+	await sleep(0.6)
+	if not game.tabletop.leaning:
+		bad("o olho nao abriu a vista de perto")
+	await _round("a vista de perto")
+	game.tabletop.sit_back()
+	await sleep(0.5)
+	var c: Card = game.field[0][0]
+	game.press(game.rig.unproject_position(c.global_position))
+	await sleep(0.9)
+	if game.keywords._open != c:
+		bad("segurar a carta do campo nao a trouxe para perto")
+	tell(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await opened()
+	demo.mark("lendo")
+	if c.visible or game.keywords._shade.visible:
+		bad("a carta lida ficou na frente da pausa")
+	await sleep(0.2)
+	tell(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await closed()
+	await sleep(0.8)
+	if not c.visible or game.keywords._open != null or not c.is_in_group("field"):
+		bad("a carta lida nao voltou ao campo")
+	game.tabletop.speaks = true
+	await sleep(0.4)
+	if not game.tabletop.locked:
+		bad("a fase nao foi anunciada")
+	await tap(mid(game.l_phase), 0.01)
+	if not halt.open:
+		bad("a placa do turno nao respondeu durante o anuncio")
+	await opened()
+	demo.mark("anuncio")
+	await sleep(0.2)
+	tell(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await closed()
+	if not game.tabletop.locked:
+		bad("o anuncio sumiu com a pausa")
+	await sleep(2.2)
+	if game.tabletop.locked or game._spell != null:
+		bad("o anuncio nao terminou depois da pausa")
+	game.tabletop.speaks = false
+	game.spells.plain = true
+	await sleep(0.3)
 
 
 func _to_combat() -> void:

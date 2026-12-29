@@ -41,6 +41,7 @@ func setup(d: Demo) -> Node:
 	game.draw_by = 0
 	if d.args.has("vira"):  # voce=0 vira=1: comeca de Mago e troca de personagem como a tela de escolha faz
 		game.sit_down(int(d.args["vira"]), game.foe)
+	game.spells.plain = false  # como no jogo
 	game.script_ranks = {"hold": true, "foe_hand": [3, 6, 4, 11, 2, 12, 7, 5], "hand": HANDS[key]}
 	return self
 
@@ -309,7 +310,7 @@ func clear(what: String) -> void:
 		if one != null:
 			var glow: Variant = one._mats[0].get_shader_parameter("glow")
 			var prey: Variant = one._mats[0].get_shader_parameter("prey")
-			need((glow == null or glow < 0.02) and (prey == null or prey.a < 0.02 or game.ties.born.has(one.id)), "sobrou carta acesa: " + what)
+			need((glow == null or glow < 0.02) and (prey == null or prey.a < 0.02), "sobrou carta acesa: " + what)
 
 
 func _after() -> void:
