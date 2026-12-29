@@ -78,6 +78,7 @@ func touch(p: Vector2) -> bool:
 			game._say("Arraste os valores na régua", -1, 1.8)
 		return true
 	_finger = p
+	game.toast.visible = false
 	_point(_under(p))
 	return true
 
@@ -184,7 +185,7 @@ func _draw() -> void:
 		write("descartes", "%d/%d" % [me().discards, game.engine.config.discard_limit], pit + Vector2(0, -30.0), 46, Kit.CREAM)
 	for i in n:
 		_token(keys[i], _cell(i, n), mid)
-	if pointed >= 0:
+	if pointed >= 0 and not _moving:  # quem arrasta esta arrumando, e nao perguntando
 		var left := CONTAS.left(game.engine.state, pointed)
 		var at := on_table(Arena.DECK) + Vector2(-20.0, -128.0)
 		write("resta:%s" % CONTAS.label(pointed), str(left), at, 92, Kit.CREAM)

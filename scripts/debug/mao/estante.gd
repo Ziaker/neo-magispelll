@@ -184,8 +184,10 @@ func _pose_turned(delta: float) -> void:
 	var goal := pose(at, game.hand.size(), 0.0, 0.16 * Rig.FAR)
 	var w := 1.0 - exp(-delta * 16.0)
 	c.position = c.position.lerp(goal.origin, w)
-	c.quaternion = Quaternion(Vector3.UP, PI * smoothstep(0.0, 1.0, _v))
+	# Tao perto da camera, girar de verdade jogaria a quina dela por cima do painel: ela se estreita e reabre do outro lado.
+	c.quaternion = Quaternion(Vector3.UP, PI if _v > 0.5 else 0.0)
 	c.scale = c.scale.lerp(Vector3.ONE * game.HAND_SCALE * BIG, w)
+	c.scale.x = c.scale.y * maxf(absf(cos(PI * smoothstep(0.0, 1.0, _v))), 0.02)
 	c.param("blank", 1.0 if _v > 0.5 else 0.0)
 
 
@@ -283,9 +285,9 @@ func _dashes(r: Rect2, ink: Color) -> void:
 
 func _draw_top() -> void:
 	var left := func(c: Card) -> int: return CONTAS.left(game.engine.state, CONTAS.key(c))
-	if turned != null and _v > 0.6:
+	if turned != null and _v > 0.85:
 		var mid := on_card(turned, Vector2(0.5, 0.5))
-		var ink := Color(Kit.CREAM, smoothstep(0.6, 1.0, _v))
+		var ink := Color(Kit.CREAM, smoothstep(0.85, 1.0, _v))
 		var name := CONTAS.label(CONTAS.key(turned))
 		write("resta:%s" % name, str(left.call(turned)), mid + Vector2(0, 16), 150, ink, top, INF, 0)
 		write("", name, mid + Vector2(0, -118), 56, Color(color, ink.a), top, 200.0, 0)
