@@ -36,7 +36,8 @@ func _ready() -> void:
 	await calm()
 	if mode == "video":
 		_caption()
-		title.position = Vector2(24, 206)
+		title.position = Vector2(24, 216 if which == 1 else 112)  # longe dos efeitos da 1 e dos sinais da 3
+		title.add_theme_font_size_override("font_size", 40)
 		title.size.x = 760
 		await _film()
 	elif mode == "casos":
@@ -250,7 +251,7 @@ func _shots() -> void:
 func _film() -> void:
 	say("Na Compra: o que dá para usar agora")
 	await wait(2.0)
-	say(["", "Segurar a magia: o que ela faz e se dá para usar", "Segurar a magia: o livro abre nela", "Segurar a magia: o texto abre ao lado"][which])
+	say(["", "Segurar a magia: o que ela faz", "Segurar a magia: o livro abre nela", "Segurar a magia: o texto abre ao lado"][which])
 	await _hold_read(10, 2.6)
 	await _hold_read(12, 2.4)
 	await shut()
@@ -268,7 +269,7 @@ func _film() -> void:
 	await wait(0.6)
 	stage()
 	board._read(true)
-	say(["", "Efeitos em vigor: no alto, com quanto duram", "Efeitos em vigor: no pé do livro", "Efeitos em vigor: na própria magia, com quanto duram"][which])
+	say(["", "Efeitos em vigor, no alto", "Efeitos em vigor: no pé do livro", "Efeitos em vigor: na própria magia, com quanto duram"][which])
 	if which == 2:
 		await read("N")
 	await wait(2.8)
