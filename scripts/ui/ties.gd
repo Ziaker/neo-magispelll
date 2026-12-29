@@ -4,12 +4,11 @@ extends Plate
 ##
 ## Um traco amarra as cartas iguais e diz quantas sao; carta sozinha nao leva nada. Segurar uma carta: o laco dela diz quantas
 ## iguais ainda estao no baralho. Dali, para o lado ela muda de lugar, e para cima e jogada. A marcada para o descarte desce, e
-## o laco conta so as que ficam. A nova tem o contorno claro. As contas sao as do original (src/app/lib/handQol.ts).
+## o laco conta so as que ficam. As contas sao as do original (src/app/lib/handQol.ts).
 
 const ACE := 800                 ## o valor de cada carta e tambem a ordem dela: 2 a 10, As cru, J, Q, K e Coringa
 const JACK := 900
 const JOKER := 1000
-const NEW := 3.0                 ## segundos da marca na carta nova
 const HOLD := 0.30               ## o mesmo toque longo das palavras-chave
 const ZONE := 392.0              ## a mao, do pe da tela para cima
 const WIDE := 208.5              ## a carta da mao, em pixels
@@ -17,7 +16,6 @@ const RISE := 17.0               ## quanto o traco passa por cima das cartas
 
 var game: Node3D
 var ids: Array[int] = []         ## a ordem do jogador: quem chega entra no fim
-var born := {}                   ## carta nova -> segundos que a marca ainda dura
 var asked: Card                  ## a carta sobre a qual o jogador pergunta
 var grabbed: Card                ## a que o dedo esta mudando de lugar
 var said := {}                   ## o que esta escrito agora, para os testes compararem com as regras
@@ -28,14 +26,11 @@ var _mine := false               ## este toque e daqui, e nao do jogo
 var _finger := Vector2.ZERO
 var _down := 0.0                 ## ha quanto tempo o dedo esta parado
 var _was: Card                   ## a que o jogo tinha no dedo quando o toque virou longo
-var _known := {}                 ## as que estao na mao -> o valor copiado
-var _placed := {}                ## as suas que foram para o campo: se voltarem, nao sao novas
 var _whose: MatchEngine
 var _show := 0.0
 var _row: Array = []
 var _made := -1
 var _x: Array[float] = []        ## centro de cada carta, a partir do meio da tela
-var _outlined := {}
 var _drawn: ArrayMesh            ## guardada: o desenho so a le no fim do quadro
 
 
@@ -98,47 +93,11 @@ func _remains(k: int) -> String:
 # --------------------------------------------------------------------------- ordem
 
 ## Antes de o jogo mover as cartas, a cada quadro.
-func step(delta: float) -> void:
-	_meet(delta)
-	order()
-
-
-## So a carta comprada, criada ou alterada e nova. A primeira mao da partida nao conta, nem a que volta do campo.
-func _meet(delta: float) -> void:
-	if game.engine != _whose and not game.hand.is_empty():
+func step(_delta: float) -> void:
+	if game.engine != _whose and not game.hand.is_empty():  # outra partida
 		_whose = game.engine
-		_known.clear()
-		_placed.clear()
-		born.clear()
 		ids.clear()
-		for c: Card in game.hand:
-			_known[c.id] = c.copied
-	var here := {}
-	for c: Card in game.hand:
-		here[c.id] = true
-		if not _known.has(c.id) or _known[c.id] != c.copied:
-			if _known.has(c.id) or not _placed.has(c.id):
-				born[c.id] = NEW
-			_known[c.id] = c.copied
-		elif born.has(c.id) and not game._deals.has(c) and not game._held.has(c):  # o tempo so corre com ela ja na mao
-			born[c.id] -= delta
-			if born[c.id] <= 0.0:
-				born.erase(c.id)
-	var me: PlayerState = game.engine.state.players[0]
-	var lying := {}
-	for slot: FieldSlot in me.field:
-		for card: CardData in slot.cards():
-			lying[card.id] = true
-	if me.monster != null:
-		lying[me.monster.id] = true
-	_placed.merge(lying)
-	for id: int in _placed.keys():
-		if not lying.has(id) and me.find_in_hand(id) == null:
-			_placed.erase(id)
-	for id: int in _known.keys():
-		if not here.has(id):
-			_known.erase(id)
-			born.erase(id)
+	order()
 
 
 ## No meio de um efeito ninguem muda de lugar.
@@ -299,18 +258,6 @@ func takes(e: InputEvent) -> bool:
 func after(delta: float) -> void:
 	_carry(delta)
 	_ask(delta)
-	if game._spell != null:  # durante uma magia o contorno e a marca do alvo dela
-		return
-	for c: Card in game.hand:
-		if born.has(c.id) and not game._deals.has(c) and not game._held.has(c):
-			_outlined[c] = true
-			c.param("prey", Color(Kit.CREAM, minf(1.0, born[c.id] * 1.6)))
-	for c: Variant in _outlined.keys():
-		if not is_instance_valid(c):
-			_outlined.erase(c)
-		elif not c in game.hand or not born.has(c.id):
-			c.param("prey", Color(0, 0, 0, 0))
-			_outlined.erase(c)
 
 
 ## O toque longo numa carta sem selo. Nas que tem selo o jogo abre a explicacao, e o que resta aparece junto dela.
