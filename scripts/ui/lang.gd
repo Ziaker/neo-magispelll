@@ -54,6 +54,8 @@ const EN := {
 	"Troque a carta de um slot por uma numeral.": "Swap a slot's card for a numeral.",
 	"A nova entra revelada.": "The new one enters revealed.",
 	"A antiga volta para a mão do dono do slot.": "The old one returns to the slot owner's hand.",
+	# a sua mao
+	"Arrumar": "Sort", "resta %d no baralho": "%d left in the deck", "restam %d no baralho": "%d left in the deck",
 	# palavras-chave
 	"Revelada": "Revealed", "O oponente também vê esta carta.": "The opponent sees this card too.",
 	"Ás Transformado": "Transformed Ace", "Este valor foi copiado de outra carta.": "This value was copied from another card.",

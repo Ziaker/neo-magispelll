@@ -21,6 +21,7 @@ var player := -1               ## 0/1: vira painel com vidas, pontos e mao
 var lives := 3
 var points := 0
 var hand := 8
+var limit := 0                  ## o limite de cartas, ao lado delas: 8/8. 0 = so a quantidade
 var _acc := 0.0
 var _tick := 0
 var _sketches := {}            ## malhas prontas: os 3 tremores de cada estado
@@ -83,7 +84,11 @@ func _draw() -> void:
 		_text(said, size * 0.5 - Vector2(_width(said, fs) * 0.5, 0), fs, Color(Kit.CREAM, 1.0 if enabled and chosen else 0.45 if not enabled else 0.70))
 	else:
 		_text(Lang.say(Kit.NAMES[player]), Vector2(30, size.y * 0.5), _name_size(), color)
-		_text(str(hand), Vector2(_after_name() + 298.0, size.y * 0.5), 38, Kit.CREAM)
+		_text(count(), Vector2(_after_name() + 298.0, size.y * 0.5), 42 if limit > 0 else 38, Kit.CREAM)
+
+
+func count() -> String:
+	return "%d/%d" % [hand, limit] if limit > 0 else str(hand)
 
 
 ## Risca tudo de novo no proximo quadro.
@@ -107,7 +112,7 @@ func _after_name() -> float:
 
 ## Nome comprido encolhe, para o numero de cartas nao sair da placa.
 func _name_size() -> int:
-	return floori(44.0 * minf(1.0, (size.x - 390.0) / _width(Lang.say(Kit.NAMES[player]), 44)))
+	return floori(44.0 * minf(1.0, (size.x - (450.0 if limit > 0 else 390.0)) / _width(Lang.say(Kit.NAMES[player]), 44)))
 
 
 # ---------------------------------------------------------------------- riscos
