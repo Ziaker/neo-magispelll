@@ -119,6 +119,7 @@ var pause := 0                   ## segundos do aviso depois de cada magia; 0 = 
 var pace := Pace.WAIT           ## o que o combate faz quando a escolha do slot seria automatica
 var pacer: Pace
 var numeral := Numeral.new()
+var casting := Casting.new()     ## o toque de seis magias da Besta, do Anjo e do Mosqueteiro
 var keywords := Keywords.new()
 var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
@@ -240,6 +241,8 @@ func _ready() -> void:
 	add_child(numeral.setup(self))
 	add_child(keywords.setup(self))
 	_interface(not args.has("demo"))
+	add_child(casting.setup(self))
+	casting.dress()
 	_arrange()
 	get_viewport().size_changed.connect(_arrange)
 	RenderingServer.frame_pre_draw.connect(_open_panel)
@@ -650,6 +653,8 @@ func _new_match() -> void:
 	ai = AiPlayer.new(engine, 1, {} if engine.rules_of(1).drawn_numeral else {"numeral_reserve_at": 99})
 	if script_ranks.has("hand"):
 		Demo.rig(engine, 0, script_ranks["hand"])
+	if script_ranks.has("foe_hand"):
+		Demo.rig(engine, 1, script_ranks["foe_hand"])
 	turn = engine.state.turn
 	for side in 2:
 		if not rounds[side].is_inside_tree():
@@ -1230,7 +1235,7 @@ func _process(delta: float) -> void:
 				_carry(c, delta)
 		else:
 			var xf := _hand_xf(i)
-			if c == _model or c == fresh or _raised.has(c):
+			if c == _model or c == fresh or _raised.has(c) or casting.lifted(c):
 				xf.origin.y += 0.05
 			c.position = c.position.lerp(xf.origin, w)
 			c.quaternion = c.quaternion.slerp(xf.basis.get_rotation_quaternion(), w)
@@ -1246,7 +1251,7 @@ func _process(delta: float) -> void:
 		_set_model(_prey_at(_seek_px(drag_pos) + Vector2(0, -140)))
 	if _points(dragging) and drag_pos.distance_to(press_pos) > 24.0:
 		_set_model(_prop_at(drag_pos))
-	if _casts(selected) or ((_redraws(selected) or _points(selected)) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
+	if casting.opens_hand() or _casts(selected) or ((_redraws(selected) or _points(selected)) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
 	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0  # o leque aberto usa o mesmo lugar
 	for i in foe_hand.size():
@@ -1351,7 +1356,7 @@ func _points(c: Card) -> bool:
 
 ## O J do Mosqueteiro escolhe uma carta da sua propria mao: ele sobe sem passar na frente, senao taparia a vizinha.
 func _digs(c: Card) -> bool:
-	return _points(c) and c.rank == 10 and not engine.state.players[0].redirect_discard
+	return _points(c) and c.rank == 10 and not engine.state.players[0].redirect_discard or casting.digs(c)
 
 
 ## O Q pede duas escolhas, e as duas sao por toque.
@@ -2406,7 +2411,7 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 
 ## O As e o J nao vao a mesa: procuram outra carta.
 func _seeks(c: Card) -> bool:
-	return c.raw_ace() or _casts(c) or _points(c) or (_breaks(c) and phase == Phase.PICK)
+	return c.raw_ace() or _casts(c) or _points(c) or (_breaks(c) and phase == Phase.PICK) or casting.owns(c)
 
 
 ## A carta da mao da Besta mais perto deste ponto da tela.
@@ -2716,6 +2721,8 @@ func press(p: Vector2) -> void:
 	if absf(p.x - vs.x * 0.5) < (430.0 if foe_open > 0.0 else 190.0) and absf(_ref(p.y) - FOE_Y) < 90.0:
 		foe_open = FOE_OPEN
 		fx.sfx("card-flip", 1.25, -12.0)
+	if casting.press(p):
+		return
 	if phase == Phase.PICK:
 		_press_pick(p)
 		return
@@ -2753,7 +2760,7 @@ func press(p: Vector2) -> void:
 			# Pega ela de onde estiver, mesmo a caminho da mao.
 			c.pull = rig.px_from(Transform3D.IDENTITY, c.position) - rig.px_from(Transform3D.IDENTITY, _hand_xf(hand.find(c)).origin)
 		else:
-			keywords.after(c, _say.bind("Só no Combate" if _breaks(c) else "Magias ainda não entram", -1, 1.3))
+			keywords.after(c, _say.bind("Só no Combate" if _breaks(c) else "Agora não", -1, 1.3))
 	elif _redraws(selected):
 		selected = null
 	elif _casts(selected):
@@ -2822,6 +2829,9 @@ func drag(p: Vector2) -> void:
 	_path.append([_pulse, p])
 	if _path.size() > 24:
 		_path.pop_front()
+	if casting.owns(dragging):
+		casting.drag(p)
+		return
 	if phase == Phase.DRAW:
 		if dragging != null:
 			arena.mark_grave(0.0 if p.distance_to(press_pos) <= 24.0 else 1.0 if _over_grave(p) else 0.5)
@@ -2862,6 +2872,9 @@ func release(p: Vector2) -> void:
 	var c := dragging
 	var model := _model
 	_let_go()
+	if casting.owns(c):
+		casting.release(c, p)
+		return
 	if c != null and phase == Phase.DRAW:
 		if p.distance_to(press_pos) > 24.0:
 			_coming_back.append(c)

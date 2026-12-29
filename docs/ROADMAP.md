@@ -53,7 +53,7 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 
 **Jogar com os outros personagens**
 
-- A pessoa só joga de Mago. Falta a tela de escolha e o toque para usar as magias de Besta, Anjo e Mosqueteiro.
+- A pessoa só joga de Mago. O toque das magias de Besta, Anjo e Mosqueteiro está pronto; falta a tela de escolha.
 - O Mago não pode ser oponente: ele não tem modelo nem gestos.
 - Palhaço, Piromante, Druida e Glacial ainda não existem no Neo.
 

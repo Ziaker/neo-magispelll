@@ -64,6 +64,7 @@ extends CanvasLayer
 ## demo=descarte mao=1 efeito=0 de=0 cartas=3  o descarte da Compra; as opcoes estao em magias/ensaio_descarte.gd
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
+## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
@@ -78,6 +79,7 @@ var _countered := [0, 0]         ## na maratona: magias anuladas por voce e pelo
 var _his := {}                   ## na maratona: quantas vezes o oponente usou cada magia
 var _shots := -1                 ## quantas fotos ja foram; -1 = ainda nao comecou
 var _since := 0
+var _six: Node
 
 
 func setup(main: Node3D, options: Dictionary) -> Demo:
@@ -126,6 +128,8 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
 	if args["demo"] == "golpe":
 		game.script_ranks["fight"] = true
+	if args["demo"] == "seis":
+		_six = load("res://scripts/debug/magias/ensaio_seis.gd").new().setup(self)
 	return self
 
 
@@ -2648,6 +2652,10 @@ func toque() -> void:
 	await rehearsal.run(self)
 
 
+func seis() -> void:
+	add_child(_six)
+
+
 func erros() -> void:
 	finger.visible = false
 	await _until_strategy()
@@ -2938,6 +2946,12 @@ func _buy() -> void:
 	await wait(randf_range(0.0, 0.5))
 	if game.phase != game.Phase.DRAW:
 		return
+	if game.engine.state.players[0].character != "mago" and randf() < 0.5 and game._spell == null and game._flying == 0 and game._deals.is_empty() and not game.engine.state.players[0].ready:
+		var able: Array = game.engine.legal_actions(0).filter(func(a: Dictionary) -> bool: return a.type == "magic")
+		if not able.is_empty():
+			game.unmark()
+			await TOUCHES.use(self, able.pick_random())
+			return
 	var had: int = game.engine.state.players[0].discards
 	var what := randf()
 	if what < 0.55 and not game.hand.is_empty():

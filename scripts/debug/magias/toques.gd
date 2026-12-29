@@ -1,5 +1,5 @@
 extends RefCounted
-## Na maratona, as suas magias de Besta, Anjo e Mosqueteiro: as que ja tem toque saem pelo dedo; as que esperam o criador, direto.
+## Na maratona, as suas magias de Besta, Anjo e Mosqueteiro saem todas pelo dedo, com os mesmos toques de quem joga.
 
 static var used := {}            ## quantas vezes cada uma saiu
 static var missed := 0           ## toques que nao chegaram ao alvo: outra carta estava por cima
@@ -20,25 +20,13 @@ static func use(demo: Demo, action: Dictionary) -> void:
 			_touch(game, _at(game, game._lying(0, int(action.target)) if who == "besta" else null, int(action.slot)))
 	else:
 		var magic: Card = game.hand.filter(func(c: Card) -> bool: return c.id == int(action.card))[0]
-		if game._points(magic) or game._breaks(magic):
+		if game.casting.owns(magic):
+			await _six(demo, action, magic)
+		else:
 			_touch(game, _corner(game, magic))
 			await demo.wait(randf_range(0.2, 0.5))
 			var prey: Card = _find(game, action.cards[0] if action.has("cards") else action.get("target", -1), []) if not action.has("slot") else game.field[1][int(action.slot)]
 			_touch(game, _corner(game, prey) if prey in game.hand else _at(game, prey))
-		elif action.has("target_slot"):
-			game._rob(action, magic)
-		elif action.has("numeral"):
-			game._trade(action, magic)
-		elif action.has("reveals"):
-			var spent: Array[Card] = []
-			for id: int in action.cards:
-				spent.append(_find(game, id, spent))
-			var marks: Array[Card] = []
-			for id: int in action.reveals:
-				marks.append(_find(game, id, spent + marks))
-			game._burst(action, magic, spent, marks)
-		else:
-			game._grant(action, magic)
 	while game._spell != null or game._flying > 0 or not game._held.is_empty() or not game._raised.is_empty():
 		await demo.get_tree().process_frame
 	var name := ""
@@ -47,12 +35,70 @@ static func use(demo: Demo, action: Dictionary) -> void:
 			name = e.name
 	if name == "":
 		missed += 1
+		print("PERDIDO ultima=%s pronto=%s aviso=%s" % [game.engine.events[-1].type if game.engine.events.size() > since else "nada", game.engine.state.players[0].ready, game.toast.text])
 		print("PERDIDO %s fase=%d mao=%s" % [action, game.phase, game.hand.map(func(c: Card) -> String: return c.label)])
 		game.selected = null
 		game._lower()
 	else:
 		used[name] = used.get(name, 0) + 1
 	print("SUAS %s perdidos=%d" % [used, missed])
+
+
+## As seis que tem toque proprio.
+static func _six(demo: Demo, action: Dictionary, magic: Card) -> void:
+	var game: Node3D = demo.game
+	var six: Casting = game.casting
+	var rest := func() -> void: await demo.wait(randf_range(0.05, 0.4))
+	var k: String = six.key(magic)
+	if k in ["aj", "ak"]:
+		game.press(_corner(game, magic))
+		await rest.call()
+		game.drag(Vector2(540, 1150))
+		await rest.call()
+		game.release(Vector2(540, 1150))
+		await rest.call()
+	else:
+		_touch(game, _corner(game, magic))
+		await rest.call()
+	match k:
+		"bj":
+			if six.b_go.visible:
+				six.b_go.press()
+			await rest.call()
+		"bq":
+			_touch(game, _at(game, game.field[int(action.target_player)][int(action.slot)]))
+			await rest.call()
+			if six.book != null:
+				_touch(game, game.rig.unproject_position(six.book.cards.pick_random().global_position))
+				await rest.call()
+		"bk":
+			_touch(game, _at(game, game.field[0][int(action.slot)]))
+			await rest.call()
+			_touch(game, _at(game, game.field[1][int(action.target_slot)]))
+		"mq":
+			await demo.wait(0.4)
+			for i in action.cards.size():
+				var c: Card = _find(game, action.cards[i], [])
+				_touch(game, _corner(game, c) if c in game.hand else _at(game, c))
+				await rest.call()
+				if i < action.reveals.size() and not six._robs():
+					_touch(game, _at(game, _find(game, action.reveals[i], [])))
+					await rest.call()
+			for step in 2:
+				if six.b_go.visible:
+					six.b_go.press()
+				await rest.call()
+	while six._waits != null:  # pedida com uma carta no ar, ela sai quando a carta pousa
+		await demo.get_tree().process_frame
+	if k == "bj":
+		for i in 1 + randi() % 2:
+			if six.book == null or i >= six.book.cards.size():  # ele se fecha se as cartas voltam ao baralho
+				break
+			_touch(game, game.rig.unproject_position(six.book.cards[i].global_position))
+			await rest.call()
+		if six.book != null and six.b_go.visible:
+			six.b_go.press()
+	await demo.get_tree().process_frame
 
 
 static func _touch(game: Node3D, at: Vector2) -> void:

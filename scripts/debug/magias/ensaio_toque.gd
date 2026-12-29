@@ -8,7 +8,7 @@ extends "res://scripts/debug/magias/ensaio_erros.gd"
 ##   qual=numeral   a Magia Numeral, pelo botao
 ##   qual=largura   o Valete do Mosqueteiro levantado nao tapa a carta vizinha
 ##   qual=dele      o oponente usa a magia dele contra voce: modo=j (Mosqueteiro), q ou k; rival= diz quem
-##   qual=espera    as magias que ainda esperam resposta do criador: o toque so avisa
+##   as outras seis magias estao em demo=seis
 
 const FAR := Vector2(540, 1330)  ## longe de tudo
 
@@ -426,23 +426,6 @@ func numeral() -> void:
 	need(game.engine.events.any(func(e: Dictionary) -> bool: return e.type == "numeral_cast" and int(e.player) == 0), "as regras nao receberam a Magia Numeral")
 	demo.check()
 	await demo.wait(0.8)
-
-
-func espera() -> void:
-	var ranks: Array = {"besta": [11, 12], "anjo": [12], "mosqueteiro": [11]}[who]
-	lay([2, 6, 7, 1, 4] + ranks, [5, 11, 2, 9, 3])
-	demo._seat(8, 1, 1, false)
-	demo._seat(3, 0, 0, false)
-	game._sync()
-	await demo.wait(0.5)
-	var had: int = game.hand.size()
-	for rank: int in ranks:
-		toasts.clear()
-		await tap_hand(rank)
-		said("Magias ainda não entram")
-		clear("magia que espera")
-	need(game.hand.size() == had, "a carta saiu da mao")
-	await go_on(6, 1)
 
 
 ## Com o Valete levantado, toda carta acesa da mao tem lugar para o dedo, com a mao curta e com a cheia.

@@ -504,6 +504,9 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - Posicionar por **arrastar ou tocar**, com opção de usar só um deles.
 - Arrastar uma magia até o alvo a ativa, nas magias que só pedem um alvo. Ao soltar, o alvo já está escolhido e a [sequência de ativação](#51-sequência-de-ativação) começa pelo anúncio.
 - A **Substituição Arcana** pede duas escolhas, e é toda por toque: a magia, depois a numeral que entra, depois o slot. As opções válidas acendem a cada passo. Feitas as escolhas, a sequência de ativação começa pelo anúncio.
+- **Besta:** no J, toque nele e em **Usar**; o Cemitério abre, e você toca em 1 ou 2 cartas e em **Pegar**. No Q, toque nele, no slot e na carta do Cemitério que entra. No K, toque nele, na sua carta e na do oponente, em qualquer ordem.
+- **Anjo:** o J e o K são arrastados para a mesa. Um toque no J só o marca para o descarte.
+- **Mosqueteiro:** no Q, toque nele, marque até 3 cartas suas e os alvos do oponente, e toque em **Atirar**.
 - Arrastar um Ás sobre uma carta transforma; arrastar uma numeral sobre outra funde.
 - Dois toques no Coringa da mão o posicionam; dois toques em um slot desfazem o posicionamento.
 - Nenhuma ação é aceita enquanto o anúncio de troca de fase está na tela.
@@ -611,6 +614,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 28/12/2026 | **Páginas de revisão não vão para o repositório:** vídeos e imagens de protótipo ficam só em `docs/art-previews/`, fora do Git, e são apagados depois de decididos. |
 | 28/12/2026 | **Trabalho na nuvem** (Claude Code na web): o próprio agente escreve também o código não visual. Os gestos podem ser feitos lá com o Blender sem janela, sem Blender MCP nem Motion Lens; se não funcionar, ficam só para o PC. |
 | 28/12/2026 | **Descarte da Compra:** funciona por toque ou arrastando, com a compra automática ou manual em Opções (4.1). A animação é equipada na aba nova **Descarte**, igual para todos os personagens; cada um usa a sua. **Arremesso** é o padrão: a carta é jogada no Cemitério, sem enfeite. **Bolinha**, **Aviãozinho** e **Apagador** são as alternativas. As quatro foram **aprovadas pelo criador** e estão no jogo. |
+| 28/12/2026 | **Toque das seis magias que faltavam, escolhido pelo criador entre três jeitos de cada:** Besta J com o botão Usar, Besta Q com o slot primeiro, Besta K com dois toques, Anjo J e K arrastados para a mesa, e Mosqueteiro Q com marcar e atirar. O passo a passo está em 12.5. Os outros jeitos foram descartados. |
 | 25/12/2026 | **Desenho do Mosqueteiro = Na mira:** chapéu de aba larga com um lado dobrado para cima, dois olhos e o cano do mosquete apontado para quem joga. São 3 figuras. Para mirar, ele fecha um olho. É a opção 3 da folha e do vídeo. |
 | 25/12/2026 | **Gestos do Mosqueteiro aprovados:** os 15 gestos (Parado, Pensando, três lançamentos, Susto, Atacar, Receber dano, Venceu, Perdeu, J, Q, K, Monstro e Numeral) valem como estão nos vídeos. O arquivo do Blender e os gestos estão em `prototypes/visual_base/tools/mosqueteiro_blender/`. Estão no jogo desde 25/12/2026. |
 | 25/12/2026 | **O Mosqueteiro entra no jogo como oponente:** você continua de Mago e escolhe na Roda, ou ele sai no sorteio da tela de título. J, Q, K, Monstro e Magia Numeral dele ainda não têm regra: os gestos já estão no jogo e só tocam quando cada um for liberado. Na tela ele é 30% maior que no desenho original dos gestos. |
