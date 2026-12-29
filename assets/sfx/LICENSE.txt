@@ -1,4 +1,20 @@
-Todos os arquivos .ogg desta pasta vêm dos pacotes de áudio da Kenney (https://kenney.nl):
+SONS PRÓPRIOS DO NEO (29/12/2026): os arquivos abaixo são gerados por código em
+prototypes/audio/ e substituem os de mesmo nome citados mais adiante neste arquivo.
+Só card-play.ogg e besta-k.ogg, entre os que o jogo toca hoje, ainda vêm dos pacotes.
+
+  gera_cartas_papel_giz.py          card-pick, card-flip, card-deal, card-throw, card-apex,
+                                    card-land-light, card-land-heavy, card-pat, card-return
+  gera_feedback_pedra_sopro.py      ui-tap, ui-toggle, ui-wheel-tick, ui-equip, ui-ready,
+                                    phase-change, seal-stamp, inspect-open, spell-announce,
+                                    reaction-alert
+  gera_impacto_fita_analogica.py    pair-snap, combat-anticipate, combat-clash, combat-tie,
+                                    combat-win-light, combat-win-mid, combat-win-heavy,
+                                    combat-win, card-shatter, life-hit, victory, defeat
+  gera_magias_besta.py              besta-rasga, besta-cova, besta-corre, besta-sobe, besta-fecha
+
+---
+
+Os demais arquivos .ogg vêm dos pacotes de áudio da Kenney (https://kenney.nl):
 Casino Audio, Impact Sounds, Interface Sounds e Digital Audio.
 
 Licença: Creative Commons CC0 1.0 (domínio público) - uso livre, sem exigência de

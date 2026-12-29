@@ -27,7 +27,7 @@ func run(d: Demo) -> void:
 	game.script_ranks["picks"] = [1, 0, 2]
 	if d.args.has("mudo"):
 		game.fx.child_entered_tree.connect(func(n: Node) -> void:
-			if n is AudioStreamPlayer and n.stream == Fx.SOUNDS["victory"]:
+			if n is AudioStreamPlayer and n.stream in [Fx.SOUNDS["victory"], Fx.SOUNDS["defeat"]]:
 				n.volume_db = -80.0)
 	game.wound.hit.connect(func(_s: int, _l: bool) -> void: d.mark("batida"))
 	d.mark("golpe")
@@ -48,7 +48,7 @@ func run(d: Demo) -> void:
 	d.mark("tela")
 	screen.landed.connect(func() -> void: d.mark("trava"))
 	game.fx.child_entered_tree.connect(func(n: Node) -> void:
-		need(not n is AudioStreamPlayer or n.stream == Fx.SOUNDS["victory"] or not _ended(), "tocou um som na tela de fim"))
+		need(not n is AudioStreamPlayer or n.stream == Fx.SOUNDS["victory" if win == 0 else "defeat"] or not _ended(), "tocou um som na tela de fim"))
 	need(screen.won == (win == 0) and screen.facts.turnos == game.turn, "o resumo nao e o desta partida: %s" % screen.facts)
 	need(screen.facts.vidas == game.lives[win], "as vidas do resumo nao batem")
 	for i in 6:  # toques antes da hora nao valem

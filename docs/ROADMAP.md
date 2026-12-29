@@ -60,7 +60,7 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 **Controlar a partida**
 
 - Não há pausa, desistir, reiniciar nem voltar ao título. Pelo padrão do Godot, o botão Voltar do Android fecha o jogo.
-- A tela de fim já existe (Mesa Erguida). Falta escolher o par de sons do fim.
+- A tela de fim já existe (Mesa Erguida).
 - Fechar o aplicativo perde a partida.
 
 **Entender o jogo**

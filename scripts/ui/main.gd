@@ -504,6 +504,7 @@ func open_menu(on: bool) -> void:
 	if phase == Phase.STRATEGY:
 		arena.clear_marks()
 	menu.visible = on
+	fx.sfx("inspect-open" if on else "ui-tap", 1.0 if on else 0.92, -4.0)
 	b_options.text = "Fechar" if on else "Opções"
 	for node in [holder, panels[0], b_ready]:
 		node.visible = not on
@@ -516,8 +517,10 @@ func open_glossary(on: bool) -> void:
 	if on:
 		open_menu(false)
 		glossary.open()
+		fx.sfx("inspect-open", 1.04, -4.0)
 	else:
 		glossary.visible = false
+		fx.sfx("ui-tap", 0.92, -5.0)
 	b_glossary.text = "Fechar" if on else "Glossário"
 	for node in [holder, panels[0], b_ready]:
 		node.visible = not on
@@ -543,6 +546,7 @@ func _close_menus() -> void:
 
 
 func _on_option(row: int, choice: int) -> void:
+	fx.sfx("ui-toggle", 1.0, -4.0)
 	match row:
 		0: set_view(choice)
 		3: _sample_loss(choice)
@@ -901,7 +905,7 @@ func _foe_draw() -> void:
 			_:
 				engine.apply({"type": "ready", "player": 1, "value": true})
 				foe_tag.pop(0.5)
-				fx.sfx("card-play", 0.7, -10.0)
+				fx.sfx("ui-ready", 0.88, -5.0)
 				_acting = false
 				_update_ready()
 				_leave_draw()
@@ -967,7 +971,7 @@ func _mark(c: Card) -> void:
 	else:
 		marked.append(c)
 		c.tween_param("glow", 0.0, 0.55, 0.12)
-	fx.sfx("card-flip", 1.3 if c in marked else 1.1, -12.0)
+	fx.sfx("card-pick", 1.15 if c in marked else 0.98, -8.0)
 	_update_ready()
 
 
@@ -1162,7 +1166,7 @@ func deal(mine: int, foes: int, quick := false) -> float:
 			_deal_step(c, i)
 	ties.order_deal()
 	if last > 0.0:
-		fx.sfx("card-play", 1.1, -12.0)
+		fx.sfx("card-deal", 1.0, -6.0)
 	return last
 
 
@@ -1188,7 +1192,7 @@ func _deal_mine(c: Card, d: Dictionary, t: float, goal: Transform3D) -> Transfor
 		var q := smoothstep(0.0, 0.50, t)
 		if t > 0.16 and not d.heard:
 			d.heard = true
-			fx.sfx("card-flip", 1.1, -11.0)
+			fx.sfx("card-flip", 1.05, -8.0)
 		c.param("bend", 0.14 * sin(PI * q))
 		return _bow(_seen(d.from), _seen(goal), Vector2(60, -300), Vector2(-60, -330), q, smoothstep(0.08, 0.40, t))
 	var k: float = d.o - (d.n - 1) * 0.5
@@ -1207,7 +1211,7 @@ func _deal_mine(c: Card, d: Dictionary, t: float, goal: Transform3D) -> Transfor
 		var flip := smoothstep(0.0, 0.26, t - DEAL_PACK - 0.07 - 0.04 * d.o)
 		if flip > 0.0 and not d.heard:
 			d.heard = true
-			fx.sfx("card-flip", 0.95 + 0.04 * d.o, -11.0)
+			fx.sfx("card-flip", 0.95 + 0.04 * d.o, -8.0)
 		c.param("bend", 0.10 * sin(PI * flip))
 		return _bow(pack, open, Vector2(k * step * 0.33, 0), Vector2(-k * step * 0.33, 0), smoothstep(0.0, 0.30, t - DEAL_PACK), flip)
 	var u := smoothstep(0.0, 0.42, t - drop)
@@ -1261,7 +1265,7 @@ func _fill(cards: Array) -> void:
 		if _places(c) and gear[role(0)][5] == Uses.NUMBER:  # o numero ja aparece na mao
 			uses[c] = Uses.new().setup(c, fx, Uses.NUMBER, card.monster_uses)
 		hand.append(c)
-	fx.sfx("card-flip", 1.0, -10.0)
+	fx.sfx("card-deal", 1.02, -7.0)
 
 
 ## A tela nao sabe que cartas a Besta tem.
@@ -1984,7 +1988,7 @@ func _touch_joker(p: Vector2) -> bool:
 			return true
 		summon = monsters[0]
 		summon.pick_up()
-		fx.sfx("card-flip", 1.2, -10.0)
+		fx.sfx("card-pick", 1.1, -7.0)
 		_light()
 		var said: Array = {"mago": ["Escolha a carta copiada", "Nada para copiar agora"], "besta": ["Escolha a sua carta", "Nada para dobrar agora"],
 				"anjo": ["Escolha o slot", "Nada para proteger agora"]}[who]
@@ -2814,7 +2818,7 @@ func _press(p: Vector2) -> void:
 		return
 	if absf(p.x - vs.x * 0.5) < (430.0 if foe_open > 0.0 else 190.0) and absf(_ref(p.y) - FOE_Y) < 90.0:
 		foe_open = FOE_OPEN
-		fx.sfx("card-flip", 1.25, -12.0)
+		fx.sfx("card-pick", 1.12, -8.0)
 	if casting.press(p):
 		return
 	if selected == null and marked.is_empty() and graveyard.touches(p) and _hand_at(p) == null and may_read():
@@ -3099,7 +3103,7 @@ func _open_choice(s: int, sideways: bool, c: Card = null) -> void:
 	b_back.visible = true
 	b_swap.visible = both
 	arena.mark(0, s, 1.0)
-	fx.sfx("card-flip", 1.25, -12.0)
+	fx.sfx("card-pick", 1.06, -8.0)
 
 
 ## Fecha os botoes; a troca que ja comecou continua a espera da carta.
@@ -3194,7 +3198,7 @@ func _to_hand(c: Card) -> void:
 	c.position *= near
 	c.scale *= near
 	_coming_back.append(c)
-	fx.sfx("card-flip", 1.0, -8.0)
+	fx.sfx("card-return", 1.0, -6.0)
 
 
 ## Lanca a carta de onde ela esta ate o slot. "style" = versao de lancar e versao de chegar; "shot" = ela leva um tiro
@@ -3254,6 +3258,7 @@ func _paced() -> bool:
 
 func _on_pace(mode: int) -> void:
 	pace = mode
+	fx.sfx("ui-toggle", 1.05, -5.0)
 	_save()
 
 
@@ -3576,6 +3581,7 @@ func _on_ready() -> void:
 	if phase == Phase.DRAW and b_ready.enabled:
 		unmark()
 		engine.apply({"type": "ready", "player": 0, "value": not engine.state.players[0].ready})
+		fx.sfx("ui-ready" if engine.state.players[0].ready else "ui-tap", 1.0, -3.0)
 		_update_ready()
 		_leave_draw()
 		return
@@ -3585,6 +3591,7 @@ func _on_ready() -> void:
 	_close_choice()
 	arena.clear_marks()
 	engine.apply({"type": "ready", "player": 0, "value": not engine.state.players[0].ready})
+	fx.sfx("ui-ready" if engine.state.players[0].ready else "ui-tap", 1.0, -3.0)
 	_update_ready()
 	_advance()
 
@@ -3619,7 +3626,7 @@ func _combat() -> void:
 	_sync()
 	if _fighting_on():  # com os dois campos vazios nao ha combate
 		_status("Combate")
-		fx.sfx("phase-change", 1.0, -8.0)
+		fx.sfx("phase-change", 1.0, -3.0)
 		await _say("Combate", -1, 0.7)
 	var round_i := 0
 	while _fighting_on():
@@ -3852,7 +3859,7 @@ func _on_wound(side: int, last: bool) -> void:
 			c.position += Vector3(randf_range(-0.16, 0.16), randf_range(-0.22, -0.05), 0)
 			c.rotate_z(randf_range(-0.35, 0.35))
 	rig.shake(0.30 if last else 0.22, 0.45)
-	fx.sfx("card-shatter", 0.7, -1.0)
+	fx.sfx("life-hit", 0.94 if last else 1.02, -1.0)
 	if foe == 1:  # e o rugido dela
 		fx.sfx("besta-k", 0.8 if side == 1 else 1.1, -3.0)
 	panels[side].pop(1.25)
@@ -3862,9 +3869,8 @@ func _on_wound(side: int, last: bool) -> void:
 	lives[side] -= 1
 	_sync()
 	if last:
-		if side == 1 and not _ends:  # com a tela de fim, ele toca quando a mesa trava
-			fx.sfx("victory")  # so quando voce vence; a derrota ainda nao tem som proprio
-		if not _ends:  # a tela de fim ja diz
+		if not _ends:  # a tela de fim ja diz, e toca o som quando a mesa trava
+			fx.sfx("victory" if side == 1 else "defeat", 1.0, -2.0)
 			_say(Lang.say("%s vence o duelo!") % Lang.say(Kit.NAMES[1 - side]).capitalize(), 1 - side, 2.2)
 	else:
 		_say(Lang.say("%s perde 1 vida") % Lang.say(Kit.NAMES[side]).capitalize(), 1 - side, 1.1)

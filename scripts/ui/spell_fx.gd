@@ -295,7 +295,8 @@ func melt(spell: Card, from: Transform3D, shrink: float) -> void:
 
 
 ## Reaparece deitada no topo do Cemitério, desenhando-se, como nas outras magias.
-func lay(c: Card) -> void:
+## "quiet" para as magias que já têm som próprio do começo ao fim.
+func lay(c: Card, quiet := false) -> void:
 	if c.get_parent() != game:
 		c.reparent(game)
 	c.visible = true
@@ -312,7 +313,8 @@ func lay(c: Card) -> void:
 	c.lie_down(height)
 	game._held.erase(c)
 	c.tween_param("reveal", 0.0, 1.0, 0.35)
-	fx.sfx("card-play", 0.9, -8.0)
+	if not quiet:
+		fx.sfx("card-play", 0.9, -8.0)
 
 
 ## Poucas lascas, pequenas.

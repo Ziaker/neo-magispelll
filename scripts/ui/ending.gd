@@ -178,9 +178,8 @@ func step() -> void:
 		game.stand.global_transform = Transform3D(rig.goal.basis.scaled_local(Vector3.ONE * size), rig.goal * rig.at(_home.lerp(Vector2(540, top.y - up), u), 18.0))
 	if once("bate", LANDS[0 if won else 1]):  # a mesa trava e a palavra comeca: e aqui que cai o som do fim
 		landed.emit()
-		if won:
-			fx.sfx("victory")  # a derrota ainda nao tem som proprio
-		else:
+		fx.sfx("victory" if won else "defeat", 1.0, -2.0)
+		if not won:
 			rig.shake(0.10, 0.22)
 
 

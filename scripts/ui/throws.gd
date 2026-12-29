@@ -197,7 +197,7 @@ func _graze(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 	for r in [[ink, 0.060, 0.30], [ink, 0.060, 0.30], [Kit.hot(side, 0.6), 0.034, 0.22], [Kit.hot(side, 0.6), 0.026, 0.18], [Color.WHITE, 0.040, 0.24]]:
 		trail.append(_ribbon(side, r[0], r[1], r[2]))
 	var state := {}
-	fx.sfx("card-flip", 1.3 + 0.3 * force, -8.0)
+	fx.sfx("card-throw", 1.15 + 0.25 * force, -5.0)
 	var run := func(t: float):
 		_lead(card, t)
 		var pos: Vector3 = place.call(t)
@@ -216,7 +216,7 @@ func _graze(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 				state["wipe"] = arena.wipe(hit, hit, 0.54 * size)
 				_wake(hit, end, across, dir, side)
 				rig.shake(0.06 + 0.05 * force, 0.34)
-				fx.sfx("card-play", 1.6, -5.0)
+				fx.sfx("card-deal", 1.18, -5.0)
 			arena.pull_wipe(state["wipe"], pos)
 			# Os rastros ficam na mesa: param quando a carta levanta para chegar.
 			if w < 0.10:
@@ -250,7 +250,7 @@ func _whirl(card: Card, to: Transform3D, landing: int, flick: Vector2) -> void:
 	card.front = OVER_ALL
 	var trail: Array[Ribbon] = [_ribbon(card.side, Kit.hot(card.side, 0.1), 0.080, 0.20), _ribbon(card.side, Kit.hot(card.side, 0.65), 0.045, 0.16)]
 	var state := {"last": 0.0, "apex": false}
-	fx.sfx("card-flip", 0.95 + 0.25 * path.force, -6.0)
+	fx.sfx("card-throw", 0.95 + 0.2 * path.force, -4.0)
 	var run := func(t: float):
 		var steps := clampi(ceili((t - state["last"]) * WHIRL * 240.0), 1, 24)
 		for i in steps:
@@ -272,7 +272,7 @@ func _whirl(card: Card, to: Transform3D, landing: int, flick: Vector2) -> void:
 		if t >= path.apex and not state["apex"]:
 			state["apex"] = true
 			_sparks(card.side, 24, 0.3, {"from": card.global_position, "aim": Vector3.UP * 0.2, "spread": 1.0, "flat_disc": 1.0, "speed": 4.5, "gravity": 5.0, "life": 0.30, "size": Vector2(0.026, 0.07)})
-			fx.sfx("card-flip", 1.5, -10.0)
+			fx.sfx("card-apex", 1.05, -6.0)
 		if landing == 2:
 			_dissolve(card, t, to, WHIRL, state)
 	var tw := create_tween()
@@ -307,7 +307,7 @@ func _swing(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 	var bent := card.bend()
 	var trail: Array[Ribbon] = [_ribbon(side, Kit.hot(side, 0.1), 0.080, 0.20), _ribbon(side, Kit.hot(side, 0.65), 0.045, 0.16)]
 	var state := {"last": 0.0, "apex": false}
-	fx.sfx("card-flip", 0.95, -6.0)
+	fx.sfx("card-throw", 0.95, -4.0)
 	var place := func(t: float) -> Vector3:
 		var s := sin(PI * t)
 		var c := cos(PI * t)
@@ -348,7 +348,7 @@ func _swing(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 		if t > 0.42 and not state["apex"]:
 			state["apex"] = true
 			_sparks(side, 24, 0.3, {"from": card.global_position, "aim": Vector3.UP * 0.2, "spread": 1.0, "flat_disc": 1.0, "speed": 4.5, "gravity": 5.0, "life": 0.30, "size": Vector2(0.026, 0.07)})
-			fx.sfx("card-flip", 1.5, -10.0)
+			fx.sfx("card-apex", 1.05, -6.0)
 		if landing == 2:
 			_dissolve(card, t, enter, WHIRL, state)
 	var tw := create_tween()
@@ -432,7 +432,7 @@ func _comet(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 	var body := card.body.scale
 	var bent := card.bend()
 	var state := {"last": 0.0, "tail": _beam(side), "across": _across(from.origin, high)}
-	fx.sfx("card-flip", 1.2 + 0.3 * flick.length(), -5.0)
+	fx.sfx("card-throw", 1.08 + 0.22 * flick.length(), -4.0)
 	var pose := func(t: float) -> Transform3D:
 		if t < RISE:
 			var u := t / RISE
@@ -463,7 +463,7 @@ func _comet(card: Card, from: Transform3D, enter: Transform3D, to: Transform3D, 
 			state["dive"] = true
 			state["tail"] = _beam(side)
 			state["across"] = _across(high, enter.origin)
-			fx.sfx("card-flip", 0.75, -4.0)
+			fx.sfx("card-apex", 0.88, -4.0)
 		if (t > (0.12 if card.leads else 0.05) and t < RISE) or t >= DIVE:
 			for k in 4:
 				_pull_beam(state["tail"], pose.call(lerpf(state["last"], t, (k + 1) / 4.0)), state["across"])
@@ -585,9 +585,9 @@ func _impact(card: Card, to: Transform3D) -> void:
 	_chips(card.side, roundi(96 * k), 0.1, {"from": at, "radius": 0.60, "aim": Vector3.UP, "spread": 0.24, "speed": 6.4 * pace, "gravity": 14.0, "life": 0.62 * pace, "size": Vector2(0.042, 0.075) * size})
 	_chips(card.side, roundi(96 * k), 0.4, {"from": at, "radius": 0.5, "aim": Vector3.UP * 0.2, "spread": 1.0, "flat_disc": 1.0, "speed": 6.0 * pace, "gravity": 7.0, "life": 0.45 * pace, "size": Vector2(0.032, 0.06) * size})
 	rig.shake(0.17 * k * k, 0.32 / HASTE)
-	fx.sfx("card-play", lerpf(1.0, 0.62, k), lerpf(-10.0, 0.0, k))
+	fx.sfx("card-land-heavy" if k > 0.5 else "card-land-light", lerpf(1.08, 0.92, k), lerpf(-6.0, -1.0, k))
 	if k > 0.5:
-		fx.sfx("besta-k", 1.7, lerpf(-24.0, -12.0, k))
+		fx.sfx("card-land-light", 0.82, lerpf(-16.0, -9.0, k))
 
 
 ## Redesenho: o giz que sobrou da carta corre ate o slot e desenha ela de novo, traco a traco.
@@ -629,4 +629,4 @@ func _pat(card: Card, to: Transform3D, wave: float) -> void:
 	var at := to.origin + Vector3.UP * 0.05
 	_outline(to, 1.35, Kit.hot(card.side, 0.5), 0.26 / HASTE, 0.50, 0.10)
 	_chips(card.side, 48, 0.2, {"from": at, "radius": 0.5, "aim": Vector3.UP * 0.25, "spread": 1.0, "flat_disc": 1.0, "speed": 3.6, "gravity": 7.0, "life": 0.36, "size": Vector2(0.026, 0.06)})
-	fx.sfx("card-play", 0.95, -3.0)
+	fx.sfx("card-pat", 1.0, -4.0)
