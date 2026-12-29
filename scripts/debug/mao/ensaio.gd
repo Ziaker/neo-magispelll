@@ -656,7 +656,7 @@ func _video() -> void:
 	await tap(game.b_ready.position + game.b_ready.size * 0.5)
 	await strategy()
 	await wait(0.8)
-	var c := one(10)
+	var c := one(5)
 	await touch(at(c))
 	await glide(game.rig.unproject_position(Arena.slot_pos(0, 0)) - game.lift(), 0.6)
 	await wait(0.1)
