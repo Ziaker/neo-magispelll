@@ -65,6 +65,7 @@ extends CanvasLayer
 ## demo=toque voce=1 rival=3 qual=monstro modo=toque  as magias da Besta (voce=1), do Anjo (2) e do Mosqueteiro (3) pelo toque; as opcoes estao
 ##                                 em magias/ensaio_toque.gd. "voce=" vale em qualquer cena e tambem no jogo aberto sem demo=
 ## demo=seis voce=1 rival=3 qual=bj  o toque de seis magias (bj, bq, bk, aj, ak, mq), da escolha ao turno seguinte; veja magias/ensaio_seis.gd
+## demo=mesa opcao=1 rival=1         prototipo das comodidades da mesa, para jogar (1 = Giz na mesa, 2 = Pecas e espiada, 3 = Debrucar); veja mesa/ensaio_mesa.gd
 ## demo=erros qual=coringa|certeiro|rajada|final  provas de quatro erros do duelo; as opcoes estao em magias/ensaio_erros.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
@@ -128,6 +129,9 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		game.script_ranks = {"hand": [2, 6, 9, 5, 4, 1, 7, 3]}
 	if args["demo"] == "golpe":
 		game.script_ranks["fight"] = true
+	if args["demo"] == "mesa":
+		game.by_hand = true
+		game.script_ranks = {"hold": true} if args.get("roteiro", "") in ["video", "casos"] else {}
 	if args["demo"] == "seis":
 		_six = load("res://scripts/debug/magias/ensaio_seis.gd").new().setup(self)
 	return self
@@ -2654,6 +2658,12 @@ func toque() -> void:
 
 func seis() -> void:
 	add_child(_six)
+
+
+func mesa() -> void:
+	var rehearsal: Node = load("res://scripts/debug/mesa/ensaio_mesa.gd").new()
+	add_child(rehearsal)
+	await rehearsal.run(self)
 
 
 func erros() -> void:
