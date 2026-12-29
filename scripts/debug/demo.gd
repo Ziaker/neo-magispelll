@@ -153,6 +153,8 @@ func _ready() -> void:
 	finger.draw.connect(func():
 		finger.draw_circle(Vector2.ZERO, 44, Color(1, 1, 1, 0.45 if game.pointer_down else 0.22))
 		finger.draw_arc(Vector2.ZERO, 44, 0, TAU, 40, Color(1, 1, 1, 0.9), 4.0, true))
+	if args.has("sons"):
+		game.fx.child_entered_tree.connect(_log_sound)
 	finger.position = Vector2(760, 1540)
 	finger.visible = false
 	add_child(finger)
@@ -161,6 +163,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	finger.queue_redraw()
+
+
+## Com sons=1, cada som sai no log com o instante do video, o tom e o volume.
+func _log_sound(n: Node) -> void:
+	if n is AudioStreamPlayer:
+		print("SOM %.3f %s %.2f %.1f" % [Engine.get_frames_drawn() / 60.0, n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
 
 
 ## Instante do video em que algo comeca, para extrair os quadros depois.

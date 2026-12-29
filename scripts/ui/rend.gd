@@ -39,7 +39,7 @@ func step() -> void:
 		game.enemy.cast("magic_j")
 	strips()
 	if once("deita", 1.25):
-		lay(spell)
+		lay(spell, true)
 	var mid := big_hole()
 	var axis := Vector3(1.0, 0, -0.16 if side == 0 else 0.16).normalized()
 	var o := piece("O")
@@ -54,12 +54,10 @@ func step() -> void:
 	var s1 := piece("S1")
 	rake(a + Vector2(330, -330), a + Vector2(-330, 360), Vector2(70, 60), depth(_home_spell.origin), s1[0], s1[2], 86.0, 40.0)
 	if once("rasga", 0.12):
-		fx.sfx("card-shatter", 0.75, -4.0)
-		fx.sfx("besta-k", 1.1, -9.0)
+		fx.sfx("besta-rasga", 1.0, 0.0)
 		rig.shake(0.045, 0.14)
 		motes(_home_spell.origin, 14, 150.0, -rig.goal.basis.x, ABOVE)
 	if once("abre", 0.30):
-		fx.sfx("besta-k", 0.7, -8.0)
 		fx.ring(mid + Vector3.UP * 0.03, 1.75, Kit.hot(side, 0.25), 0.42, true, 0.35, 0.95, {"width": 0.06})
 		motes(mid, 9, 130.0, Vector3.UP, 6.0)
 	# a garrada no Cemitério
@@ -68,7 +66,7 @@ func step() -> void:
 	rake(q + Vector2(-190, -190), q + Vector2(170, 200), Vector2(-40, 30), depth(pit), s2[0], s2[2], 52.0, 26.0)
 	spikes(pit, 150.0, t - 0.44, 11, 3)
 	if once("cemiterio", 0.42):
-		fx.sfx("card-shatter", 1.0, -6.0)
+		fx.sfx("besta-cova", 1.0, 0.0)
 		rig.shake(0.03, 0.10)
 		motes(pit, 8, 90.0, Vector3.UP, ABOVE)
 	# e os talhos correm pela mesa, do rasgo pequeno ao grande: é por ali que elas vêm
@@ -81,12 +79,12 @@ func step() -> void:
 		var road := func(u: float) -> Vector3: return far.lerp(mid + axis * 1.25 * signf(axis.dot(-way)), u) + o_ * (0.8 + 0.4 * sin(PI * u)) + Vector3(0, 0, 0.35 * sin(PI * u) * Arena.toward(side))
 		cut(road, clampf(s5[0] - 0.05 * absf(k), 0.0, 1.0), clampf(s5[2] - 0.05 * absf(k), 0.0, 1.0), 26.0 - 4.0 * absf(k), 6.2, 1.0 - ramp(0.95, 1.30), 1.0 - ramp(0.80, 0.95))
 	if once("corre", 0.62):
-		fx.sfx("card-shatter", 0.6, -9.0)
+		fx.sfx("besta-corre", 1.0, 0.0)
 	for i in cards.size():
 		sink(i, pit)
 		rise(i, mid + axis * (0.0 if cards.size() == 1 else 0.72 if i == 0 else -0.72))
 	if once("fecha", 1.70):
-		fx.sfx("card-play", 0.7, -5.0)
+		fx.sfx("besta-fecha", 1.0, 0.0)
 		fx.burst(mid + Vector3.UP * 0.05, wide(170.0, depth(mid)), Kit.hot(side, 0.8), 0.14, false, 9.0, 6.0)
 		rig.shake(0.03, 0.10)
 	spikes(mid, 170.0, t - 1.70, 11, 6, 6.0)
@@ -157,8 +155,7 @@ func rise(i: int, at: Vector3) -> void:
 	if once("sobe%d" % i, start):
 		if c.side != side:
 			own(c, side)
-		fx.sfx("card-flip", 0.8 + 0.15 * i, -3.0)
-		fx.sfx("card-shatter", 1.2 + 0.2 * i, -9.0)
+		fx.sfx("besta-sobe", 1.0 + 0.1 * i, 0.0)
 		rig.shake(0.03, 0.10)
 		motes(at, 9, 120.0, Vector3.UP, ABOVE)
 		c.tween_param("flash", 0.9, 0.0, 0.16)
@@ -228,7 +225,6 @@ func in_hand(key: String, when: float, c: Card) -> void:
 	else:
 		c.front = 0.0
 	game._held.erase(c)
-	fx.sfx("card-play", 1.1, -9.0)
 	game._sync()
 
 

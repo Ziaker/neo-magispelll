@@ -4,6 +4,11 @@ extends Node3D
 
 const SOUNDS := {
 	"besta-k": preload("res://assets/sfx/besta-k.ogg"),
+	"besta-corre": preload("res://assets/sfx/besta-corre.ogg"),
+	"besta-cova": preload("res://assets/sfx/besta-cova.ogg"),
+	"besta-fecha": preload("res://assets/sfx/besta-fecha.ogg"),
+	"besta-rasga": preload("res://assets/sfx/besta-rasga.ogg"),
+	"besta-sobe": preload("res://assets/sfx/besta-sobe.ogg"),
 	"card-apex": preload("res://assets/sfx/card-apex.ogg"),
 	"card-deal": preload("res://assets/sfx/card-deal.ogg"),
 	"card-flip": preload("res://assets/sfx/card-flip.ogg"),

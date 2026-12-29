@@ -10,6 +10,7 @@ Só card-play.ogg e besta-k.ogg, entre os que o jogo toca hoje, ainda vêm dos p
   gera_impacto_fita_analogica.py    pair-snap, combat-anticipate, combat-clash, combat-tie,
                                     combat-win-light, combat-win-mid, combat-win-heavy,
                                     combat-win, card-shatter, life-hit, victory, defeat
+  gera_magias_besta.py              besta-rasga, besta-cova, besta-corre, besta-sobe, besta-fecha
 
 ---
 
