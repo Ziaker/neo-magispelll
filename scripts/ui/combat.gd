@@ -34,12 +34,12 @@ func clash(cards: Array, extras: Array, totals: Array, decisive := false) -> int
 	var peak := force(maxi(totals[0], totals[1]))
 	arena.dim(0.45)
 	var tallies := await _rise(cards, extras, totals)
-	await _charge(cards, extras, totals, peak)
-	await _collide(cards, extras, tallies, peak)
 	if win < 0:
+		await _charge(cards, extras, totals, peak)
+		await _collide(cards, extras, tallies, peak)
 		await _draw_out(cards, extras, tallies)
 	else:
-		await _crush(win, cards, extras, tallies, force(totals[win]), decisive)
+		await _one_slam(win, cards, extras, tallies, force(totals[win]), decisive)
 	for t in tallies:
 		t.leave()
 	arena.dim(1.0)
@@ -130,26 +130,26 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 		ui.add_child(t)
 		ui.move_child(t, 0)
 		tallies.append(t)
-	await fx.wait(0.26)
+	await fx.wait(0.22)
 	for side in 2:
 		tallies[side].show_value(cards[side].value() if cards[side] != null else 1)
-	await fx.wait(0.30 if boosted else 0.14)
+	await fx.wait(0.16 if boosted else 0.10)
 	# O reforco encaixa atras da principal e o total salta.
 	if boosted:
 		for side in 2:
 			if extras[side] != null:
 				for part: Array in _pair([null, null], extras, side):
-					_to(part[0], _spot(APART * (-1.0 if side == 0 else 1.0), 0.0, part[1]), _turn(0.0, part[2]), SIZE * 0.92, 0.09, _fall)
-		await fx.wait(0.09)
+					_to(part[0], _spot(APART * (-1.0 if side == 0 else 1.0), 0.0, part[1]), _turn(0.0, part[2]), SIZE * 0.92, 0.075, _fall)
+		await fx.wait(0.075)
 		for side in 2:
 			if extras[side] != null:
 				tallies[side].show_value(totals[side])
 				cards[side].squash(1.20, 1.20)
-				cards[side].tween_param("flash", 0.9, 0.0, 0.18)
-				fx.burst(_spot(APART * (-1.0 if side == 0 else 1.0), 0.0, -0.3), 1.75, Kit.hot(side, 0.1), 0.24, false, 13.0, RIVAL - 0.5)
-				fx.sfx("card-play", 0.8, -1.0)
-				rig.shake(0.08, 0.18)
-		await fx.wait(0.16)
+				cards[side].tween_param("flash", 0.9, 0.0, 0.16)
+				fx.burst(_spot(APART * (-1.0 if side == 0 else 1.0), 0.0, -0.3), 1.65, Kit.hot(side, 0.1), 0.20, false, 13.0, RIVAL - 0.5)
+				fx.sfx("pair-snap", 1.0, -2.0)
+				rig.shake(0.06, 0.14)
+		await fx.wait(0.14)
 	# Um marcador muda o valor da carta: o numero dela vira o que ela vale agora.
 	var changed := [0, 1].filter(func(side: int) -> bool: return cards[side] != null and extras[side] == null and cards[side].value() != totals[side])
 	if not changed.is_empty():
@@ -209,8 +209,7 @@ func _collide(cards: Array, extras: Array, tallies: Array[Tally], peak: float) -
 	fx.sparks(48 if peak < 0.3 else 160, Kit.hot(0, 0.15), {"ink_b": Kit.hot(1, 0.15), "mixed": 0.5, "from": at, "aim": Vector3.UP * 0.2, "spread": 1.0, "speed": 5.0 + 4.0 * peak, "gravity": 7.0, "life": 0.55, "size": Vector2(0.036, 0.075), "front": CHAMP + 0.5})
 	arena.wave(Vector3.ZERO, 0.06 + 0.18 * peak)
 	rig.shake(0.08 + 0.16 * peak, 0.28)
-	fx.sfx("combat-tie", 0.75, 0.0)
-	fx.sfx("card-shatter", 0.9, -4.0)
+	fx.sfx("combat-clash", 1.0, -2.0)
 	for t in tallies:
 		t.pop(1.35)
 	fx.slow(0.03, 0.04 + 0.05 * peak, 0.04)
@@ -235,59 +234,62 @@ func _draw_out(cards: Array, extras: Array, tallies: Array[Tally]) -> void:
 	await fx.wait(0.20)
 	arena.wave(Vector3.ZERO, 0.14)
 	rig.shake(0.10, 0.25)
-	fx.sfx("card-play", 0.7, -2.0)
+	fx.sfx("combat-tie", 1.0, -2.0)
 	await fx.wait(0.40)
 
 
-## A perdedora e jogada na mesa; a vencedora sobe, trava no alto e desce em cima dela.
-func _crush(win: int, cards: Array, extras: Array, tallies: Array[Tally], power: float, decisive: bool) -> void:
+## Golpe na Mesa (1 batida): a perdedora cai direto enquanto a vencedora sobe em arco unico e crava em cima dela.
+func _one_slam(win: int, cards: Array, extras: Array, tallies: Array[Tally], power: float, decisive: bool) -> void:
 	var lose := 1 - win
 	var ink := Kit.hot(win, 0.15)
-	var tilt := 0.32 if win == 0 else -0.32
+	var tilt := 0.28 if win == 0 else -0.28
 	var champs := _pair(cards, extras, win)
+	var rivals := _pair(cards, extras, lose)
 	_bring_forward(champs, CHAMP)
-	for part in _pair(cards, extras, lose):
-		part[0].param("glow", 0.0)
-		_to(part[0], Vector3(0, 0.06 + part[1] * 0.2, 0), Quaternion(Vector3.UP, tilt + part[2]) * Card.lying(true), part[3], 0.09, _fall)
 	tallies[lose].fall()
 	tallies[win].paired = false
-	# Mortal para tras na subida.
+	for part in rivals:
+		part[0].param("glow", 0.0)
+		_to(part[0], Vector3(0, 0.06 + part[1] * 0.2, 0), Quaternion(Vector3.UP, tilt + part[2]) * Card.lying(true), part[3], 0.16, _fall)
 	for part in champs:
-		var p0: Vector3 = part[0].global_position
-		var top := _spot(0.0, 50.0, 0.5 + part[1])
-		create_tween().tween_method(func(t: float):
-			var e := _snap(t)
-			_pose(part[0], p0.lerp(top, e), _turn(0.0, part[2]) * Quaternion(Vector3.RIGHT.rotated(Vector3.BACK, -part[2]), TAU * (1.0 - e)), SIZE * part[3] * lerpf(1.08, 1.08 + 0.10 * power, e)), 0.0, 1.0, 0.16)
-	await fx.wait(0.09)
-	arena.wave(Vector3.ZERO, 0.08)
-	fx.sfx("card-play", 0.9, -4.0)
+		_to(part[0], _spot(0.0, 120.0, 0.55 + part[1]), _turn(0.0, -tilt * 0.5 + part[2]), SIZE * 1.20 * part[3], 0.19, _snap)
+		part[0].param("glow", 0.4 + 0.55 * power)
 	fx.aim_focus(Vector3(0, 0.1, 0))
-	fx.focus(0.25 + 0.75 * power, ink, 0.08)
-	await fx.wait(0.10)
-	# Quanto maior o valor, mais tempo parada no alto.
-	var hold := 0.03 + 0.20 * power
+	fx.focus(0.28 + 0.62 * power, ink, 0.16)
+	fx.sfx("combat-anticipate", lerpf(1.12, 0.96, power), lerpf(-7.0, -3.0, power))
+	await fx.wait(0.20)
 	for part in champs:
-		part[0].param("glow", 0.35 + 0.65 * power)
-		_shiver(part[0], 0.06 * power, hold)
-	await fx.wait(hold)
-	for part in champs:
-		_to(part[0], Vector3(0, 0.14 + part[1] * 0.3, 0), Quaternion(Vector3.UP, -tilt * 0.4 + part[2]) * Card.lying(true), 1.2 * part[3], 0.045, _fall)
-	await fx.wait(0.045)
-	_impact(win, power, ink)
-	for part in _pair(cards, extras, lose):
+		_to(part[0], Vector3(0, 0.14 + part[1] * 0.3, 0), Quaternion(Vector3.UP, -tilt * 0.35 + part[2]) * Card.lying(true), 1.22 * part[3], 0.06, _fall)
+	await fx.wait(0.06)
+	_single_hit(win, power, ink)
+	for part in rivals:
 		fx.scratch(part[0], ink)
-		part[0].param("dim", 0.25)
-	tallies[win].pop(1.5 + 0.6 * power, 0.30)
-	await fx.wait(0.05)
-	fx.focus(0.0, ink, 0.25)
-	# A vencedora quica e fica de pe sobre o estrago; a perdedora salta rasurada para o lado do dono.
+		part[0].param("dim", 0.26)
+	tallies[win].pop(1.5 + 0.55 * power, 0.26)
+	await fx.wait(0.04)
+	fx.focus(0.0, ink, 0.22)
 	var sx := 1.0 if win == 0 else -1.0
 	for part in champs:
-		_to(part[0], _spot(-165.0 * sx, 40.0, part[1]), _turn(0.0, part[2]), SIZE * 1.12 * part[3], 0.30, _snap)
-		part[0].tween_param("glow", 0.35 + 0.65 * power, 0.20, 0.5)
-	for part in _pair(cards, extras, lose):
-		_toss_out(part[0], _spot(286.0 * sx, -70.0 + 60.0 * power, 0.30 + part[1]), 0.30 * sx + part[2], sx, 0.86 * part[3], 0.28 + 0.16 * power)
-	await fx.wait(0.16 if decisive else 0.40 + 0.42 * power)
+		_to(part[0], _spot(-165.0 * sx, 38.0, part[1]), _turn(0.0, part[2]), SIZE * 1.12 * part[3], 0.25, _snap)
+		part[0].tween_param("glow", 0.35 + 0.55 * power, 0.18, 0.45)
+	for part in rivals:
+		_toss_out(part[0], _spot(286.0 * sx, -70.0 + 50.0 * power, 0.3 + part[1]), 0.30 * sx + part[2], sx, 0.85 * part[3], 0.28)
+	await fx.wait(0.16 if decisive else 0.46)
+
+
+func _single_hit(win: int, power: float, ink: Color) -> void:
+	var at := Vector3(0, 0.10, 0)
+	arena.smash(power)
+	rig.shake(0.08 + 0.34 * power, 0.24 + 0.36 * power)
+	fx.burst(at, 1.3 + 2.4 * power, Kit.hot(win, 0.5), 0.22 + 0.12 * power, true, 17.0)
+	fx.ring(at, 1.8 + 4.8 * power, ink, 0.32 + 0.20 * power, true, 0.12, 0.95, {"width": 0.07 + 0.06 * power})
+	fx.sparks(48 if power < 0.3 else 160, ink, {"from": at, "radius": 0.9, "aim": Vector3.UP, "spread": 0.58, "speed": 3.8 + 7.5 * power, "gravity": 12.0, "drag": 1.2, "life": 0.42 + 0.55 * power, "size": Vector2(0.030 + 0.020 * power, 0.085)})
+	var hit_snd := "combat-win-heavy" if power > 0.6 else ("combat-win-mid" if power > 0.3 else "combat-win-light")
+	fx.sfx(hit_snd, lerpf(1.04, 0.96, power), lerpf(-4.0, -1.0, power))
+	if power > 0.30:
+		fx.ring(at, 2.4 + 5.6 * power, Color.WHITE, 0.44, true, 0.05, 0.95, {"width": 0.05})
+		fx.invert(ink, 0.045 + 0.025 * power)
+		fx.slow(0.14, 0.09 + 0.16 * power, 0.16)
 
 
 ## Salta girando no plano da tela, sempre com a face riscada para nos.
@@ -297,21 +299,3 @@ func _toss_out(card: Card, to: Vector3, roll: float, sx: float, size: float, tim
 	create_tween().tween_method(func(t: float):
 		var e := 1.0 - pow(1.0 - t, 2.5)
 		_pose(card, p0.lerp(to, e) + _eye.y * sin(PI * t) * 0.35, q0.slerp(_turn(0.0, roll - TAU * sx * (1.0 - e)), minf(t * 4.0, 1.0)), lerpf(1.0, SIZE * size, e)), 0.0, 1.0, time)
-
-
-func _impact(win: int, power: float, ink: Color) -> void:
-	var at := Vector3(0, 0.10, 0)
-	arena.smash(power)
-	rig.shake(0.06 + 0.40 * power, 0.24 + 0.50 * power)
-	fx.burst(at, 1.2 + 2.6 * power, Kit.hot(win, 0.5), 0.22 + 0.14 * power, true, 19.0)
-	fx.ring(at, 1.6 + 5.0 * power, ink, 0.34 + 0.24 * power, true, 0.15, 0.95, {"width": 0.07 + 0.07 * power})
-	# As lascas saem de volta da carta, nao de dentro dela: o valor de quem venceu fica a mostra.
-	fx.sparks(48 if power < 0.3 else 160, ink, {"from": at, "radius": 0.95, "aim": Vector3.UP, "spread": 0.55, "speed": 3.5 + 8.0 * power, "gravity": 13.0, "drag": 1.2, "life": 0.45 + 0.65 * power, "size": Vector2(0.030 + 0.022 * power, 0.09)})
-	fx.sfx("combat-win", 1.15 - 0.45 * power, -4.0)
-	fx.sfx("card-shatter", 1.0 - 0.45 * power, -5.0 + 6.0 * power)
-	if power > 0.30:
-		fx.ring(at, 2.4 + 6.0 * power, Color.WHITE, 0.50, true, 0.05, 0.95, {"width": 0.05})
-		fx.sparks(160, Kit.hot(win, 0.5), {"from": at, "radius": 1.0, "aim": Vector3.UP * 0.35, "spread": 1.0, "flat_disc": 1.0, "speed": 5.0 + 7.0 * power, "gravity": 6.0, "life": 0.4 + 0.4 * power, "size": Vector2(0.038, 0.08)})
-		fx.sfx("besta-k", 0.95 - 0.35 * power, -4.0 + 6.0 * power)
-		fx.invert(ink, 0.05 + 0.03 * power)
-		fx.slow(0.10, 0.10 + 0.34 * power, 0.22)

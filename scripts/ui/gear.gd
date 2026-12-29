@@ -280,7 +280,7 @@ func open(c: int, anim := true) -> void:
 		tiles.append(t)
 	_tell()
 	if anim:
-		game.fx.sfx("card-flip", 1.2, -10.0)
+		game.fx.sfx("ui-tap", 1.0, -4.0)
 		_wheel(worn(c) + 1.6)
 		_roll(worn(c), 0.34, Tween.TRANS_CUBIC)
 	else:
@@ -341,7 +341,10 @@ func grab(p: Vector2) -> void:
 
 func pull(p: Vector2) -> void:
 	if absf(p.x - _grab.x) > TAP:
+		var prev_notch := roundi(turn)
 		_wheel(clampf(_from - (p.x - _grab.x) / (RADIUS * STEP), -0.35, tiles.size() - 0.65))
+		if roundi(turn) != prev_notch:
+			game.fx.sfx("ui-wheel-tick", 1.0 + 0.04 * clampf(turn, 0.0, 4.0), -5.0)
 
 
 func drop(p: Vector2, canceled := false) -> void:
@@ -367,7 +370,7 @@ func drop(p: Vector2, canceled := false) -> void:
 func wear(i: int) -> void:
 	_cut()
 	_roll(i, 0.30)
-	game.fx.sfx("card-play", 1.1, -7.0)
+	game.fx.sfx("ui-equip", 1.0, -3.0)
 	match cat:
 		NUMERAL:
 			game.entrance = i
