@@ -7,10 +7,15 @@ const MID := Vector2(540, 850)
 const WIDE := 330.0
 const POPS := [1.02, 1.20, 1.36]       ## as garradas de dentro
 const OUT := 1.54
+const SCORE := [["garrada", 0.12], ["corta", 0.46], ["engole", 0.84], ["dentro0", 1.02], ["dentro1", 1.20], ["dentro2", 1.36], ["solta", OUT], ["bate", 2.18]]
 
 
 func plan() -> String:
 	return "pele"
+
+
+func score() -> Array:
+	return SCORE
 
 
 func act() -> void:
@@ -19,8 +24,6 @@ func act() -> void:
 	var s1 := piece("S1")
 	rake(a + Vector2(260, -330), a + Vector2(-330, 360), Vector2(70, 60), depth(_home_spell.origin), s1[0], s1[2], 86.0, 40.0)
 	if once("rasga", 0.12):
-		fx.sfx("card-shatter", 0.75, -4.0)
-		fx.sfx("besta-k", 1.1, -9.0)
 		rig.shake(0.045, 0.14)
 		motes(_home_spell.origin, 14, 150.0, -rig.goal.basis.x, ABOVE)
 	hold()
@@ -56,7 +59,6 @@ func hold() -> void:
 	if t < 0.22 or t >= OUT:
 		return
 	if once("sobe", 0.22):
-		fx.sfx("card-flip", 0.9, -4.0)
 		motes(den(), 7, 100.0, Vector3.UP, ABOVE)
 		prey.revealed = true
 	prey.front = ABOVE - 1.5
@@ -64,7 +66,6 @@ func hold() -> void:
 	prey.param("bend", 0.16 * (piece("B")[3] - 1.0) / 0.2)
 	leap(prey, _slot_at, body(), a[2], 100.0 * sin(PI * clampf(a[2], 0.0, 1.0)), a[5])
 	if once("abre", 0.46):
-		fx.sfx("card-shatter", 1.0, -4.0)
 		rig.shake(0.045, 0.12)
 		motes(prey.global_position, 8, 170.0, rig.goal.basis.y, ABOVE)
 	spikes(prey.global_position, 230.0, t - 0.46, 11, 3)
@@ -77,7 +78,6 @@ func enter() -> void:
 	var n := piece("N")
 	if t < 0.84:
 		if once("salta", 0.44):
-			fx.sfx("card-flip", 1.1, -4.0)
 			motes(pit(), 7, 90.0, Vector3.UP, ABOVE)
 		fresh.front = ABOVE - 0.5
 		fresh.param("glow", 0.6)
@@ -88,7 +88,6 @@ func enter() -> void:
 	elif t < OUT:
 		fresh.visible = false
 		if once("entra", 0.84):
-			fx.sfx("card-shatter", 1.3, -6.0)
 			rig.shake(0.03, 0.10)
 			motes(prey.global_position, 6, 140.0, rig.goal.basis.y, ABOVE)
 	if t < OUT:
@@ -111,8 +110,6 @@ func tear() -> void:
 		var b: Vector2 = marks[i][1]
 		slit(xf, a, b, marks[i][2], 40.0, ramp(at, at + 0.07), 1.0 - ramp(at + 0.02, at + 0.12))
 		if once("dentro%d" % i, at):
-			fx.sfx("card-shatter", 0.8 + 0.15 * i, -5.0)
-			fx.sfx("besta-k", 0.8 + 0.1 * i, -12.0)
 			rig.shake(0.03 + 0.008 * i, 0.10)
 			motes(xf * Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0), 6, 150.0, rig.goal.basis.y, ABOVE)
 		var poke := ramp(at, at + 0.06) * (1.0 - ramp(at + 0.12, at + 0.19)) if i < 2 else ramp(at, at + 0.07)
@@ -148,8 +145,6 @@ func molt() -> void:
 			c.param("cuts", [Vector4(n.x, n.y, lo, 1.0), Vector4(-n.x, -n.y, -lo - 0.27, 1.0), Vector4.ZERO, Vector4.ZERO])
 			c.tween_param("flash", 0.8, 0.0, 0.18)
 			_bits.append(c)
-		fx.sfx("card-shatter", 0.65, -1.0)
-		fx.sfx("besta-k", 1.0, -4.0)
 		rig.shake(0.06, 0.18)
 		fx.burst(mid.origin, wide(330.0, depth(mid.origin)), Kit.hot(side, 0.8), 0.16, false, 13.0, ABOVE - 2.5)
 		motes(mid.origin, 14, 230.0, rig.goal.basis.y, ABOVE)

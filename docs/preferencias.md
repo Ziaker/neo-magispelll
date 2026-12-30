@@ -20,6 +20,11 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - Contido: poucas faíscas, pouco brilho, quase sem tremor.
 - O nível de referência são os efeitos já aprovados: Rasgo, Pele, Marionete, Olho e Cisão.
 
+## O que ele espera de um som
+
+- Nada "pixelizado", com cara de videogame antigo (recusado na Troca Predatória, 29/12/2026): sem onda dente de serra, sem volume em degraus, sem estalos soltos.
+- Nenhum som sobrando depois da última batida, e nenhuma batida muda.
+
 ## O que ele espera de um personagem
 
 - Até 3 figuras diferentes; peças iguais contam juntas. Poucas silhuetas lisas, peças pequenas e finas, muito vazio. Detalhe demais é recusado.

@@ -1,8 +1,7 @@
-"""Fase 4 de sons, magias da Besta, no timbre Fita Mordida, irmão do combate: fita mastigada, sucção ao contrário, rebobinar e parar.
-Tudo é sintetizado aqui, sem pacote de sons.
+"""Fase 4 de sons, magias da Besta. Tudo é sintetizado aqui, sem pacote de sons.
 
-  j   Recuperação Selvagem (Rasgo): rasga, cova, corre, sobe, fecha. Aprovado em 29/12/2026.
-  q   Troca Predatória (Pele, Emboscada e Briga)
+  j   Recuperação Selvagem (Rasgo), no timbre Fita Mordida: rasga, cova, corre, sobe, fecha. Aprovado em 29/12/2026.
+  q   Troca Predatória, no timbre Garras no Ar. Pele: garrada, corta, engole, dentro0 a 2, solta, bate. Escolhido em 29/12/2026.
 
 python gera_magias_besta.py PASTA   ->  PASTA/<momento>.wav, em 48 kHz estéreo
 """
@@ -12,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from scipy import signal
+from scipy.interpolate import PchipInterpolator
 
 SR = 48000
 rng = np.random.default_rng(1)
@@ -112,73 +112,134 @@ def j():
     yield "fecha", tape(.8 * stop + .5 * np.sin(2 * np.pi * np.cumsum(58 + 110 * np.exp(-t / .02)) / SR) * hit(t, .07, .002) + 1.1 * norm(sos(noise(len(t)), "bandpass", [600, 3000]) * hit(t, .014)), 1), -15, .10
 
 
-def low(t, f, kick, fall, dec):
-    """Pancada grave que desce até "f"."""
-    return np.sin(2 * np.pi * np.cumsum(f + kick * np.exp(-t / fall)) / SR) * hit(t, dec, .002)
+# ------------------------------------------------- Troca Predatória, "Garras no Ar"
+# Ruído denso num filtro que desliza amostra a amostra, mais um corpo grave em senoide. Sem dente de serra, sem portão,
+# sem mudar a velocidade de áudio pronto e sem estalo solto: foi isso que soou "pixelizado" e foi recusado.
+
+def smooth(t, pts):
+    a = np.array(pts, float)
+    return PchipInterpolator(a[:, 0], a[:, 1])(np.clip(t, a[0, 0], a[-1, 0]))
 
 
-def chew(t, rate, tone=.8, speed=.8):
-    """Rasgo tocado por uma fita cuja velocidade muda ("rate")."""
-    return play_at(np.concatenate([rip(t, np.full(len(t), speed), tone, .3)] * 3), curve(t, rate))
+def pink(n):
+    f = np.fft.rfftfreq(n, 1 / SR)
+    f[0] = f[1]
+    x = np.fft.irfft(np.fft.rfft(noise(n)) / np.sqrt(np.maximum(f, 40)), n)
+    return x / x.std()
 
 
-def zipper(t, f, tremor=47, duty=.3):
-    """Fita rebobinando: a nota corre pela curva "f"."""
-    return signal.sawtooth(2 * np.pi * np.cumsum(curve(t, f)) / SR, duty) * (.6 + .4 * np.sin(2 * np.pi * tremor * t))
+def glide(x, fc, q):
+    """Passa-faixa que desliza sem degrau: filtro de estado, amostra a amostra."""
+    g = np.tan(np.pi * np.clip(fc, 30, 16000) / SR)
+    k = 1 / np.broadcast_to(q, len(x))
+    y = np.empty(len(x))
+    a = b = 0.
+    for i in range(len(x)):
+        gi, ki = g[i], k[i]
+        v = gi * (x[i] - (ki + gi) * a - b) / (1 + gi * (gi + ki))
+        bp = v + a
+        a = bp + v
+        v = gi * bp
+        lp = v + b
+        b = lp + v
+        y[i] = bp * ki
+    return y
+
+
+def alive(n, f=14, depth=.25):
+    """A mão nunca é igual: o volume respira devagar."""
+    x = sos(noise(n + SR), "low", f)[SR:]
+    return 1 + depth * np.clip(x / x.std(), -2, 2) / 2
+
+
+def body(t, f, kick, fall, dec, att=.004):
+    return np.sin(2 * np.pi * np.cumsum(f + kick * np.exp(-t / fall)) / SR) * (1 - np.exp(-t / att)) * np.exp(-t / dec)
+
+
+def even(x): return x / (np.sqrt(np.convolve(x ** 2, np.ones(1200) / 1200, "same").max()) + 1e-9)
+
+
+def whoosh(t, f0, f1, pk, q=1.6):
+    """Uma lâmina corta o ar: sobe até "pk" e passa."""
+    m = len(t)
+    d = t[-1]
+    e = smooth(t, [(0, 0), (pk * .6, .35), (pk, 1), (pk + (d - pk) * .4, .35), (d, 0)])
+    f = smooth(t, [(0, f0), (pk, f1), (d, f0 * .8)])
+    return (glide(pink(m), f, q) + .5 * glide(pink(m), f * 1.9, 2.) + .35 * glide(pink(m), f * .5, 1.2)) * e * alive(m, 10, .2)
+
+
+def four(d, f0, f1, pk, gap, q=1.8):
+    """As quatro garras passam quase juntas."""
+    t = T(d)
+    x = np.zeros(len(t) + int(4 * gap * SR))
+    for i in range(4):
+        w = whoosh(t, f0 * (1 + .12 * i), f1 * (1 + .16 * i), pk, q) * (1 - .12 * i)
+        k = int(i * gap * SR)
+        x[k:k + len(w)] += w
+    return even(x)
+
+
+def thud(x, at, f, kick, fall, dec):
+    """O corpo grave que chega com a garra, no instante "at"."""
+    t = np.arange(len(x)) / SR
+    return np.roll(body(t, f, kick, fall, dec), int(at * SR)) * (t >= at)
+
+
+def air(x, lead, db, wet=.35, tail=.25, most=9.):
+    """Sala, volume e o avanço: devolve o som e quantos segundos ele começa antes da batida (no máximo "most")."""
+    k = int(.035 * SR)
+    x = x.copy()
+    x[-k:] *= .5 + .5 * np.cos(np.linspace(0, np.pi, k))  # sem isto o corte estala
+    x = np.concatenate([x, np.zeros(int(tail * SR))])
+    o = []
+    for _ in range(2):
+        m = int(.08 * 6 * SR)
+        ir = noise(m) * np.exp(-np.arange(m) / SR / .08)
+        ir[:int(.004 * SR)] = 0
+        r = signal.fftconvolve(x, sos(ir, "low", 6500))[:len(x)]
+        o.append(x + wet * r / (r.std() + 1e-9) * x.std())
+    y = sos(np.array(o), "high", 42)
+    h = sos(y, "high", 220)
+    y = y / np.sqrt(signal.fftconvolve((h ** 2).mean(0), np.ones(2400) / 2400).max()) * 10 ** (db / 20)
+    y = .9 * np.tanh(y / .9)
+    k = int(.06 * SR)
+    y[:, -k:] *= .5 + .5 * np.cos(np.linspace(0, np.pi, k))
+    late = np.convolve((y ** 2).mean(0), np.ones(480) / 480, "same").argmax() / SR - lead
+    lead += np.clip(late - .02, 0, .06)
+    if lead > most:
+        y = y[:, int((lead - most) * SR):]
+        lead = most
+    y[:, :96] *= np.linspace(0, 1, 96)
+    return y.T, lead
 
 
 def q():
     # Pele
-    t = T(.22)
-    yield "corta", tape(1.2 * chew(t, [(0, 2.2), (.22, .8)], 1.15) * curve(t, [(0, 0), (.004, 1), (.09, .6), (.22, 0)]) + .35 * zipper(t, [(0, 900), (.12, 260), (.22, 200)]) * hit(t, .05), 1.4), -17, .10
-    t = T(.40)                                                     # puxa por 0,14 s e engole
-    up = curve(t, [(0, 0), (.135, 1), (.145, 0), (.40, 0)]) ** 2
-    suck = norm(shape(noise(len(t)), [(curve(t, [(0, 400), (.14, 2600)]), 600, 1)])) * up
-    k = np.maximum(t - .14, 0)
-    gulp = np.sin(2 * np.pi * np.cumsum(170 + 480 * np.exp(-k / .035)) / SR) * hit(k, .055, .004) * (.65 + .35 * np.sin(2 * np.pi * 31 * k)) * (t >= .14)
-    yield "engole", tape(.8 * suck + gulp + .5 * sos(noise(len(t)), "bandpass", [300, 1500]) * hit(k, .03) * (t >= .14), 1.2), -17, .10
-    t = T(.20)
-    yield "dentro", tape(.25 * low(t, 70, 130, .02, .05) + 1.3 * chew(t, [(0, 1.5), (.20, .5)], .7) * curve(t, [(0, 0), (.02, .5), (.045, 1), (.20, 0)]), 1.6), -17, .10
-    t = T(.56)
-    flap = sos(.35 + .65 * (np.sin(2 * np.pi * np.cumsum(curve(t, [(0, 42), (.56, 14)])) / SR) > -.1), "lowpass", 200)
-    yield "solta", tape(.20 * low(t, 42, 150, .05, .17) + 1.6 * chew(t, [(0, 2.3), (.10, 1.3), (.35, .5), (.56, .2)], .9, 1) * flap * curve(t, [(0, 0), (.003, 1), (.20, .65), (.56, 0)]), 1.9), -13, .14
-    t = T(.26)                                                     # a carta bate no slot; serve às três
-    yield "bate", tape(.45 * low(t, 56, 120, .018, .065) + 1.2 * norm(sos(noise(len(t)), "bandpass", [450, 2600]) * hit(t, .017)) + .35 * zipper(t, [(0, 300), (.08, 70), (.26, 40)], 20, .5) * hit(t, .05), 1), -14, .10
-
-    # Emboscada
-    t = T(.30)
-    yield "mergulha", tape(.7 * zipper(t, [(0, 640), (.10, 300), (.30, 75)]) * curve(t, [(0, 0), (.006, 1), (.14, .5), (.30, 0)]) + 1.1 * chew(t, [(0, 1.8), (.30, .4)], .8) * hit(t, .08), 1.6), -16, .10
-    t = T(.76)                                                     # as garras por baixo da mesa: cada vez mais rápidas e perto
-    ph = np.cumsum(curve(t, [(0, 9), (.70, 27), (.76, 27)])) / SR
-    dig = np.exp(-(ph % 1) * 3.2)
-    near = curve(t, [(0, .15), (.10, .35), (.70, 1), (.73, .8), (.76, 0)])
-    earth = shape(noise(len(t)), [(curve(t, [(0, 330), (.76, 1500)]), curve(t, [(0, 260), (.76, 1100)]), 1)])
-    yield "cava", tape((1.1 * norm(earth) + .5 * chew(t, [(0, .5), (.76, 1.6)], .7)) * sos(dig, "lowpass", 400) * near + .25 * np.sin(2 * np.pi * np.cumsum(curve(t, [(0, 48), (.76, 120)])) / SR) * near, 1.5), -18, .10
-    t = T(.34)
-    yield "agarra", tape(.18 * low(t, 46, 140, .04, .11) + 1.5 * chew(t, [(0, 2.0), (.12, 1.0), (.34, .3)], .75, 1) * curve(t, [(0, 0), (.003, 1), (.12, .6), (.34, 0)]), 1.7), -14, .12
-    t = T(.34)
-    yield "salta", tape(.4 * low(t, 60, 110, .03, .07) + .65 * zipper(t, [(0, 130), (.12, 420), (.34, 760)]) * curve(t, [(0, 0), (.006, 1), (.15, .55), (.34, 0)]) + 1.0 * chew(t, [(0, .8), (.34, 2.0)], .95) * curve(t, [(0, 0), (.004, 1), (.12, .4), (.34, 0)]), 1.8), -15, .10
-
-    # Briga
-    t = T(.36)
-    yield "choque", tape(.5 * low(t, 50, 170, .035, .11) + 1.3 * norm(sos(noise(len(t)), "bandpass", [500, 3200]) * hit(t, .022)) + .8 * chew(t, [(0, 1.9), (.36, .5)], .85, 1) * curve(t, [(0, 1), (.10, .5), (.36, 0)]), 1.5), -13, .12
-    t = T(.86)                                                     # a nuvem gira: a fita vai e volta
-    turn = 1 + .75 * np.sin(2 * np.pi * 5.5 * t)
-    mess = play_at(np.concatenate([rip(t, np.full(len(t), .7), .75, .5)] * 3), .35 + .75 * turn)
-    whirl = zipper(t, [(0, 150), (.86, 210)], 15, .5) * (.4 + .3 * np.sin(2 * np.pi * 5.5 * t))
-    yield "novelo", tape((1.2 * mess + .35 * whirl) * curve(t, [(0, 0), (.05, .8), (.70, 1), (.82, .8), (.86, 0)]), 2.2), -21, .10
-    t = T(.13)
-    yield "garra", tape(1.4 * chew(t, [(0, 2.4), (.13, 1.0)], 1.05, 1) * curve(t, [(0, 0), (.02, .7), (.04, 1), (.13, 0)]) + .12 * low(t, 90, 120, .012, .03), 1), -17, .08
+    x = four(.34, 500, 2600, .12, .018)
+    yield "garrada", *air(x + .35 * thud(x, .12, 80, 50, .03, .08), .12, -15, most=.12)  # a batida é em 0,12 s: não há antes
+    yield "corta", *air(even(whoosh(T(.24), 900, 4200, .08, 2.2)), .08, -18)
+    t = T(.42)
+    yield "engole", *air(even(glide(pink(len(t)), smooth(t, [(0, 350), (.20, 2100), (.42, 300)]), 2.4) * smooth(t, [(0, 0), (.14, .5), (.21, 1), (.27, .35), (.42, 0)])), .21, -18)
+    for i in range(3):
+        x = even(whoosh(T(.22), 420 + 120 * i, 1700 + 600 * i, .07, 1.8))
+        yield f"dentro{i}", *air(x + .3 * thud(x, .07, 92 + 10 * i, 40, .02, .05), .07, -18 + i)
+    x = four(.56, 380, 3300, .16, .028, 1.3)
+    yield "solta", *air(x + .5 * thud(x, .16, 60, 70, .03, .13), .16, -13, .4, .3)
+    t = T(.18)
+    yield "bate", *air(even(sos(pink(len(t)), "band", [250, 3200])) * np.exp(-t / .022) + .6 * body(t, 84, 60, .015, .045, .002), 0, -16, .2, .1)
 
 
 def main():
     global rng
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for spell in [j, q]:
-        rng = np.random.default_rng(20261229)
-        for part, x, db, wet in spell():
-            sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
+    rng = np.random.default_rng(20261229)
+    for part, x, db, wet in j():
+        sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
+    rng = np.random.default_rng(20261229)
+    for part, y, lead in q():
+        sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")
+        print(f'"{part}": {lead:.3f},')  # Swap.LEAD
 
 
 if __name__ == "__main__":

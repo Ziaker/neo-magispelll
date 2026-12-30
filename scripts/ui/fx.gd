@@ -3,12 +3,20 @@ extends Node3D
 ## Lascas, aneis, claroes, sons e tempo: o que os lancamentos e o golpe tem em comum.
 
 const SOUNDS := {
-	"besta-k": preload("res://assets/sfx/besta-k.ogg"),
+	"besta-bate": preload("res://assets/sfx/besta-bate.ogg"),
 	"besta-corre": preload("res://assets/sfx/besta-corre.ogg"),
+	"besta-corta": preload("res://assets/sfx/besta-corta.ogg"),
 	"besta-cova": preload("res://assets/sfx/besta-cova.ogg"),
+	"besta-dentro0": preload("res://assets/sfx/besta-dentro0.ogg"),
+	"besta-dentro1": preload("res://assets/sfx/besta-dentro1.ogg"),
+	"besta-dentro2": preload("res://assets/sfx/besta-dentro2.ogg"),
+	"besta-engole": preload("res://assets/sfx/besta-engole.ogg"),
 	"besta-fecha": preload("res://assets/sfx/besta-fecha.ogg"),
+	"besta-garrada": preload("res://assets/sfx/besta-garrada.ogg"),
+	"besta-k": preload("res://assets/sfx/besta-k.ogg"),
 	"besta-rasga": preload("res://assets/sfx/besta-rasga.ogg"),
 	"besta-sobe": preload("res://assets/sfx/besta-sobe.ogg"),
+	"besta-solta": preload("res://assets/sfx/besta-solta.ogg"),
 	"card-apex": preload("res://assets/sfx/card-apex.ogg"),
 	"card-deal": preload("res://assets/sfx/card-deal.ogg"),
 	"card-flip": preload("res://assets/sfx/card-flip.ogg"),

@@ -5,6 +5,8 @@ extends Rend
 
 const OWN := [["Marionete", "Espelho"], ["Pele", "Emboscada", "Briga"], [], []]  ## as opções da aba Magia, na ordem de Kit.HEROES: o Monstro do Mago e o Q da Besta
 const MOVES: JSON = preload("res://assets/spells/troca.json")
+## Segundos que cada som começa antes da sua batida (prototypes/audio/gera_magias_besta.py escreve esta tabela).
+const LEAD := {"garrada": 0.120, "corta": 0.080, "engole": 0.210, "dentro0": 0.070, "dentro1": 0.070, "dentro2": 0.070, "solta": 0.187, "bate": 0.0}
 
 var prey: Card                         ## a que sai do slot e vai para o Cemitério
 var fresh: Card                        ## a numeral do Cemitério, que entra oculta
@@ -21,6 +23,11 @@ static func make(which: int) -> Swap:
 
 func plan() -> String:
 	return ""
+
+
+## Os sons do efeito: [nome, instante da batida]. Quem tem os seus não toca nenhum som de carta por cima.
+func score() -> Array:
+	return []
 
 
 func swap(main: Node3D, magic: Card, old: Card, nova: Card, who: int, s: int) -> void:
@@ -50,6 +57,9 @@ func step() -> void:
 	if side == 1 and once("gesto dela", -WIND):
 		game.enemy.cast("magic_j")
 	act()
+	for s: Array in score():
+		if once("som " + s[0], s[1] - LEAD[s[0]]):
+			fx.sfx("besta-" + s[0], 1.0, 0.0)
 
 
 func act() -> void:
@@ -101,8 +111,10 @@ func slam(when: float) -> void:
 		fresh.lie_down(Arena.CARD_Y)
 		fresh.squash(1.3, 1.2, 0.26)
 		game._held.erase(fresh)
-		game.throws._impact(fresh, to)
-		fx.sfx("card-shatter", 0.8, -7.0)
+		var quiet := not score().is_empty()
+		game.throws._impact(fresh, to, quiet)
+		if not quiet:
+			fx.sfx("card-shatter", 0.8, -7.0)
 		rig.shake(0.05, 0.16)
 		motes(den(), 12, 130.0, Vector3.UP, 6.0)
 		for lane: Array in game.field:
@@ -141,13 +153,14 @@ func drop(when: float) -> void:
 	prey.lie_down(prey.global_position.y)
 	prey.squash(1.15, 1.1, 0.2)
 	game._held.erase(prey)
-	fx.sfx("card-play", 0.85, -5.0)
+	if score().is_empty():
+		fx.sfx("card-play", 0.85, -5.0)
 	motes(pit(), 6, 90.0, Vector3.UP, 6.0)
 
 
 func finish_spell(when: float) -> void:
 	if once("deita", when):
-		lay(spell)
+		lay(spell, not score().is_empty())
 
 
 # --------------------------------------------------------------- desenho

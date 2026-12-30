@@ -572,7 +572,7 @@ func _smack(card: Card, to: Transform3D) -> void:
 
 
 ## Contorno, anel, lascas, tremor e som da batida. So carta revelada e valiosa levanta onda na mesa.
-func _impact(card: Card, to: Transform3D) -> void:
+func _impact(card: Card, to: Transform3D, quiet := false) -> void:
 	var k := weight(card)
 	var at := to.origin + Vector3.UP * 0.05
 	if _valued(card) and card.value() >= LOUD:
@@ -585,6 +585,8 @@ func _impact(card: Card, to: Transform3D) -> void:
 	_chips(card.side, roundi(96 * k), 0.1, {"from": at, "radius": 0.60, "aim": Vector3.UP, "spread": 0.24, "speed": 6.4 * pace, "gravity": 14.0, "life": 0.62 * pace, "size": Vector2(0.042, 0.075) * size})
 	_chips(card.side, roundi(96 * k), 0.4, {"from": at, "radius": 0.5, "aim": Vector3.UP * 0.2, "spread": 1.0, "flat_disc": 1.0, "speed": 6.0 * pace, "gravity": 7.0, "life": 0.45 * pace, "size": Vector2(0.032, 0.06) * size})
 	rig.shake(0.17 * k * k, 0.32 / HASTE)
+	if quiet:
+		return
 	fx.sfx("card-land-heavy" if k > 0.5 else "card-land-light", lerpf(1.08, 0.92, k), lerpf(-6.0, -1.0, k))
 	if k > 0.5:
 		fx.sfx("card-land-light", 0.82, lerpf(-16.0, -9.0, k))
