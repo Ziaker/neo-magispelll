@@ -61,9 +61,7 @@ func run(d: Demo) -> void:
 	demo.mark("volta_estilos")
 	check(it.open and it.visible and game.foe == drawn and game.gear[game.me][0] == 2, "a volta dos estilos perdeu algo")
 	await go(5, "tutorial")
-	await touch(it.line("aula1").spot())
-	check(it.flashes.get("aula1", 0.0) > 0.0, "a aula nao respondeu")
-	await demo.wait(0.6)
+	await demo.wait(0.6)   # as aulas abertas daqui estao em ensaio_tutorial.gd
 	await touch(it.back.get_global_transform() * (it.back.size * 0.5))
 	while it.seen > 0.0:
 		await get_tree().process_frame

@@ -2,7 +2,8 @@ class_name Settings
 extends CanvasLayer
 ## A tela de opcoes principal, "O oponente mostra": em cima a mesa continua viva, e cada mudanca se ve e se ouve ali na hora; embaixo
 ## ficam as escolhas, com uma fila de sinais para trocar de assunto. Abre pela engrenagem no canto do titulo e volta a ele.
-## O que e do aparelho mora em prefs.gd; as opcoes da partida, em main.gd. As aulas do Tutorial ainda nao estao no jogo: so acendem.
+## O que e do aparelho mora em prefs.gd; as opcoes da partida, em main.gd. As aulas do Tutorial (lesson.gd) recomecam a cena, e voltam
+## para a aba delas.
 
 ## Cada linha: chave, nome, tipo e escolhas. "lig" = liga e desliga, "esc" = escolhas, "regua" = volume, "ir" = abre outra tela.
 const SECTIONS := [
@@ -32,7 +33,6 @@ var rows: Array[Array] = []       ## por assunto, as linhas dele
 var gear := Control.new()         ## a engrenagem no titulo
 var back: Plate
 var dressing: Gear                ## a tela de estilos, quando esta aberta por cima
-var flashes := {}                 ## botoes que so respondem: quanto ainda brilham
 var _catcher := Control.new()
 var _page := Control.new()
 var _panel := Control.new()
@@ -146,8 +146,10 @@ func _on_chosen(key: String, v: Variant) -> void:
 		if key == "reactions":
 			game.engine.config.reactions = v  # a primeira partida ja esta montada, mas ainda nao comecou
 		game._save(title.rival())
-	else:
-		flashes[key] = 1.0
+	elif key.begins_with("aula"):
+		open = false
+		_leave(int(key.right(1)))
+		return
 	if line(key).kind != "ir":
 		line(key).show_value(value(key))
 	if key == "volume":
@@ -158,6 +160,21 @@ func _on_chosen(key: String, v: Variant) -> void:
 		game.fx.sfx("card-flip", 1.2, -8.0)
 	_arrange()
 	_shown(key)
+
+
+## Uma aula: a tela escurece e a cena recomeca nela.
+func _leave(which: int) -> void:
+	set_process(false)
+	_catcher.gui_input.disconnect(_touch)
+	game.fx.sfx("card-flip")
+	var dark := ColorRect.new()
+	dark.color = Color(Lesson.DARK, 0.0)
+	dark.size = vs
+	add_child(dark)
+	var tw := create_tween()
+	tw.tween_property(dark, "color:a", 1.0, 0.30)
+	await tw.finished
+	game.start_lesson(which, title.rival())
 
 
 ## Estilos de efeito: a Roda abre por cima e volta para ca.
@@ -206,6 +223,12 @@ func _process(delta: float) -> void:
 	_beat = int(_now * 7.0)
 	if dressing != null:
 		return
+	if game.from_class and title.waiting():   # de volta de uma aula
+		game.from_class = false
+		open = true
+		section = TABS - 1
+		_slide = section
+		_arrange()
 	var was := seen
 	seen = move_toward(seen, 1.0 if open else 0.0, delta / 0.45)
 	title.away = seen
@@ -222,9 +245,6 @@ func _process(delta: float) -> void:
 	_panel.position.y = stage + 500.0 * (1.0 - e)
 	_slide = lerpf(_slide, section, 1.0 - exp(-14.0 * delta))
 	_said = maxf(0.0, _said - delta / 0.9)
-	for key: String in flashes:
-		flashes[key] = maxf(0.0, flashes[key] - delta / 0.8)
-		line(key).plates[0].color = line(key).ink.lerp(Color.WHITE, flashes[key])
 	_panel.queue_redraw()
 	_talk.queue_redraw()
 

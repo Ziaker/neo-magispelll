@@ -174,8 +174,13 @@ var playing := false:
 	set(on):
 		playing = on
 		get_tree().quit_on_go_back = not on
-static var _next := ""           ## por que a cena recomecou: "again" = Reiniciar, "title" = Sair
+static var _next := ""           ## por que a cena recomecou: "again" = Reiniciar, "title" = Sair, "lesson" = uma aula do Tutorial
 static var _kept := {}           ## e as escolhas que ela leva
+static var _class := 0           ## a aula aberta, de 1 a 3; 0 = nenhuma
+static var from_class := false   ## o titulo volta de uma aula: ele abre direto na aba Tutorial
+const FOR_CLASS := {"view": View.TILTED, "me": 0, "foe": 1, "lots": false, "loss": 0, "reactions": 0, "pause": 0, "pace": 0, "toss_by": 0, "draw_by": 0, "auto_sort": true}   ## na aula valem estas
+var lesson := 0                  ## a aula desta partida
+var _own := {}                   ## as escolhas do jogador, guardadas enquanto a aula usa as dela
 var _stand_move: Tween
 var _stage_move: Tween
 
@@ -198,6 +203,18 @@ func _ready() -> void:
 		for k: String in _kept:
 			set(k, _kept[k])
 		_kept = {}
+	if came in ["lesson", "again"]:
+		lesson = _class
+	elif args.get("demo", "") == "tutorial" and came == "" and not args.has("onde"):
+		_class = int(args.get("opcao", "1"))   # o roteiro entra direto na aula
+		lesson = _class
+	if lesson > 0:   # nada do que se faz numa aula muda as opcoes nem as estatisticas
+		_saves = false
+		by_hand = true
+		for k: String in SAVED:
+			_own[k] = get(k)
+		for k: String in FOR_CLASS:
+			set(k, FOR_CLASS[k])
 	view = int(args.get("view", view)) as View
 	foe_mago = args.get("foe", "") == "mago"
 	foe = int(args.get("rival", 1 if foe_mago else foe))
@@ -263,9 +280,9 @@ func _ready() -> void:
 	_seat_foe()
 	add_child(numeral.setup(self))
 	add_child(keywords.setup(self))
-	_interface(not args.has("demo"))
+	_interface(not args.has("demo") and lesson == 0)
 	add_child(casting.setup(self))
-	tabletop.speaks = by_hand
+	tabletop.speaks = by_hand and lesson == 0
 	add_child(tabletop.setup(self))
 	casting.dress()
 	_arrange()
@@ -277,6 +294,9 @@ func _ready() -> void:
 		get_window().size = Vector2i(540, 960)
 		get_window().move_to_center()
 	_new_match()
+	var teach: Lesson
+	if lesson > 0:
+		teach = Lesson.make(lesson).setup(self)
 	_status("Compra")
 	_sync()
 	var title: Title
@@ -287,8 +307,11 @@ func _ready() -> void:
 	if title != null:
 		await title.play()  # Novo Jogo e Partida Rapida levam ao mesmo lugar: a escolha de personagem
 		title.queue_free()
-	if came != "again":
+	if not came in ["again", "lesson"]:
 		await _dress()
+	if teach != null:
+		add_child(teach)
+		teach.done.connect(start_over.bind(false))
 	if not foe_mago and range(2).any(func(p: int) -> bool: return engine.state.players[p].character != Characters.IDS[role(p)]):  # escolhidos agora
 		_new_match()
 		_sync()
@@ -297,12 +320,28 @@ func _ready() -> void:
 
 
 ## Reiniciar ou Sair, da pausa: a cena recomeca do zero, com as mesmas escolhas. "again" = direto na partida; falso = no titulo.
-## A partida largada no meio nao entra nas estatisticas.
+## A partida largada no meio nao entra nas estatisticas. Numa aula, sair volta a aba Tutorial.
 func start_over(again: bool) -> void:
-	_next = "again" if again else "title"
+	from_class = lesson > 0 and not again
+	if not again:
+		_class = 0
 	for k: String in SAVED:
-		_kept[k] = get(k)
+		_kept[k] = _own.get(k, get(k))
 	_save()
+	_begin_again("again" if again else "title")
+
+
+## Do titulo para uma aula. "rival" e quem voce ia enfrentar: o do titulo e so um sorteio.
+func start_lesson(which: int, rival: int) -> void:
+	_class = which
+	for k: String in SAVED:
+		_kept[k] = rival if k == "foe" else get(k)
+	_begin_again("lesson")
+
+
+func _begin_again(why: String) -> void:
+	RenderingServer.set_default_clear_color(Lesson.DARK)   # enquanto a cena recarrega so se ve esta cor
+	_next = why
 	playing = false
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -465,7 +504,7 @@ func _interface(playable: bool) -> void:
 	wound.hit.connect(_on_wound)
 	over.add_child(wound)
 	ui.add_child(ties.top)
-	ties.plain = not playable
+	ties.plain = not playable and lesson == 0
 	spells.dress()
 	spells.plain = not playable
 	halt = Pause.new().setup(self)

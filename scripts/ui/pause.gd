@@ -172,6 +172,7 @@ func _hold() -> void:
 		_put[n] = n.position.y
 	_dress()
 	_show(true)
+	spots[SETUP][0].visible = game.lesson == 0   # a aula tem as opcoes dela
 
 
 ## Tudo volta exatamente ao que era, e so entao o tempo anda.
@@ -294,7 +295,7 @@ func _input(e: InputEvent) -> void:
 	if not open or u < 1.0 or gone >= 0.0:
 		return
 	for i in spots.size():
-		if Geometry2D.is_point_in_polygon(e.position, _outline(i)):
+		if spots[i][0].visible and Geometry2D.is_point_in_polygon(e.position, _outline(i)):
 			_choose(i)
 			return
 	_ask(-1)
@@ -576,4 +577,6 @@ func _pose() -> void:
 	for i: int in LOWER:
 		var press: float = pow(spots[i][1].hit, 3.0)
 		var off: Vector2 = (LOWER[i].get_center() - Vector2(650, 280)) / 560.0
+		if i == GO and game.lesson > 0:
+			off.x = 0.0
 		spots[i][0].global_transform = lower.translated_local(Vector3(off.x, -off.y, 0)).scaled_local(Vector3.ONE * (1.0 - 0.06 * press))

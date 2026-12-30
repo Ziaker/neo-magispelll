@@ -72,7 +72,7 @@ extends CanvasLayer
 ## demo=cemiterio cartas=24          o Cemiterio aberto; as opcoes estao em magias/ensaio_consulta.gd
 ## demo=registro                    o registro das jogadas, 3 linhas que abrem a folha inteira; veja magias/ensaio_consulta.gd
 ## demo=ajuda onde=titulo|escolha|pausa   as Regras e as fichas dos personagens, abertas de cada lugar; veja magias/ensaio_ajuda.gd
-## demo=tutorial opcao=1            prototipo do tutorial (1 = Mao na mao, 2 = Assistir, 3 = Desafios); veja tutorial/aula.gd
+## demo=tutorial opcao=1..3         as aulas do Tutorial, tocadas pelo dedo: 1 = Mao na mao, 2 = Assistir, 3 = Desafios; veja magias/ensaio_tutorial.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
 ## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
 ## demo=fim vence=0 rival=1 toque=1  a tela de fim, do golpe final ao botao; as opcoes estao em magias/ensaio_fim.gd
@@ -2723,12 +2723,11 @@ func ajuda() -> void:
 	await it.run(self)
 
 
-## A Compra tambem e da licao: ele arruma as cartas antes de a partida comecar.
+## As aulas do Tutorial.
 func tutorial() -> void:
-	finger.visible = false
-	var draft: Node = load("res://scripts/debug/tutorial/tutorial_%s.gd" % args.get("opcao", "1")).new()
-	add_child(draft)
-	await draft.run(self)
+	var it: Node = load("res://scripts/debug/magias/ensaio_tutorial.gd").new()
+	add_child(it)
+	await it.run(self)
 
 
 func _to_grave(rank: int, side: int) -> void:

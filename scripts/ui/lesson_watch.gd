@@ -1,10 +1,11 @@
-extends "res://scripts/debug/tutorial/aula.gd"
-## Tutorial 2, Assistir: um turno inteiro se joga sozinho, com os dois lados a mostra em giz. Cada toque segue para a proxima cena.
+class_name LessonWatch
+extends Lesson
+## Assistir: um turno inteiro se joga sozinho, com os dois lados a mostra em giz. Cada toque segue para a proxima cena.
 
 var chapter := ""                 ## o nome da parte do turno, grande, no meio da mesa
 var since := 0.0                  ## quando ele apareceu
 var waits := false                ## parada, a espera de um toque
-var known := [["", "", ""], ["", "", ""]]   ## o valor escrito em cima de cada espaco
+var known := ["", "", ""]        ## o valor escrito em cima de cada carta dela; o das suas ja esta no tampo
 var round_text := ""
 var circles: Array = []           ## [lugar, raio] do que a frase explica
 
@@ -14,7 +15,6 @@ func prepare() -> void:
 
 
 func lesson() -> void:
-	_hand()
 	await until(func() -> bool: return game.phase == game.Phase.DRAW)
 	await settled()
 	game.b_ready.visible = false     # aqui ninguem joga
@@ -25,10 +25,10 @@ func lesson() -> void:
 	for c: Card in game.hand.duplicate():
 		if c.value() == 2:
 			game._mark(c)
-	await demo.wait(0.8)
+	await game.fx.wait(0.8)
 	game._toss_marked()
 	circles = [[rig.unproject_position(Arena.GRAVE), Vector2(105, 85)]]
-	await demo.wait(1.5)
+	await game.fx.wait(1.5)
 	circles = [[rig.unproject_position(Arena.DECK), Vector2(105, 85)]]
 	say("…e o baralho repõe.")
 	await settled()
@@ -44,17 +44,16 @@ func lesson() -> void:
 	for s in 3:
 		await _put([9, 10, 6][s], s)
 		await foe_puts([8, 10, 7][s], s)
-		known[1][s] = str([8, 10, 7][s])
-		await demo.wait(0.2)
+		known[s] = str([8, 10, 7][s])
+		await game.fx.wait(0.2)
 	await _scene("No jogo você não vê as da Besta.\nAqui o giz conta.")
 	say("Uma carta deitada é um reforço:\nela soma.")
 	await _put(5, 2, true)
-	known[0][2] = "6+5"
 	await foe_puts(4, 1, true)
-	known[1][1] = "10+4"
+	known[1] = "10+4"
 	await _scene("Uma carta deitada é um reforço:\nela soma.")
 	game.foe_ready()
-	await demo.wait(0.3)
+	await game.fx.wait(0.3)
 	game.b_ready.press()
 	await _fight(1, 0, "Cada um escolhe uma carta.", "10 × 8", "A maior ganha 1 ponto.")
 	await _fight(0, 1, "Os dois escolhem de novo.", "9 × 14", "Agora o ponto é da Besta.")
@@ -62,24 +61,21 @@ func lesson() -> void:
 	await until(func() -> bool: return game.phase == game.Phase.DRAW)
 	await settled()
 	await _scene("Quem perder as 3 vidas\nperde o jogo.")
-	demo.mark("fim")
+	stage.emit("fim")
 
 
 func _put(v: int, s: int, sideways := false) -> void:
 	game._try_place(mine(v), s)
-	await demo.wait(0.2)
+	await game.fx.wait(0.2)
 	await settled()
-	if not sideways:
-		known[0][s] = str(v)
 
 
 func _fight(mine_at: int, foe_at: int, before: String, sum: String, after: String) -> void:
 	await until(func() -> bool: return game.phase == game.Phase.PICK)
-	await demo.wait(1.0)
+	await game.fx.wait(1.0)
 	circles = [[slot_px(0, mine_at), Vector2(98, 92)], [slot_px(1, foe_at), Vector2(82, 66)]]
 	await _scene(before)
-	known[0][mine_at] = ""
-	known[1][foe_at] = ""
+	known[foe_at] = ""
 	round_text = sum
 	game.script_ranks["picks"] = [foe_at, foe_at, foe_at]
 	var had: int = game.points[0] + game.points[1]
@@ -94,8 +90,8 @@ func _fight(mine_at: int, foe_at: int, before: String, sum: String, after: Strin
 ## Fica parada na frase ate alguem tocar.
 func _scene(text: String) -> void:
 	say(text)
-	demo.mark("cena")
-	await demo.wait(0.5)
+	stage.emit("cena")
+	await game.fx.wait(0.5)
 	waits = true
 	await touched
 	waits = false
@@ -106,21 +102,20 @@ func _scene(text: String) -> void:
 ## O titulo de cada parte, como num filme.
 func _chapter(name: String) -> void:
 	say("")
-	chapter = name
+	chapter = Lang.say(name)
 	since = now
 	game.fx.sfx("phase-change", 1.0, -10.0)
-	await demo.wait(1.5)
+	await game.fx.wait(1.5)
 	chapter = ""
 
 
 func paint() -> void:
 	if waits:
-		word(Vector2(vs.x * 0.5, 356), "Toque para seguir", 52, Color(Kit.CREAM, 0.6 + 0.4 * _beat()))
+		word(Vector2(vs.x * 0.5, 356), Lang.say("Toque para seguir"), 52, Color(Kit.CREAM, 0.6 + 0.4 * _beat()))
 	if calm > 0.45:
-		for side in 2:
-			for s in 3:
-				if known[side][s] != "":
-					tag(slot_px(side, s), known[side][s], side)
+		for s in 3:
+			if known[s] != "":
+				tag(slot_px(1, s), known[s], 1)
 	for c: Array in circles:
 		_oval(c[0], c[1])
 	if round_text != "" and not game._fighting and line != "":
@@ -141,12 +136,3 @@ func _oval(at: Vector2, r: Vector2) -> void:
 		for i in 35:
 			pts.append(at + Vector2.from_angle(TAU * i / 33.0 - 1.9) * (r + Vector2.ONE * (6.0 * _beat() + rng.randf_range(-3.0, 3.0))))
 		chalk.draw_polyline(pts, Kit.CREAM, 6.0, true)
-
-
-func _hand() -> void:
-	if demo.args.has("bagunca"):
-		return
-	while true:
-		await until(func() -> bool: return waits)
-		await demo.wait(maxf(1.6, 0.6 + line.length() * 0.05))
-		await tap(Vector2(800, 1180))

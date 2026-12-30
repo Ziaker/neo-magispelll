@@ -145,7 +145,7 @@ func _write() -> void:
 
 
 func play() -> int:
-	t = 0.0
+	t = DEAL if game.from_class else 0.0   # de volta de uma aula ninguem espera a abertura de novo
 	return await chosen
 
 

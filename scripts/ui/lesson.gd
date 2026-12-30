@@ -1,11 +1,12 @@
+class_name Lesson
 extends Node
-## PROTOTIPO: a base das tres formas de tutorial (demo=tutorial opcao=1..3). A partida e a de verdade, com o motor de regras e a mao
-## arrumada; o oponente joga pelo roteiro. Todo toque passa por "gate", que so deixa chegar a mesa o que a licao aceita agora.
+## A base das tres aulas da aba Tutorial: Mao na mao (lesson_hands.gd), Assistir (lesson_watch.gd) e Desafios (lesson_dares.gd). A
+## partida e a de verdade, sempre Mago contra Besta, com o motor de regras e a mao arrumada; o oponente joga pelo roteiro. Todo toque passa por "gate", que so deixa chegar a mesa o que a licao aceita agora.
 ## Nenhum passo tem prazo: quem demora ve o risco de giz de novo, e quem toca no lugar errado tambem.
 
+const DARK := Color8(6, 6, 6)      ## o vazio como a camera o mostra: a cor crua sairia mais clara
 const TOP := 128.0                ## onde a frase comeca
 
-var demo: Demo
 var game: Node3D
 var rig: Rig
 var vs := Vector2(1080, 1920)
@@ -22,34 +23,51 @@ var may_drop := func(_c: Card, _s: int) -> bool: return true
 var hint := func() -> void: pass  ## riscos que mostram o que fazer; usa ring, frame e arrow
 var calm := 0.0                   ## ha quanto tempo a mesa esta parada: o giz so volta com a camera no lugar
 var wrong := 0                    ## toques recusados
+var leaving := 0.0                ## 1 = a aula acabou e a tela escureceu
 var _inside := false              ## o dedo que esta na tela chegou a mesa
 
 signal touched
+signal stage(name: String)        ## em que ponto a aula esta, para os roteiros de teste
+signal done
 
 
-func run(d: Demo) -> void:
-	demo = d
-	game = d.game
+## which: 1 = Mao na mao, 2 = Assistir, 3 = Desafios.
+static func make(which: int) -> Lesson:
+	return [LessonHands, LessonWatch, LessonDares][clampi(which, 1, 3) - 1].new()
+
+
+## Antes de a partida comecar: as cartas ja saem do baralho arrumadas.
+func setup(main: Node3D) -> Lesson:
+	game = main
 	rig = game.rig
-	game.by_hand = true
 	game.script_ranks = {"hold": true}
-	while game.engine == null:
-		await get_tree().process_frame
 	prepare()
-	vs = game.vs
+	return self
+
+
+func _ready() -> void:
 	layer.layer = 3
 	add_child(layer)
 	for c: Control in [gate, chalk]:
-		c.size = vs
 		layer.add_child(c)
 	chalk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chalk.draw.connect(_draw_chalk)
 	gate.gui_input.connect(_touch)
-	for n: CanvasItem in [game.b_glossary, game.pacer]:
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	for n: CanvasItem in [game.b_glossary, game.pacer, game.journal.strip]:
 		n.visible = false
 	await lesson()
-	print("CONFERE")
-	get_tree().quit()
+	while leaving < 1.0:
+		leaving = minf(1.0, leaving + get_process_delta_time() / 0.35)
+		await get_tree().process_frame
+	done.emit()
+
+
+func _fit() -> void:
+	vs = game.vs
+	for c: Control in [gate, chalk]:
+		c.size = vs
 
 
 func prepare() -> void:
@@ -66,16 +84,24 @@ func paint() -> void:
 
 ## Maos e as proximas do baralho. Valores de face, de 2 a 10.
 func rig_hands(mine: Array, foes: Array, next := []) -> void:
-	var less := func(v: int) -> int: return v - 1
-	Demo.rig(game.engine, 0, mine.map(less))
-	Demo.rig(game.engine, 1, foes.map(less))
-	var deck: Array[CardData] = game.engine.state.deck
-	var top := next.duplicate()
-	top.reverse()
-	for v: int in top:
-		var card: CardData = deck.filter(func(c: CardData) -> bool: return c.rank == v and not deck.slice(-top.size()).has(c))[0]
-		deck.erase(card)
-		deck.append(card)
+	var state: MatchState = game.engine.state
+	for ps in state.players:       # as duas maos voltam antes: a carta pedida podia estar na outra
+		state.deck.append_array(ps.hand)
+		ps.hand.clear()
+	var take := func(v: int) -> CardData:
+		for c: CardData in state.deck:
+			if c.rank == v:
+				state.deck.erase(c)
+				return c
+		push_error("a aula pede mais cartas %d do que ha" % v)
+		return state.deck.pop_front()
+	for v: int in mine:
+		state.players[0].hand.append(take.call(v))
+	for v: int in foes:
+		state.players[1].hand.append(take.call(v))
+	var top := next.map(take)
+	top.reverse()                  # o topo do baralho e o fim da lista
+	state.deck.append_array(top)
 
 
 func foe_card(v: int) -> CardData:
@@ -84,7 +110,7 @@ func foe_card(v: int) -> CardData:
 
 func foe_puts(v: int, s: int, sideways := false) -> void:
 	game.enemy.stay("look")
-	await demo.wait(0.55)
+	await game.fx.wait(0.55)
 	await game.foe_throws({"type": "play", "player": 1, "card": foe_card(v).id, "slot": s, "horizontal": sideways})
 
 
@@ -137,7 +163,7 @@ func say(text: String) -> void:
 ## Tempo de ler, contado pelo tamanho da frase.
 func read(text: String) -> void:
 	say(text)
-	await demo.wait(maxf(1.7, 0.7 + text.length() * 0.055))
+	await game.fx.wait(maxf(1.7, 0.7 + Lang.say(text).length() * 0.055))
 
 
 # ---------------------------------------------------------------- o toque
@@ -147,8 +173,6 @@ func _process(delta: float) -> void:
 	fresh += delta
 	idle += delta
 	calm = 0.0 if game._fighting or game.toast.visible else calm + delta
-	if demo.args.has("bagunca"):
-		_mess()
 	chalk.queue_redraw()
 
 
@@ -163,6 +187,10 @@ func _touch(e: InputEvent) -> void:
 
 
 func _press(p: Vector2) -> void:
+	_inside = false
+	if game.l_phase.get_global_rect().has_point(p):   # a pausa vale aqui tambem: Reiniciar recomeca a aula e Sair volta para as opcoes
+		game.halt.touch()
+		return
 	touched.emit()
 	for b: Plate in plates:
 		if b.visible and b.enabled and Rect2(b.position, b.size).grow(18.0).has_point(p):
@@ -212,10 +240,19 @@ func card_px(c: Card) -> Vector2:
 func _draw_chalk() -> void:
 	if line != "" and not game._fighting:       # no choque das cartas nada fica por cima
 		var a := smoothstep(0.0, 0.25, fresh)
-		chalk.draw_multiline_string(Kit.FONT, Vector2(50, TOP + Kit.FONT.get_ascent(70)), line, HORIZONTAL_ALIGNMENT_CENTER, vs.x - 100.0, 70, -1, Color(Kit.CREAM, a))
+		write(Vector2(50, TOP), Lang.say(line), vs.x - 100.0, 70, Color(Kit.CREAM, a))
 	if idle > 0.45:
 		hint.call()
 	paint()
+	if leaving > 0.0:
+		chalk.draw_rect(Rect2(Vector2.ZERO, vs), Color(DARK, leaving))
+
+
+## Texto no meio de uma largura, que encolhe ate cada linha dele caber: ha letras mais largas que o giz, e outro idioma.
+func write(at: Vector2, text: String, wide: float, fs: int, ink: Color) -> void:
+	for l in text.split("\n"):
+		fs = mini(fs, int(fs * wide / maxf(Kit.FONT.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 4.0, 1.0)))
+	chalk.draw_multiline_string(Kit.FONT, at + Vector2(0, Kit.FONT.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_CENTER, wide, fs, -1, ink)
 
 
 func rough(salt: int) -> RandomNumberGenerator:
@@ -278,80 +315,37 @@ func tag(at: Vector2, text: String, side: int) -> void:
 		word(at + Vector2(0, 34), text, 46, Kit.hot(side, 0.55))
 
 
-# ---------------------------------------------------------------- prova: bagunca=1 troca o roteiro por toques ao acaso
+# ---------------------------------------------------------------- cartas postas na mesa sem ninguem jogar
 
-var _frames := 0
-var _from := Vector2.INF
-
-func _mess() -> void:
-	_frames += 1
-	if _frames % 6 != 0:
-		return
-	if _from != Vector2.INF:              # solta em algum lugar da mesa ou da tela
-		var to: Vector2 = slot_px(0, randi() % 3) - game.lift() if randf() < 0.7 else Vector2(randf() * vs.x, randf() * vs.y)
-		var move := InputEventMouseMotion.new()
-		move.position = to
-		_touch(move)
-		_click_at(to, false)
-		_from = Vector2.INF
-		return
-	var at := Vector2(randf() * vs.x, randf() * vs.y)
-	var kind := randf()
-	if kind < 0.35 and not game.hand.is_empty():
-		at = card_px(game.hand.pick_random())
-	elif kind < 0.6:
-		var b: Plate = [game.b_ready, game.b_toss, game.b_back, game.b_swap].pick_random()
-		at = b.position + b.size * 0.5
-	elif kind < 0.8:
-		at = slot_px(0, randi() % 3)
-	_click_at(at, true)
-	if randf() < 0.5:
-		_from = at
+## Poe na mesa, ja aberta, a carta de valor "v" tirada do baralho.
+func seat(v: int, side: int, s: int, sideways := false) -> void:
+	var state: MatchState = game.engine.state
+	var card: CardData = state.deck.filter(func(c: CardData) -> bool: return c.rank == v)[0]
+	state.deck.erase(card)
+	card.revealed = true
+	if sideways:
+		state.players[side].field[s].horizontals.append(card)
 	else:
-		_click_at(at, false)
+		state.players[side].field[s].main = card
+	var face := Card.face_of(card.rank, card.suit)
+	var c := Card.new().setup(face[0], face[1], side)
+	game.add_child(c)
+	(game.extra if sideways else game.field)[side][s] = c
+	c.id = card.id
+	c.become(card.label())
+	c.revealed = true
+	c.conceal(false)
+	c.spot = Arena.slot_pos(side, s)
+	c.global_transform = game.slot_xf(side, s, sideways, true)
+	c.lie_down(c.global_position.y)
 
 
-func _click_at(p: Vector2, down: bool) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.position = p
-	e.pressed = down
-	_touch(e)
-
-
-# ---------------------------------------------------------------- o dedo do roteiro: passa pela tela, como o de quem joga
-
-func tap(p: Vector2) -> void:
-	await demo._glide(p, 0.40)
-	demo._mouse(p, true)
-	await demo.wait(0.10)
-	demo._mouse(p, false)
-	await get_tree().process_frame
-	demo.finger.visible = false
-
-
-func pull(a: Vector2, b: Vector2) -> void:
-	await demo._glide(a, 0.35)
-	demo._mouse(a, true)
-	var view := get_viewport().get_final_transform()
-	for i in 30:
-		var e := InputEventMouseMotion.new()
-		var p := a.lerp(b, smoothstep(0.0, 1.0, (i + 1) / 30.0))
-		e.position = view * p
-		e.global_position = e.position
-		e.button_mask = MOUSE_BUTTON_MASK_LEFT
-		Input.parse_input_event(e)
-		demo.finger.position = p
-		await get_tree().process_frame
-	await demo.wait(0.18)
-	demo._mouse(b, false)
-	await get_tree().process_frame
-	demo.finger.visible = false
-
-
-func bring(v: int, s: int) -> void:
-	await pull(card_px(mine(v)), slot_px(0, s) - game.lift())
-
-
-func push(b: Plate) -> void:
-	await tap(b.position + b.size * 0.5)
+## Mostra uma carta da mao dela.
+func expose(i: int) -> void:
+	var card: CardData = game.engine.state.players[1].hand[i]
+	card.revealed = true
+	var c: Card = game.foe_hand[i]
+	c.id = card.id
+	c.become(card.label())
+	c.revealed = true
+	c.conceal(false)

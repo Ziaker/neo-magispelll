@@ -9,6 +9,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Lembrar o que já foi escolhido.** Ao refazer um efeito, dizer em uma linha qual magia é, o que já valia e o que acontece com o anterior.
 - **Aprovou, vai para o `master` na hora (29/12/2026):** a aprovação dele já é a ordem de juntar e enviar. Não perguntar, não esperar outra ordem, não deixar no ramo.
 - **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
+- **O que já está decidido se faz (30/12/2026):** ele se irritou ao ser perguntado se podia seguir com o Tutorial, que já tinha aprovado. Se a decisão está no GDD, é só fazer; perguntar apenas o que falta decidir.
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
 - Respostas curtas, sem jargão.
 - **Ele fala com uma conversa só (28/12/2026).** Nas outras sessões ele apenas assiste aos vídeos e escolhe o visual. Instruir, testar, responder e juntar é trabalho da conversa principal; decisão que só ele pode tomar é levada a ela, uma por vez.
