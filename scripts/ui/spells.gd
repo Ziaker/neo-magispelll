@@ -219,13 +219,14 @@ func _put(c: Card, side: int, i: int) -> void:
 
 func _draw() -> void:
 	_begin()
+	var r := 27.0 * (1.45 + 0.20 * sin(_acc * 9.0) if game.sure else 1.0)   # na pergunta do Pronto elas se mostram
 	if _k == 0.0 and not game._fighting and game.keywords._open == null and not game.reading():
 		for c: Card in game.hand:
 			if hot.has(c.id) and not game._held.has(c) and not game._deals.has(c) and c != game.dragging and not c in game.marked:
-				_star(game.ties.on_card(c, Vector2(0.27, 0.57)), 27.0)
+				_star(game.ties.on_card(c, Vector2(0.27, 0.57)), r)
 		var joker: Card = game.monsters[0]
 		if joker != null and mine.M.ready and not game._held.has(joker) and game.summon != joker:
-			_star(game.rig.unproject_position(Arena.monster_pos(0)) + Vector2(74, -52), 27.0)
+			_star(game.rig.unproject_position(Arena.monster_pos(0)) + Vector2(74, -52), r)
 	if not _idx.is_empty():
 		_drawn = _finish()
 		draw_mesh(_drawn, null)

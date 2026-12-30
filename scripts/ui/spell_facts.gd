@@ -82,6 +82,15 @@ func _any(options: Array[Dictionary], action: Dictionary) -> bool:
 	return options.any(func(o: Dictionary) -> bool: return game.engine.check(o.merged(action).merged({"player": 0})) == "")
 
 
+## O que ainda da para usar agora: os nomes das magias da mao, do Monstro na zona e da Magia Numeral.
+func unused() -> Array[String]:
+	var out: Array[String] = []
+	for key: String in KEYS:
+		if state(key).ready:
+			out.append(spell(0, key))
+	return out
+
+
 ## As cartas da sua mao que servem de magia agora.
 func usable(card: CardData) -> bool:
 	return card != null and card.is_magic() and _any(rules(0).magic_options(game.engine, 0, card), {"type": "magic", "card": card.id})

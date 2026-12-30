@@ -26,6 +26,7 @@ const PANEL_FIGHT := 250.0       ## no golpe ele e a mao descem para dar palco
 const TOAST_TABLE := 0.44        ## no meio da mesa (fracao da altura), sem tapar o rosto da Besta
 const TOAST_LOW := 0.655         ## abaixo dos seus slots, quando e para tocar num deles
 const SAVE := "user://opcoes.cfg"
+const TWICE := 0.40              ## dois toques na mesma carta do campo, com menos que isto entre eles, a devolvem
 const END_AFTER := 0.30          ## da batida que tira a ultima vida ate a mesa comecar a se erguer
 
 var view := View.TILTED
@@ -140,6 +141,9 @@ var chosen_card: Card            ## e qual deles, quando ha mais de um no slot
 var swapping := -1               ## slot que espera a carta da mao que vai tomar o lugar
 var grave: Array[Card] = []
 var foe_mago := false            ## teste: o oponente joga com as magias do Mago, e voce com as da Besta
+var asks := false                ## sair da Estrategia com magia ou Monstro por usar pede um segundo toque; os roteiros nao perguntam
+var sure := false                ## o Pronto espera esse segundo toque
+var _opened := 0.0               ## quando os botoes da carta tocada se abriram
 var script_ranks := {}           ## roteiro de gravacao: "hand" fixa a mao, "picks" os slots da Besta, "hold" a impede de jogar
 
 var ui := CanvasLayer.new()
@@ -283,6 +287,7 @@ func _ready() -> void:
 	_interface(not args.has("demo") and lesson == 0)
 	add_child(casting.setup(self))
 	tabletop.speaks = by_hand and lesson == 0
+	asks = tabletop.speaks
 	add_child(tabletop.setup(self))
 	casting.dress()
 	_arrange()
@@ -2777,6 +2782,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## O arraste e lido antes da interface: os botoes no caminho engoliriam o movimento.
 func _input(e: InputEvent) -> void:
+	if sure and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and not b_ready.get_global_rect().has_point(e.position):
+		_ask(false)  # tocar em outro lugar desiste
 	if ties.takes(e):
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion and pointer_down:
@@ -3056,6 +3063,9 @@ func _try_place(c: Card, s: int, flick := Vector2.ZERO) -> void:
 ## Tocar numa carta sua da mesa abre os botoes dela. Revelada ou modificada, ela ja nao sai dali.
 func _touch_field(p: Vector2) -> void:
 	var was := chosen_card
+	if was != null and _time - _opened < TWICE and _over(was, p):
+		_take_back()
+		return
 	_close_choice()
 	if engine.state.phase != MatchState.Phase.STRATEGY:
 		return
@@ -3066,14 +3076,18 @@ func _touch_field(p: Vector2) -> void:
 			for c: Card in stack:
 				if c == null or not c.is_in_group("field") or was == c:
 					continue
-				var at := c.global_transform.affine_inverse() * _table_at(p)
-				if absf(at.x) > Card.W * 0.5 or absf(at.y) > Card.H * 0.5:
+				if not _over(c, p):
 					continue
 				if engine.check(_undo(s, sideways, c)) != "":
 					keywords.after(c, _say.bind("Essa carta não sai mais daí", -1, 0.9))
 					return
 				_open_choice(s, sideways, c)
 				return
+
+
+func _over(c: Card, p: Vector2) -> bool:
+	var at := c.global_transform.affine_inverse() * _table_at(p)
+	return absf(at.x) <= Card.W * 0.5 and absf(at.y) <= Card.H * 0.5
 
 
 func _undo(s: int, sideways: bool, c: Card = null) -> Dictionary:
@@ -3083,6 +3097,7 @@ func _undo(s: int, sideways: bool, c: Card = null) -> Dictionary:
 
 
 func _open_choice(s: int, sideways: bool, c: Card = null) -> void:
+	_opened = _time
 	chosen = s
 	chosen_extra = sideways
 	chosen_card = c if c != null else (extra if sideways else field)[0][s]
@@ -3233,7 +3248,9 @@ func _update_ready() -> void:
 	var fight := _waiting()
 	var buying := phase == Phase.DRAW and engine.state.phase == MatchState.Phase.DRAW
 	b_ready.enabled = not numeral.busy and (_flying == 0 and _spell == null and (fight or buying) or phase == Phase.STRATEGY and _flying == 0 and engine.state.phase == MatchState.Phase.STRATEGY)
-	b_ready.text = "Lutar" if fight else "Esperando" if (phase == Phase.STRATEGY or buying) and engine.state.players[0].ready else "Pronto"
+	if sure and (phase != Phase.STRATEGY or engine.state.phase != MatchState.Phase.STRATEGY or engine.state.players[0].ready):
+		_ask(false)
+	b_ready.text = Pause.SURE if sure else "Lutar" if fight else "Esperando" if (phase == Phase.STRATEGY or buying) and engine.state.players[0].ready else "Pronto"
 	b_toss.visible = buying and not marked.is_empty() and not glossary.visible
 	b_toss.enabled = _spell == null
 
@@ -3582,10 +3599,27 @@ func _on_ready() -> void:
 	selected = null
 	_close_choice()
 	arena.clear_marks()
+	if asks and not sure and not engine.state.players[0].ready:
+		var left := spells.facts.unused()
+		if not left.is_empty():
+			_ask(true)
+			_say(Lang.say("Ainda dá para usar: %s") % Lang.say(left[0]) if left.size() == 1 else Lang.say("Ainda dá para usar %d magias") % left.size(), 0, 2.4)
+			return
 	engine.apply({"type": "ready", "player": 0, "value": not engine.state.players[0].ready})
 	fx.sfx("ui-ready" if engine.state.players[0].ready else "ui-tap", 1.0, -3.0)
 	_update_ready()
 	_advance()
+
+
+## O Pronto vira pergunta: tocar de novo confirma, tocar em outro lugar desiste. Avisa, nao bloqueia.
+func _ask(on: bool) -> void:
+	sure = on
+	b_ready.color = Kit.hot(0, 0.65) if on else Kit.ACCENT[0]
+	if on:
+		fx.sfx("ui-tap", 1.0, -3.0)
+	elif phase == Phase.STRATEGY:
+		toast.visible = false
+	_update_ready()
 
 
 ## Com os dois prontos, as regras ja sairam da Estrategia, e a tela vai atras.

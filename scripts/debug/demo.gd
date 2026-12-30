@@ -72,6 +72,7 @@ extends CanvasLayer
 ## demo=cemiterio cartas=24          o Cemiterio aberto; as opcoes estao em magias/ensaio_consulta.gd
 ## demo=registro                    o registro das jogadas, 3 linhas que abrem a folha inteira; veja magias/ensaio_consulta.gd
 ## demo=ajuda onde=titulo|escolha|pausa   as Regras e as fichas dos personagens, abertas de cada lugar; veja magias/ensaio_ajuda.gd
+## demo=certeza voce=0..3           o aviso do Pronto na Estrategia e os dois toques que devolvem a carta; veja magias/ensaio_certeza.gd
 ## demo=tutorial opcao=1..3         as aulas do Tutorial, tocadas pelo dedo: 1 = Mao na mao, 2 = Assistir, 3 = Desafios; veja magias/ensaio_tutorial.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
 ## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
@@ -102,7 +103,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if args["demo"] != "maratona":
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "erros", "toque", "fim"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "certeza", "erros", "toque", "fim"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2719,6 +2720,15 @@ func config() -> void:
 ## As telas de Regras e das fichas dos personagens.
 func ajuda() -> void:
 	var it: Node = load("res://scripts/debug/magias/ensaio_ajuda.gd").new()
+	add_child(it)
+	await it.run(self)
+
+
+## O aviso antes de sair da Estrategia, e os dois toques no campo.
+func certeza() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var it: Node = load("res://scripts/debug/magias/ensaio_certeza.gd").new()
 	add_child(it)
 	await it.run(self)
 

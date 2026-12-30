@@ -103,6 +103,7 @@ const EN := {
 	"Reaja com %s!": "React with %s!", "O oponente pode reagir": "The opponent may react",
 	"Empate": "Tie", "%s vence: %d a %d": "%s wins: %d to %d", "%s vence o duelo!": "%s wins the duel!", "%s perde 1 vida": "%s loses 1 life",
 	"Esperar": "Wait", "Pular": "Skip",
+	"Ainda dá para usar: %s": "You can still use: %s", "Ainda dá para usar %d magias": "You can still use %d spells",
 	# o toque de cada magia
 	"Só na Compra": "Only in Draw", "Só na Estratégia": "Only in Strategy", "Só no Combate": "Only in Combat",
 	"Falta uma carta oculta de cada lado": "Each side needs a hidden card",

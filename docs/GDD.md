@@ -507,7 +507,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - **Inspeção:** segurar uma carta do campo por 1,5 s abre a carta ampliada com cada efeito explicado e pausa o jogo. Não vale para cartas ocultas da IA.
 - Log de ações filtrável, usando os nomes dos personagens.
 - Informação oculta nunca vaza, nem no log.
-- Aviso antes de sair da Estratégia com magia ou Monstro ainda disponível. Avisa, não bloqueia.
+- Aviso antes de sair da Estratégia com magia ou Monstro ainda disponível. Avisa, não bloqueia. **No jogo desde 30/12/2026:** o primeiro toque em Pronto vira "Certeza?", como na pausa, e diz o que ainda dá para usar; as estrelas dessas magias crescem. Tocar de novo confirma, tocar em outro lugar desiste. Conta J, Q e K da mão, o Monstro já na zona e a Magia Numeral, só se servirem naquela hora. Desmarcar o Pronto não pergunta (`demo=certeza`).
 
 ### 12.5 Controles aprovados
 
@@ -518,7 +518,7 @@ Abertura → Início → Configuração → Personagens → Resumo → Partida.
 - **Anjo:** o J e o K são arrastados para a mesa. Um toque no J só o marca para o descarte.
 - **Mosqueteiro:** no Q, toque nele, marque até 3 cartas suas e os alvos do oponente, e toque em **Atirar**.
 - Arrastar um Ás sobre uma carta transforma; arrastar uma numeral sobre outra funde.
-- Dois toques no Coringa da mão o posicionam; dois toques em um slot desfazem o posicionamento.
+- Dois toques no Coringa da mão o posicionam; dois toques em um slot desfazem o posicionamento (dois toques rápidos na mesma carta do campo; no reforço, só ele volta).
 - Nenhuma ação é aceita enquanto o anúncio de troca de fase está na tela.
 
 ---
@@ -591,6 +591,7 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 29/12/2026 | **Sons do fim da partida:** a tela de fim toca a vitória e a derrota aprovadas na Fase 3 de sons (Fita Lo-Fi). O som cai quando a mesa trava e a palavra começa a ser escrita, e não no golpe; a tela não tem sons de carta (pedidos do criador, 28/12/2026). Os três pares feitos antes disso (Sinos, Alaúde e Trompas) foram descartados. |
 | 29/12/2026 | **O fim chega mais cedo** (pedido do criador): a palavra e o som vêm cerca de 0,9 s depois da batida que tira a última vida, e não mais perto de 3 s. A mesa já se ergue enquanto o golpe se desfaz, sem limpar o campo carta por carta. Na vitória com o Estilhaço leva mais 0,25 s, para o rosto dele só voltar depois que os cacos caem. |
 | 30/12/2026 | **Por onde se abrem as Regras e as fichas:** no título, uma terceira carta na mão ("Livro no canto" foi descartado); na escolha de personagem, um livrinho em cada carta ("Botão Fichas" e "Segurar a carta" foram descartados); na partida, duas placas novas na pausa ("Glossário vira Ajuda" foi descartado). |
+| 30/12/2026 | **Evitar erro, feito direto, sem protótipo** (pedido do criador): o aviso do Pronto na Estratégia e os dois toques que devolvem a carta. O comportamento está em 12.4 e 12.5. |
 | 23/12/2026 | **Todo efeito funciona nas duas direções:** quando você o usa contra o oponente e quando o oponente o usa contra você. Vale para todas as animações, as que já existem e as próximas. |
 | 23/12/2026 | **Efeitos contidos:** sem exagero de faíscas, brilho ou tremor. |
 | 23/12/2026 | **Anúncio de magias = Voz:** o nome sai letra por letra e se forma em arco sobre a carta; o tempo de pausa ou de reação vai apagando as letras. |
