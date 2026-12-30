@@ -7,10 +7,15 @@ const MID := Vector2(540, 850)
 const WIDE := 262.0
 const R := 262.0
 const RAKES := [1.00, 1.13, 1.27, 1.41, 1.55, 1.68]
+const SCORE := [["garrada", 0.12], ["corta", 0.34], ["cospe", 0.54], ["choque", 0.97], ["golpe0", 1.03], ["golpe1", 1.16], ["golpe2", 1.30], ["golpe3", 1.44], ["golpe4", 1.58], ["golpe5", 1.71], ["solta", 1.82], ["bate", 2.32]]
 
 
 func plan() -> String:
 	return "briga"
+
+
+func score() -> Array:
+	return SCORE
 
 
 func act() -> void:
@@ -19,15 +24,12 @@ func act() -> void:
 	var s1 := piece("S1")
 	rake(a + Vector2(260, -330), a + Vector2(-330, 360), Vector2(70, 60), depth(_home_spell.origin), s1[0], s1[2], 86.0, 40.0)
 	if once("rasga", 0.12):
-		fx.sfx("card-shatter", 0.75, -4.0)
-		fx.sfx("besta-k", 1.1, -9.0)
 		rig.shake(0.045, 0.14)
 		motes(_home_spell.origin, 14, 150.0, -rig.goal.basis.x, ABOVE)
 	var s2 := piece("S2")
 	var q := px(pit())
 	rake(q + Vector2(-200, -170), q + Vector2(170, 190), Vector2(-40, 30), depth(pit()), s2[0], s2[2], 50.0, 26.0)
 	if once("acorda", 0.34):
-		fx.sfx("card-shatter", 1.0, -6.0)
 		rig.shake(0.03, 0.10)
 		motes(pit(), 8, 90.0, Vector3.UP, ABOVE)
 	spikes(pit(), 150.0, t - 0.35, 11, 3)
@@ -58,7 +60,6 @@ func meet() -> void:
 		follow(before, fresh, n[2], 31)
 	if t >= 0.40:
 		if once("sobe", 0.40):
-			fx.sfx("card-flip", 0.9, -4.0)
 			motes(den(), 7, 100.0, Vector3.UP, ABOVE)
 		prey.front = ABOVE - 0.7
 		prey.revealed = true
@@ -74,8 +75,6 @@ func meet() -> void:
 func brawl() -> void:
 	var w := piece("W")
 	if once("choque", 0.97):
-		fx.sfx("card-shatter", 0.7, -2.0)
-		fx.sfx("besta-k", 1.0, -5.0)
 		rig.shake(0.06, 0.18)
 		fx.burst(stage(MID, 100).origin, wide(300.0, depth(stage(MID, 100).origin)), Kit.hot(side, 0.8), 0.16, false, 13.0, ABOVE)
 	spikes(stage(MID, 100).origin, 330.0, t - 0.97, 15, 7, ABOVE)
@@ -118,7 +117,6 @@ func brawl() -> void:
 		var side_ := way.orthogonal() * (70.0 if i % 2 == 0 else -70.0)
 		rake(MID - way * 330.0, MID + way * 420.0, side_, deep - 0.2, ramp(at + 0.07, at + 0.24), ramp(at, at + 0.09), 74.0, 40.0, ABOVE)
 		if once("garra%d" % i, at + 0.03):
-			fx.sfx("card-shatter", 0.85 + 0.12 * (i % 3), -7.0)
 			rig.shake(0.022, 0.07)
 			motes(spot(MID + way * r * 0.8, deep), 5, 120.0, rig.goal.basis.x * way.x - rig.goal.basis.y * way.y, ABOVE)
 
@@ -132,8 +130,6 @@ func leave() -> void:
 	if once("acaba", 1.82):
 		fx.scratch(prey, Kit.hot(side, 0.5))
 		fresh.tween_param("flash", 0.9, 0.0, 0.18)
-		fx.sfx("card-shatter", 0.65, -2.0)
-		fx.sfx("besta-k", 0.8, -6.0)
 		rig.shake(0.06, 0.16)
 		fx.burst(mid.origin, wide(320.0, depth(mid.origin)), Kit.hot(side, 0.8), 0.16, false, 13.0, ABOVE - 1.0)
 		motes(mid.origin, 14, 220.0, rig.goal.basis.y, ABOVE)

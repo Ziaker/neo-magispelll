@@ -3,9 +3,15 @@ extends Swap
 ## Troca Predatória, Emboscada: o Q mergulha no Cemitério com a numeral, e quatro garras correm por baixo da mesa até a
 ## presa. A mesa se abre, as garras se fecham sobre ela e a puxam para o buraco; a numeral salta dele, de costas, e o tapa ao cair.
 
+const SCORE := [["corta", 0.16], ["mergulha", 0.38], ["cava", 0.62], ["abre", 1.36], ["prende", 1.62], ["salta", 1.97], ["cospe", 2.03], ["bate", 2.46]]
+
 
 func plan() -> String:
 	return "emboscada"
+
+
+func score() -> Array:
+	return SCORE
 
 
 func act() -> void:
@@ -40,8 +46,6 @@ func dive() -> void:
 		spell.visible = false
 		spell.param("sunk", 0.0)
 	if once("mergulha", 0.38):
-		fx.sfx("card-shatter", 0.8, -5.0)
-		fx.sfx("besta-k", 0.9, -9.0)
 		rig.shake(0.04, 0.12)
 		motes(pit(), 10, 110.0, Vector3.UP, ABOVE)
 	spikes(pit(), 150.0, t - 0.38, 11, 3)
@@ -64,10 +68,6 @@ func hunt() -> void:
 	var f := piece("F")
 	if t < 0.62 or t > 1.75:
 		return
-	if once("corre", 0.62):
-		fx.sfx("card-shatter", 0.6, -8.0)
-	if once("rosna", 0.84):
-		fx.sfx("besta-k", 0.6, -12.0)
 	var head := clampf(f[2], 0.0, 1.0)
 	for i in 4:
 		var k := i - 1.5
@@ -123,13 +123,10 @@ func grab() -> void:
 	elif t < 2.03:
 		prey.visible = false
 	if once("abre", 1.36):
-		fx.sfx("card-shatter", 0.7, -3.0)
-		fx.sfx("besta-k", 1.0, -6.0)
 		rig.shake(0.05, 0.16)
 		fx.ring(den() + Vector3.UP * 0.03, 1.5, Kit.hot(side, 0.25), 0.36, true, 0.35, 0.95, {"width": 0.06})
 		motes(den(), 12, 150.0, Vector3.UP, 9.0)
 	if once("fecha", 1.62):
-		fx.sfx("card-shatter", 1.2, -5.0)
 		rig.shake(0.035, 0.10)
 	spikes(den(), 220.0, t - 1.37, 13, 6, 6.0)
 
@@ -144,8 +141,6 @@ func erupt() -> void:
 		fresh.visible = true
 		fresh.front = 8.5
 		fresh.tween_param("flash", 0.9, 0.0, 0.18)
-		fx.sfx("card-flip", 0.75, -2.0)
-		fx.sfx("card-shatter", 0.9, -5.0)
 		rig.shake(0.05, 0.14)
 		motes(den(), 14, 170.0, Vector3.UP, ABOVE)
 	var w := card_px(den(), 1.0)
@@ -175,7 +170,6 @@ func spit() -> void:
 		prey.param("bend", 0.0)
 		prey.param("glow", 0.0)
 		prey.revealed = true
-		fx.sfx("card-shatter", 1.1, -8.0)
 	prey.front = 8.0
 	prey.param("sunk", 1.0 if o[2] < 0.06 else 0.0)
 	var low := Transform3D(pile().basis * Basis.from_scale(Vector3.ONE * 0.6), pit())

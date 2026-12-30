@@ -1,7 +1,8 @@
 """Fase 4 de sons, magias da Besta. Tudo é sintetizado aqui, sem pacote de sons.
 
   j   Recuperação Selvagem (Rasgo), no timbre Fita Mordida: rasga, cova, corre, sobe, fecha. Aprovado em 29/12/2026.
-  q   Troca Predatória, no timbre Garras no Ar. Pele: garrada, corta, engole, dentro0 a 2, solta, bate. Escolhido em 29/12/2026.
+  q   Troca Predatória, no timbre Garras no Ar. Pele: garrada, corta, engole, dentro0 a 2, solta, bate.
+      Emboscada e Briga: q_outros. Aprovados em 29/12/2026.
 
 python gera_magias_besta.py PASTA   ->  PASTA/<momento>.wav, em 48 kHz estéreo
 """
@@ -229,6 +230,31 @@ def q():
     yield "bate", *air(even(sos(pink(len(t)), "band", [250, 3200])) * np.exp(-t / .022) + .6 * body(t, 84, 60, .015, .045, .002), 0, -16, .2, .1)
 
 
+def q_outros():
+    # Emboscada (o salto usa "corta"; a batida, "bate")
+    x = even(whoosh(T(.40), 2600, 520, .12, 1.7))
+    yield "mergulha", *air(x + .45 * thud(x, .12, 70, 60, .03, .09), .12, -16)
+    x = np.zeros(len(T(.80)) + int(.2 * SR))  # as garras correm por baixo da mesa, cada vez mais perto
+    for i, at in enumerate([0, .17, .32, .45, .56]):
+        w = whoosh(T(.24 + .02 * i), 240 + 70 * i, 700 + 330 * i, .09, 1.5) * (.34 + .165 * i)
+        k = int(at * SR)
+        x[k:k + len(w)] += w
+    yield "cava", air(even(x), 0, -19)[0], 0  # começa junto com a corrida
+    x = four(.46, 360, 2900, .13, .022, 1.4)
+    yield "abre", *air(x + .5 * thud(x, .13, 62, 70, .03, .11), .13, -14)
+    x = four(.26, 2600, 620, .07, .008, 1.7)
+    yield "prende", *air(x + .55 * thud(x, .07, 84, 70, .02, .06), .07, -15)
+    x = even(whoosh(T(.40), 420, 3400, .13, 1.7))
+    yield "salta", *air(x + .4 * thud(x, .13, 78, 50, .03, .08), .13, -15)
+    yield "cospe", *air(even(whoosh(T(.24), 700, 2600, .08, 2.)), .08, -21)
+    # Briga (abre com "garrada" e "corta"; as duas saltam com "cospe"; acaba com "solta" e "bate")
+    x = four(.42, 420, 2900, .12, .01, 1.4)
+    yield "choque", *air(x + .7 * thud(x, .12, 58, 80, .03, .12), .12, -13.5)
+    for i, (a, b) in enumerate([(700, 2700), (520, 2000), (900, 3500), (600, 2300), (800, 3000), (480, 2500)]):
+        x = even(whoosh(T(.19), a, b, .06, 1.9))
+        yield f"golpe{i}", *air(x + .25 * thud(x, .06, 90 + 6 * i, 40, .02, .04), .06, -17.5 + .4 * i, .3, .14)
+
+
 def main():
     global rng
     out = Path(sys.argv[1])
@@ -236,10 +262,11 @@ def main():
     rng = np.random.default_rng(20261229)
     for part, x, db, wet in j():
         sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
-    rng = np.random.default_rng(20261229)
-    for part, y, lead in q():
-        sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")
-        print(f'"{part}": {lead:.3f},')  # Swap.LEAD
+    for seed, spell in [(20261229, q), (41, q_outros)]:
+        rng = np.random.default_rng(seed)
+        for part, y, lead in spell():
+            sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")
+            print(f'"{part}": {lead:.3f},')  # Swap.LEAD
 
 
 if __name__ == "__main__":
