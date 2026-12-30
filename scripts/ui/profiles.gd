@@ -82,13 +82,13 @@ func tapped(p: Vector2) -> void:
 
 func live(delta: float) -> void:
 	fresh = minf(1.0, fresh + delta / 0.4)
-	figures[at].place(Vector2(vs.x * 0.5, 580), 430.0)
+	var read := smoothstep(0.0, 1.0, up.max())   # com uma carta aberta ele encolhe: a boca da Besta, escancarada, taparia o nome
+	figures[at].place(Vector2(vs.x * 0.5, lerpf(580.0, 510.0, read)), lerpf(430.0, 330.0, read))
 	for k in 5:
 		up[k] = move_toward(up[k], 1.0 if k == card else 0.0, delta / 0.30)
 		var e := smoothstep(0.0, 1.0, up[k])
 		var rise := smoothstep(0.0, 1.0, clampf(minf(seen, fresh) * 1.6 - k * 0.12, 0.0, 1.0))
-		var px := _home(k) + Vector2(0, 700.0 * (1.0 - rise))
-		px = px.lerp(Vector2(200, 1210), e)
+		var px := _home(k).lerp(Vector2(200, 1210), e) + Vector2(0, lerpf(700.0, 1100.0, e) * (1.0 - rise))
 		var wide := lerpf(212.0, 290.0, e)
 		var turn := Basis(Vector3.BACK, lerpf(-(k - 2.0) * 0.07, 0.04, e))
 		var c := cards[k]

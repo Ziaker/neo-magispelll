@@ -61,7 +61,7 @@ func _ready() -> void:
 	for c: Control in [catcher, frame, _veil]:
 		_layer.add_child(c)
 	frame.add_child(page)
-	_veil.color = Color(Kit.VOID, 0.0)
+	_veil.color = Color8(6, 6, 6, 0)   # o vazio como a camera o mostra: a cor crua sairia mais clara
 	back = plate("Voltar", Rect2(), 60)
 	back.pressed.connect(leave)
 	frame.visible = false
