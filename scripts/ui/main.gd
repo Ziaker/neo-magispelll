@@ -517,6 +517,8 @@ func _interface(playable: bool) -> void:
 
 ## A carta arrastada, recem-lancada ou que volta para a mao passa por cima do seu painel: ele se abre no contorno dela.
 func _open_panel() -> void:
+	if not is_inside_tree():
+		return   # a cena esta recomecando
 	_coming_back = _coming_back.filter(func(c): return is_instance_valid(c) and c in hand and c != dragging and c.position.distance_to(_hand_xf(hand.find(c)).origin) > 0.05)
 	var over := _coming_back.slice(-2)
 	over.append_array(_deals.keys().filter(func(c): return is_instance_valid(c) and c.side == 0))

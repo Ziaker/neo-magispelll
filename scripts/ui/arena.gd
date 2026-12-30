@@ -190,6 +190,8 @@ func _heave_under(c: Card) -> float:
 ## Ultimo passo antes do desenho: mesa e cartas usam a mesma onda, no mesmo quadro. Cartas empilhadas
 ## sobem o mesmo tanto.
 func _settle() -> void:
+	if not is_inside_tree():
+		return   # a cena esta recomecando
 	var moving := false
 	for w in _waves:
 		moving = moving or w.w > 0.001
