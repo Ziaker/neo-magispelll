@@ -3,6 +3,7 @@
   j   Recuperação Selvagem (Rasgo), no timbre Fita Mordida: rasga, cova, corre, sobe, fecha. Aprovado em 29/12/2026.
   q   Troca Predatória, no timbre Garras no Ar. Pele: garrada, corta, engole, dentro0 a 2, solta, bate.
       Emboscada e Briga: q_outros. Aprovados em 29/12/2026.
+  k   Roubo Brutal (Naco), no timbre Pedra: risca, agarra, puxa0 e 1, arranca, gira, crava. Aprovado em 29/12/2026.
 
 python gera_magias_besta.py PASTA   ->  PASTA/<momento>.wav, em 48 kHz estéreo
 """
@@ -255,6 +256,44 @@ def q_outros():
         yield f"golpe{i}", *air(x + .25 * thud(x, .06, 90 + 6 * i, 40, .02, .04), .06, -17.5 + .4 * i, .3, .14)
 
 
+# ------------------------------------------------- Roubo Brutal (Naco), "Pedra"
+
+def grind(t, f0, f1, env, q=.9, rough=.6):
+    """Pedra raspando em pedra: grave, densa, áspera sem degrau."""
+    m = len(t)
+    f = smooth(t, [(0, f0), (t[-1], f1)])
+    e = smooth(t, env)
+    return even((glide(pink(m), f, q) + .55 * glide(pink(m), f * 2.7, 1.3) + .25 * glide(pink(m), f * 6, 1.5)) * alive(m, 38, rough) * np.maximum(e, 0))
+
+
+def debris(t, at, dec, lo, hi):
+    """O estouro da batida, no instante "at"."""
+    k = np.maximum(t - at, 0)
+    return even(sos(pink(len(t)), "band", [lo, hi]) * np.exp(-k / dec) * (t >= at) * (1 - np.exp(-k / .002)))
+
+
+def k():
+    # abre com "garrada"
+    t = T(.50)
+    x = grind(t, 260, 520, [(0, 0), (.05, .6), (.30, .8), (.40, 1), (.50, 0)]) + .5 * even(whoosh(t, 700, 2600, .36, 1.5))
+    yield "risca", air(even(x), 0, -18)[0], 0  # começa junto com o corte
+    x = four(.24, 1500, 700, .07, .008, 1.6)
+    yield "agarra", *air(x + .6 * thud(x, .07, 90, 50, .02, .05), .07, -19)
+    for i in (0, 1):
+        t = T(.24)
+        yield f"puxa{i}", *air(grind(t, 220 + 60 * i, 420 + 130 * i, [(0, 0), (.05, 1), (.12, .5), (.24, 0)]) + .8 * thud(t, .05, 70 + 8 * i, 50, .02, .07), .05, -19 + 2 * i)
+    t = T(.80)
+    x = four(.70, 320, 2600, .15, .02, 1.3)
+    x = np.concatenate([x, np.zeros(max(0, len(t) - len(x)))])[:len(t)]
+    x = x + 1.1 * grind(t, 520, 150, [(0, 0), (.12, .5), (.16, 1), (.34, .5), (.80, 0)]) + .8 * thud(t, .15, 46, 90, .04, .18)
+    yield "arranca", *air(x, .15, -14.5, .4, .3)
+    t = T(.56)
+    yield "gira", *air(even(whoosh(t, 260, 1300, .20, 1.3)) + .35 * grind(t, 180, 240, [(0, 0), (.2, 1), (.56, 0)]), .20, -19)
+    t = T(.75)
+    x = 1.2 * debris(t, .02, .035, 180, 3000) + 1.1 * thud(t, .02, 48, 120, .025, .17) + .8 * grind(t, 380, 130, [(0, 0), (.02, 1), (.18, .45), (.75, 0)])
+    yield "crava", *air(x, .02, -10, .35, .3)
+
+
 def main():
     global rng
     out = Path(sys.argv[1])
@@ -262,7 +301,7 @@ def main():
     rng = np.random.default_rng(20261229)
     for part, x, db, wet in j():
         sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
-    for seed, spell in [(20261229, q), (41, q_outros)]:
+    for seed, spell in [(20261229, q), (41, q_outros), (29, k)]:
         rng = np.random.default_rng(seed)
         for part, y, lead in spell():
             sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")

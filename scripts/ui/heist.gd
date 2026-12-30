@@ -12,6 +12,7 @@ const NECK := 0.13                     ## meia espessura da ponte, quando as car
 const THICK := 0.46
 const RIP := 0.98
 const SLAM := 2.02
+const SCORE := [["garrada", 0.12], ["risca", 0.24], ["agarra", 0.66], ["puxa0", 0.76], ["puxa1", 0.91], ["arranca", RIP], ["gira", 1.42], ["crava", SLAM]]
 const SLAB := ABOVE - 3.0              ## o pedaço, atrás das cartas dele
 
 var mine: Card                         ## a de quem usa
@@ -81,14 +82,16 @@ func _tear_line(a: Vector3, z: float) -> void:
 		_rim.append(-p)
 
 
+func score() -> Array:
+	return SCORE
+
+
 func act() -> void:
 	strips()
 	var a := px(_home_spell.origin)
 	var s1 := piece("S1")
 	rake(a + Vector2(260, -330), a + Vector2(-330, 360), Vector2(70, 60), depth(_home_spell.origin), s1[0], s1[2], 86.0, 40.0)
 	if once("rasga", 0.12):
-		fx.sfx("card-shatter", 0.75, -4.0)
-		fx.sfx("besta-k", 1.1, -9.0)
 		rig.shake(0.045, 0.14)
 		motes(_home_spell.origin, 14, 150.0, -rig.goal.basis.x, ABOVE)
 	carve()
@@ -115,9 +118,6 @@ func carve() -> void:
 	var n := _rim.size()
 	var gone := ramp(SLAM + 0.10, SLAM + 0.62)
 	var start := roundi(0.5 * HALF_W * 2.0 / 0.17)
-	if once("corta", 0.24):
-		fx.sfx("card-shatter", 0.6, -5.0)
-		fx.sfx("besta-k", 0.8, -11.0)
 	for way: int in [1, -1]:
 		var path := func(u: float) -> Vector3:
 			var f := u * n * 0.5
@@ -255,8 +255,6 @@ func ride(xf: Transform3D) -> void:
 				line.append(spot(c0 + Vector2.from_angle(ang) * long * (0.94 + 0.07 * (i % 2)), depth(xf.origin) + 0.2))
 			ribbon(line, 11.0 * spin_, ink(0.4), SLAB - 0.5, false, true)
 	if once("arranca", RIP):
-		fx.sfx("card-shatter", 0.55, 0.0)
-		fx.sfx("besta-k", 0.8, -4.0)
 		rig.shake(0.06, 0.20)
 		fx.burst(_hub + Vector3.UP * 0.05, wide(240.0, depth(_hub)), Kit.hot(side, 0.8), 0.16, false, 13.0, SLAB - 1.0)
 		for i in range(0, _rim.size(), 3):
@@ -265,11 +263,8 @@ func ride(xf: Transform3D) -> void:
 			for c: Card in lane:
 				if c != null and c != mine and c != theirs and c.is_in_group("field"):
 					c.hop(0.16, 0.30, 0.02 * c.global_position.distance_to(_hub), 0.18)
-	if once("gira", 1.32):
-		fx.sfx("card-flip", 0.6, -2.0)
 	for at: float in [0.76, 0.91]:  # os dois puxões
 		if once("puxa%.2f" % at, at):
-			fx.sfx("card-shatter", 0.8 if at < 0.8 else 0.7, -8.0)
 			rig.shake(0.022 if at < 0.8 else 0.032, 0.10)
 			for i in range(0, _rim.size(), 6):
 				motes(ground(_rim[i]), 2, 90.0, Vector3.UP, ABOVE)
@@ -346,9 +341,6 @@ func crash() -> void:
 			c.lie_down(c.global_position.y)
 			c.hop(0.10, 0.22)
 			game._held.erase(c)
-		fx.sfx("card-play", 0.55, 0.0)
-		fx.sfx("card-shatter", 0.6, -2.0)
-		fx.sfx("besta-k", 0.9, -5.0)
 		rig.shake(0.065, 0.22)
 		fx.ring(_hub + Vector3.UP * 0.04, 3.2, Kit.hot(side, 0.3), 0.42, true, 0.30, 0.95, {"width": 0.07})
 		for i in range(0, _rim.size(), 4):
