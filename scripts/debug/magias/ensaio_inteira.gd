@@ -272,6 +272,7 @@ func spell(a: Dictionary) -> void:
 		await tap(game.rig.unproject_position(Arena.monster_pos(0)))
 		await demo.wait(0.5)
 		var goal: Card = game._lying(0, int(a.target))
+		print("M: invocado=%s lit=%s alvo=%s debaixo=%s regra=%s" % [game.summon, game._lit.keys().map(func(c: Card) -> String: return "%d/%d" % [c.side, game.field[c.side].find(c)]), goal, game._under(_mark(goal)) if goal != null else null, game.engine.check(a)])
 		await tap(_mark(goal) if goal != null else slot(0, int(a.slot)))
 	else:
 		var magic := mine(int(a.card))
@@ -294,8 +295,12 @@ func spell(a: Dictionary) -> void:
 				if six.book != null and six.b_go.visible:
 					await push(six.b_go)
 			"bq":
-				await tap(_mark(game.field[int(a.target_player)][int(a.slot)]))
+				var want: Card = game.field[int(a.target_player)][int(a.slot)]
+				var how := "magia=%s lit=%s alvo=%s debaixo=%s regra=%s" % [six.card, six._lit.keys().map(func(c: Card) -> String: return "%d/%d" % [c.side, game.field[c.side].find(c)]), want, game._under(_mark(want)), game.engine.check(a)]
+				await tap(_mark(want))
 				await demo.wait(0.8)
+				if six.book == null:
+					print("Q: ", how, " depois=", game.engine.check(a), " spell=", game._spell, " idle=", game.tabletop.idle())
 				if six.book != null:
 					var best: Card = six.book.cards[0]
 					for c: Card in six.book.cards:
