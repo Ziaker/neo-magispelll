@@ -6,6 +6,8 @@
   k   Roubo Brutal (Naco), no timbre Pedra: risca, agarra, puxa0 e 1, arranca, gira, crava. Aprovado em 29/12/2026.
   monstro  Fúria Selvagem. Cisão, no timbre Tendão: racha, parte0 e 1, separa, cresce, junta, marca. Rugido, no timbre
       Garganta: pulso0 e 1, ruge, morde. Aprovados em 30/12/2026.
+  numeral  Fúria Sanguinária, no timbre Fera. Serra: seis0 a 2, disco, ida0 e 1, volta0 e 1, leva0 a 2, fatia0 a 3, acende,
+      pousa0 e 1. Rasga: unha0 e 1, tiras0 a 2. Aprovados em 30/12/2026.
 
 python gera_magias_besta.py PASTA   ->  PASTA/<momento>.wav, em 48 kHz estéreo
 """
@@ -380,6 +382,41 @@ def rugido():
     yield "morde", *air(x, .04, -14, .3, .16)
 
 
+# ------------------------------------------------- Fúria Sanguinária: Serra e Rasga, "Fera"
+
+# quão perto da câmera a serra está, no tempo de cada som. 0: você usa; 1: ela usa (a ida começa em 0,78 s; a volta, em 3,35 s)
+PERTO = {"ida0": (2.06, [(0, 0), (.10, .55), (.35, .5), (.72, .9), (.85, .85), (1.57, .35), (1.90, .22), (2.06, 0)]),
+         "ida1": (2.10, [(0, 0), (.10, .55), (.35, .5), (.72, .3), (.85, .3), (1.57, .8), (1.76, 1), (1.92, .35), (2.10, 0)]),
+         "volta0": (1.20, [(0, 0), (.15, .3), (.30, .4), (.70, .85), (.90, 1), (1.05, .35), (1.20, 0)]),
+         "volta1": (1.20, [(0, 0), (.08, .8), (.22, .9), (.70, .4), (1.0, .18), (1.20, 0)])}
+
+
+def leve():
+    """A carta puxada ou que chega, e a que pousa."""
+    for i in range(3):
+        yield f"leva{i}", *air(even(whoosh(T(.15), 700 + 130 * i, 2300 + 500 * i, .05, 1.7)), .05, -25, .3, .12)
+    for i in range(2):
+        t = T(.10); yield f"pousa{i}", *air(even(sos(pink(len(t)), "band", [350 + 80 * i, 2600])) * np.exp(-t / .016) * (1 - np.exp(-t / .002)) + .4 * body(t, 110 + 12 * i, 40, .015, .03, .002), 0, -23, .2, .09)
+
+
+def serra():
+    """A serra rosna com a garganta do Rugido; os cortes são mordidas em couro. A Rasga usa "cospe", unha, tiras e pousa."""
+    for i in range(3):
+        t = T(.26); yield f"seis{i}", *air(pull(t, 280 + 80 * i, 700 + 180 * i, [(0, 0), (.06, 1), (.12, .4), (.26, 0)]) + .4 * thud(t, .05, 84 + 8 * i, 40, .02, .05), .06, -19 + i, .3, .16)
+    t = T(.50); yield "disco", *air(1.2 * slap(t, .08, 240, 2300, .05) + .9 * thud(t, .08, 58, 90, .03, .12) + .5 * voice(t, [(0, 70), (.12, 105), (.50, 60)], [(0, .2), (.12, .8), (.50, .1)], [(0, 0), (.08, .8), (.20, .7), (.50, 0)]), .08, -13.5, .35, .2)
+    for n, (d, c) in PERTO.items():
+        t = T(d); k = np.maximum(smooth(t, c), 0)
+        f = [(p[0], 58 + 52 * p[1]) for p in c]; o = [(p[0], .08 + .85 * p[1]) for p in c]
+        yield n, air(voice(t, f, o, [(p[0], p[1] ** 1.2) for p in c], 1.) * (1 + .18 * np.sin(2 * np.pi * 9 * t)), 0, -19, .35, .15)[0], 0
+    for i in range(4):
+        t = T(.24); yield f"fatia{i}", *air(1.1 * slap(t, .05, 340 + 60 * i, 3200, .024) + .5 * thud(t, .05, 86 + 7 * i, 60, .015, .05) + .5 * pull(t, 700 + 90 * i, 1500, [(0, 0), (.045, 1), (.08, .1), (.24, 0)], 5.), .05, -17, .3, .15, most=.02)
+    t = T(.44); yield "acende", *air(voice(t, [(0, 64), (.16, 96), (.44, 60)], [(0, .1), (.16, .6), (.44, 0)], [(0, 0), (.10, .8), (.18, 1), (.28, .5), (.44, 0)]), .14, -18, .35, .2)
+    for i in range(2):
+        t = T(.20); yield f"unha{i}", *air(slap(t, .03, 420, 2600, .02) + .5 * thud(t, .03, 92 + 8 * i, 50, .015, .045), .03, -19, .25, .12)
+    for i in range(3):
+        t = T(.36); yield f"tiras{i}", *air(.8 * pull(t, 520 + 70 * i, 1700, [(0, 0), (.05, 1), (.075, .15), (.36, 0)], 5.) + 1. * slap(t, .06, 420, 3600, .035) + .7 * fit(four(.30, 800, 2500, .07, .016, 1.5), len(t)), .06, -15.5, .35, .18)
+
+
 def main():
     global rng
     out = Path(sys.argv[1])
@@ -387,7 +424,7 @@ def main():
     rng = np.random.default_rng(20261229)
     for part, x, db, wet in j():
         sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
-    for seed, spell in [(20261229, q), (41, q_outros), (29, k), (62, cisao), (64, rugido)]:
+    for seed, spell in [(20261229, q), (41, q_outros), (29, k), (62, cisao), (64, rugido), (80, leve), (82, serra)]:
         rng = np.random.default_rng(seed)
         for part, y, lead in spell():
             sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")

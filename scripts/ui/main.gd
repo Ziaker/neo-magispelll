@@ -1237,7 +1237,7 @@ func _bow(a: Array, b: Array, ha: Vector2, hb: Vector2, u: float, turn: float) -
 	return Transform3D(Basis(q).scaled(Vector3.ONE * lerpf(a[2], b[2], u) * depth), rig.at(px, depth))
 
 
-func _fill(cards: Array) -> void:
+func _fill(cards: Array, quiet := false) -> void:
 	if cards.is_empty():
 		return
 	for old: Variant in uses.keys():
@@ -1256,7 +1256,8 @@ func _fill(cards: Array) -> void:
 		if _places(c) and gear[role(0)][5] == Uses.NUMBER:  # o numero ja aparece na mao
 			uses[c] = Uses.new().setup(c, fx, Uses.NUMBER, card.monster_uses)
 		hand.append(c)
-	fx.sfx("card-deal", 1.02, -7.0)
+	if not quiet:
+		fx.sfx("card-deal", 1.02, -7.0)
 
 
 ## A tela nao sabe que cartas a Besta tem.

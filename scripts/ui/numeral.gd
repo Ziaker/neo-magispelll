@@ -603,8 +603,9 @@ func _bury(c: Card) -> void:
 
 
 ## As tres reaparecem no Cemiterio.
-func bury() -> void:
+func bury(quiet := false) -> void:
 	for i in 3:
 		game.field[side][i] = null
 		_bury(nines[i])
-	game.fx.sfx("card-play", 1.0, -10.0)
+	if not quiet:
+		game.fx.sfx("card-play", 1.0, -10.0)

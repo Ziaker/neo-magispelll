@@ -21,6 +21,10 @@ func rip(main: Node3D, caster: int, prey: Array[Card]) -> void:
 	await _open(main, caster, plan_)
 
 
+func score() -> Array:
+	return [["cospe", 0.10]]
+
+
 func act() -> void:
 	if side == 1 and once("gesto dela", 0.18):
 		game.enemy.cast("magic_j")
@@ -33,6 +37,9 @@ func act() -> void:
 			lift(i, c)
 		scraps(c, CLAW + STEP * i + BITE)
 		claw(i)
+		for s: Array in [["unha%d" % (i % 2), CLAW + STEP * i + 0.07], ["tiras%d" % (i % 3), CLAW + STEP * i + BITE]]:
+			if once("som %s %d" % [s[0], i], s[1] - LEAD[s[0]]):
+				fx.sfx("besta-" + s[0], 1.0, 0.0)
 
 
 ## Onde a carta "i" para no ar, de frente para quem vê.
@@ -71,7 +78,6 @@ func claw(i: int) -> void:
 	var deep := depth(at.origin) - 0.3
 	rake(a, b, over * w * 0.05, deep, maxf(g[0], 0.10), g[2], w * 0.21, w * 0.17, ABOVE, 1.0, 1.0 - ramp(CLAW + STEP * i + 0.16, CLAW + STEP * i + 0.30))
 	if once("crava%d" % i, CLAW + STEP * i + 0.06):
-		fx.sfx("card-play", 1.3, -7.0)
 		motes(at.origin + rig.goal.basis.y * 0.4, 5, 110.0, Vector3.UP, ABOVE)
 	var there := clampf(age / 0.05, 0.0, 1.0) * (1.0 - clampf((age - 0.27) / 0.08, 0.0, 1.0))
 	if there < 0.2:
@@ -90,9 +96,6 @@ func tear(i: int, c: Card) -> void:
 	_strips_of[c] = _bits.slice(before)
 	_across[c] = nrm
 	motes(_torn[c].origin, 8, 170.0, -rig.goal.basis.y, ABOVE)
-	fx.sfx("card-shatter", 0.8 + 0.08 * i, -4.0)
-	if i == 0:
-		fx.sfx("besta-k", 1.1, -8.0)
 	rig.shake(0.035, 0.12)
 
 
@@ -119,7 +122,8 @@ func scraps(c: Card, since: float) -> void:
 	if t >= since + 0.80:
 		_done[c] = true
 		_to_lay.erase(c)
-		lay(c)
+		lay(c, true)
+		land(0.0)
 		c.tween_param("reveal", 0.75, 1.0, 0.25)
 		for bit: Card in strips_:
 			bit.visible = false

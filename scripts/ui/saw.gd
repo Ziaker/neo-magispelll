@@ -59,6 +59,19 @@ func unleash(numeral: Numeral, said: Array) -> void:
 
 func step() -> void:
 	act()
+	cues()
+
+
+## A serra soa mais forte quando está perto da câmera: a ida e a volta são outras quando ela usa.
+func score() -> Array:
+	return [["seis0", 0.10], ["seis1", 0.16], ["seis2", 0.22], ["disco", BORN], ["ida%d" % side, BORN], ["volta%d" % side, 3.35]] + ([] if over_six.is_empty() else [["acende", 3.34]])
+
+
+func land(db: float) -> void:
+	fx.sfx("besta-pousa%d" % (_landed % 2), 1.0, db)
+	_landed += 1
+
+var _landed := 0
 
 
 func victims() -> Array[Card]:
@@ -80,7 +93,7 @@ func sixes(gone_at: float) -> void:
 		n.nines[i].param("burn", gone)
 		n.nines[i].visible = gone < 1.0
 	if once("sixes", gone_at + 0.32):
-		n.bury()
+		n.bury(true)
 
 
 ## O 6 riscado, com a altura 1 e o y para cima: a cauda de cima até a barriga fechar.
@@ -123,7 +136,6 @@ func seize(c: Card) -> void:
 	c.param("rim", 0.4)
 	froms[c] = here
 	c.tween_param("flash", 0.7, 0.0, 0.18)
-	fx.sfx("card-flip", 0.8 + 0.05 * (froms.size() % 6), -9.0)
 	game._sync()
 
 
@@ -134,6 +146,7 @@ func pull_old() -> void:
 			continue
 		if not froms.has(c):
 			seize(c)
+			fx.sfx("besta-leva%d" % (froms.size() % 3), 1.0, 0.0)
 		c.front = ABOVE - 4.0 + 0.05 * i
 		var a := piece_at("A", t - starts[c])
 		var before := c.global_position
@@ -161,7 +174,8 @@ func pay(from: float, gap := 0.035) -> void:
 			return
 		_to_lay.remove_at(i)
 		_laid += 1
-		lay(c)
+		lay(c, true)
+		land(-5.0)
 
 var _laid := 0
 
@@ -195,7 +209,7 @@ func deal_new(when: float) -> void:
 		var row := victims()
 		var had := row.size()
 		if vic == 0:
-			game._fill(fresh_data)
+			game._fill(fresh_data, true)
 		else:
 			game._foe_draws(fresh_data.size())
 		news.assign(row.slice(had))
@@ -220,7 +234,7 @@ func deal_new(when: float) -> void:
 			continue
 		if not c.visible:
 			c.visible = true
-			fx.sfx("card-flip", 0.95 + 0.05 * j, -9.0)
+			fx.sfx("besta-leva%d" % (j % 3), 1.0, -2.0)
 		c.front = ABOVE - 4.0 + 0.05 * j
 		var d := piece_at("D", t - starts[c])
 		leap(c, froms[c], new_pose(j), d[2], 150.0 * sin(PI * clampf(d[2], 0.0, 1.0)), d[5])
@@ -229,7 +243,6 @@ func deal_new(when: float) -> void:
 ## As que passam de 6 acendem; as dele se viram para a frente, porque o descarte é público.
 func mark_over(when: float) -> void:
 	if once("marca", when):
-		fx.sfx("besta-k", 1.25, -8.0)
 		rig.shake(0.02, 0.12)
 	if not _done.has("marca"):
 		return
@@ -271,7 +284,7 @@ func go_hand(when: float) -> void:
 			else:
 				c.front = 0.0
 			game._held.erase(c)
-			fx.sfx("card-play", 1.1, -11.0)
+			land(0.0)
 			game._sync()
 
 
@@ -415,7 +428,6 @@ func loose() -> void:
 			continue
 		var seat := n._to_slot[i]
 		if once("solta%d" % i, start):
-			fx.sfx("card-shatter", 0.9 + 0.15 * i, -7.0)
 			rig.shake(0.02, 0.08)
 			motes(seat.origin, 6, 90.0, Vector3.UP, ABOVE)
 		var a := TAU * i / 3.0
@@ -428,8 +440,6 @@ func loose() -> void:
 		var b := Basis(q) * Basis(Vector3.BACK, deg_to_rad(l[5]) * (1.0 if k < 1.0 else 0.0))
 		glyph(at, b.x, b.y, lerpf(0.95, R * 0.88, k) * l[3], 0.17 * minf(l[3], 1.0))
 	if once("junta", BORN):
-		fx.sfx("combat-tie", 0.8, -2.0)
-		fx.sfx("besta-k", 0.7, -4.0)
 		rig.shake(0.05, 0.18)
 		motes(HOME, 10, 240.0, Vector3.UP, F)
 
@@ -605,10 +615,10 @@ func hack() -> void:
 		if dead.has(c) or not froms.has(c) or again and not over_six.has(i):
 			continue
 		if (c.global_position - _c).dot(way) < R * 0.45:
-			split(c, way, i)
+			split(c, way)
 
 
-func split(c: Card, way: Vector3, i: int) -> void:
+func split(c: Card, way: Vector3) -> void:
 	var xf := c.global_transform
 	var v3 := xf.basis.orthonormalized().inverse() * _z
 	var v := Vector2(v3.x, v3.y)
@@ -620,7 +630,7 @@ func split(c: Card, way: Vector3, i: int) -> void:
 		_halves[k].out = aside() * (-1.0 if k == had else 1.0)
 		_halves[k].fwd = way
 	motes(xf.origin, 6, 150.0, way, F + 0.5)
-	fx.sfx("card-shatter", 1.0 + 0.06 * (i % 5), -5.0)
+	fx.sfx("besta-fatia%d" % (dead.size() % 4), 1.0, 0.0)
 	rig.shake(0.03, 0.10)
 
 
