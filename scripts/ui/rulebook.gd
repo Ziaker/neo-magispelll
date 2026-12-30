@@ -1,5 +1,6 @@
-extends "res://scripts/debug/ajuda/tela.gd"
-## Regras 1, Cartas na mesa: cada assunto e uma carta deitada numa mesa que corre. A tocada levanta, vira e traz a explicacao no
+class_name Rulebook
+extends Help
+## A tela de Regras, Cartas na mesa: cada assunto e uma carta deitada numa mesa que corre. A tocada levanta, vira e traz a explicacao no
 ## verso. A busca tira da mesa as que nao servem e junta as outras.
 
 const COLS := 3
@@ -22,7 +23,7 @@ var _held := -1                   ## a que ainda esta voltando para a mesa
 
 func build() -> void:
 	search(Rect2(40, 200, vs.x - 80, 124))
-	var n: int = Textos.RULES.size()
+	var n: int = HelpText.RULES.size()
 	var sheet := SubViewport.new()
 	sheet.size = Vector2i(CELL.x * 5, CELL.y * ceili(n / 5.0))
 	sheet.disable_3d = true
@@ -76,12 +77,13 @@ func build() -> void:
 
 
 func _faces(c: Control) -> void:
-	for i in Textos.RULES.size():
+	for i in HelpText.RULES.size():
 		var at := Vector2(CELL * Vector2i(i % 5, i / 5))
 		var rng := rough(i)
-		Desenho.frame(c, Rect2(at + Vector2(12, 12), Vector2(CELL) - Vector2(24, 24)), Kit.CREAM, 6.0, rng, true, 3.0)
-		var name: String = Textos.RULES[i].name
-		Desenho.sketch(c, name, at + Vector2(CELL.x * 0.5, 165), 285.0, Kit.CREAM, 0)
+		HelpArt.frame(c, Rect2(at + Vector2(12, 12), Vector2(CELL) - Vector2(24, 24)), Kit.CREAM, 6.0, rng, true, 3.0)
+		var rule: String = HelpText.RULES[i].name
+		var name := Lang.say(rule)
+		HelpArt.sketch(c, rule, at + Vector2(CELL.x * 0.5, 165), 285.0, Kit.CREAM, 0)
 		var fs := 62
 		var words := PackedStringArray([name])
 		if Kit.FONT.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x > CELL.x - 50.0:     # nome comprido vai em duas linhas
@@ -91,7 +93,7 @@ func _faces(c: Control) -> void:
 		for w in words:
 			fs = mini(fs, floori(fs * (CELL.x - 50.0) / maxf(Kit.FONT.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 1.0)))
 		for k in words.size():
-			Desenho.word(c, at + Vector2(CELL.x * 0.5, 350.0 + (k - (words.size() - 1) * 0.5) * 60.0), words[k], fs, Kit.CREAM)
+			HelpArt.word(c, at + Vector2(CELL.x * 0.5, 350.0 + (k - (words.size() - 1) * 0.5) * 60.0), words[k], fs, Kit.CREAM)
 
 
 func _leaf() -> void:
@@ -99,20 +101,21 @@ func _leaf() -> void:
 	var i := which if which >= 0 else _held      # a que volta para a mesa continua escrita
 	if i < 0:
 		return
-	var r: Dictionary = Textos.RULES[i]
-	Desenho.frame(leaf, Rect2(12, 12, LEAF.x - 24, LEAF.y - 24), Kit.CREAM, 7.0, rough(i), false, 3.0)
-	Desenho.word(leaf, Vector2(LEAF.x * 0.5, 115), r.name, 108, Kit.TONES[2][1])
-	Desenho.sketch(leaf, r.name, Vector2(LEAF.x * 0.5, 305), 330.0, Kit.CREAM, tick)
+	var r: Dictionary = HelpText.RULES[i]
+	HelpArt.frame(leaf, Rect2(12, 12, LEAF.x - 24, LEAF.y - 24), Kit.CREAM, 7.0, rough(i), false, 3.0)
+	HelpArt.word(leaf, Vector2(LEAF.x * 0.5, 115), Lang.say(r.name), 108, Kit.TONES[2][1])
+	HelpArt.sketch(leaf, r.name, Vector2(LEAF.x * 0.5, 305), 330.0, Kit.CREAM, tick)
 	var fs := 58
 	var wide := LEAF.x - 130.0
-	while fs > 44 and Desenho.phrases(leaf, r.say, Vector2.ZERO, wide, fs, Color(0, 0, 0, 0)) > LEAF.y - 480.0 - 50.0:
+	var say: Array = r.say.map(Lang.say)
+	while fs > 44 and HelpArt.phrases(leaf, say, Vector2.ZERO, wide, fs, Color(0, 0, 0, 0)) > LEAF.y - 480.0 - 50.0:
 		fs -= 2
-	var h := Desenho.phrases(leaf, r.say, Vector2.ZERO, wide, fs, Color(0, 0, 0, 0))
-	Desenho.phrases(leaf, r.say, Vector2(65, 470.0 + maxf(0.0, (LEAF.y - 520.0 - h) * 0.4)), wide, fs, Kit.CREAM)
+	var h := HelpArt.phrases(leaf, say, Vector2.ZERO, wide, fs, Color(0, 0, 0, 0))
+	HelpArt.phrases(leaf, say, Vector2(65, 470.0 + maxf(0.0, (LEAF.y - 520.0 - h) * 0.4)), wide, fs, Kit.CREAM)
 
 
 func looked(what: String) -> void:
-	shown = Textos.find(what)
+	shown = HelpText.find(what)
 	if which >= 0:
 		which = -1
 		back.text = "Voltar"
@@ -165,6 +168,7 @@ func live(delta: float) -> void:
 	if lift <= 0.0:
 		_held = -1
 		verso.visible = false
+	(leaf.get_parent() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if which >= 0 or _held >= 0 else SubViewport.UPDATE_DISABLED
 	leaf.queue_redraw()
 
 
@@ -193,13 +197,13 @@ func tapped(at: Vector2) -> void:
 		which = best
 		speed = 0.0
 		back.text = "Outras regras"
-		game.fx.sfx("card-flip", 0.95)
+		sound("card-flip", 0.95)
 
 
 func _close() -> void:
 	which = -1
 	back.text = "Voltar"
-	game.fx.sfx("card-flip", 1.05)
+	sound("card-flip", 1.05)
 
 
 ## Com uma carta aberta, o botao de baixo devolve so ela.
@@ -222,47 +226,7 @@ func _on_screen(i: int) -> Rect2:
 
 func paint() -> void:
 	var ink := Color(Kit.CREAM, smoothstep(0.3, 1.0, seen))
-	Desenho.word(page, Vector2(vs.x * 0.5, 110), "Regras", 110, ink)
+	HelpArt.word(page, Vector2(vs.x * 0.5, 110), Lang.say("Regras"), 110, ink)
 	paint_search(ink)
 	if shown.is_empty():
-		Desenho.word(page, Vector2(vs.x * 0.5, 700), "Nada com essa palavra", 60, Color(ink, ink.a * 0.8))
-
-
-func _pick(name: String) -> void:
-	for i in shown:
-		if Textos.RULES[i].name == name:
-			await touch(_on_screen(i).get_center())
-			if which != i:
-				push_error("a carta tocada nao levantou: " + name)
-			await demo.wait(1.9)
-			return
-	push_error("sem a carta " + name)
-
-
-func story() -> void:
-	await _pick("Turno")
-	demo.mark("lendo")
-	await touch(back.position + back.size * 0.5)
-	await demo.wait(0.8)
-	if not open or which >= 0:
-		push_error("o botao de baixo devia devolver so a carta")
-	for i in 2:
-		await swipe(Vector2(540, 1450), Vector2(540, 850))
-		await demo.wait(0.7)
-	demo.mark("correu")
-	await write("as")
-	await demo.wait(0.9)
-	demo.mark("busca")
-	await _pick("Ás")
-	demo.mark("achou")
-	await touch(back.position + back.size * 0.5)
-	await demo.wait(0.7)
-	await touch(clear.position + clear.size * 0.5)
-	await demo.wait(0.4)
-	await write("xyz")
-	await demo.wait(0.7)
-	demo.mark("nada")
-	await touch(clear.position + clear.size * 0.5)
-	await demo.wait(0.9)
-	if shown.size() != Textos.RULES.size():
-		push_error("limpar a busca nao trouxe tudo de volta")
+		HelpArt.word(page, Vector2(vs.x * 0.5, 700), Lang.say("Nada com essa palavra"), 60, Color(ink, ink.a * 0.8))

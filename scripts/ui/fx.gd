@@ -119,7 +119,7 @@ func _input(e: InputEvent) -> void:
 
 
 func wait(t: float) -> void:
-	await get_tree().create_timer(t).timeout
+	await get_tree().create_timer(t, false).timeout
 
 
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
@@ -238,7 +238,7 @@ func invert(ink: Color, seconds: float) -> void:
 		return
 	_invert.material.set_shader_parameter("ink", ink)
 	_invert.visible = true
-	await get_tree().create_timer(seconds, true, false, true).timeout
+	await get_tree().create_timer(seconds, false, false, true).timeout
 	_invert.visible = false
 
 

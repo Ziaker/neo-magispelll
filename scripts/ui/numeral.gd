@@ -262,7 +262,7 @@ func only_effect(who: int, cards: Array[Card], title: String) -> void:
 
 
 func wait(t: float) -> void:
-	await get_tree().create_timer(t).timeout
+	await get_tree().create_timer(t, false).timeout
 
 
 ## Acompanha uma carta para o Motion Lens, quando um teste esta gravando.

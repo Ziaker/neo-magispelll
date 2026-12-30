@@ -116,7 +116,7 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 			follow = Node3D.new()
 			add_child(follow)
 			follow.global_position = _spot(APART * sx, 0.0)
-			get_tree().create_timer(5.0).timeout.connect(follow.queue_free)
+			get_tree().create_timer(5.0, false).timeout.connect(follow.queue_free)
 		else:
 			fx.sparks(48, Kit.hot(side, 0.2), {"from": cards[side].global_position, "radius": 0.45, "aim": Vector3.UP, "spread": 0.35, "speed": 4.5, "life": 0.45, "size": Vector2(0.026, 0.08)})
 			_flip_up(cards[side], _spot(APART * sx, 0.0), 0.0, SIZE)

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## A tela de escolha de personagem, entre o titulo e a de efeitos (Gear): cada personagem e uma carta na mao. A primeira lancada
 ## e voce, a segunda e o oponente, e quem cai na mesa se levanta da carta. Para o oponente, a mao ganha o "?" do aleatorio nas duas
 ## pontas; o sorteado so aparece quando a partida comeca (main.draw_lots). A mao corre com o dedo e aguenta qualquer quantidade de
-## personagens. Abre com a ultima escolha, e Voltar a desfaz.
+## personagens. Abre com a ultima escolha, e Voltar a desfaz. O livrinho no canto de cada carta abre a ficha dela (profiles.gd).
 
 signal done
 
@@ -17,6 +17,7 @@ const HAND_TOP := 1440.0         ## daqui para baixo o arraste leva a mao
 const DEEP := 2.9
 const TALL := [275.0, 270.0]     ## altura de quem se levanta, na sua casa e na dele
 const TAP := 40.0
+const BOOK := Vector2(84, 74)     ## o livrinho no canto da carta
 const NEAR := 0.96               ## a camera chega um pouco mais perto da mesa
 const DOWN := -70.0              ## e a mesa sobe um pouco
 
@@ -37,6 +38,7 @@ var homes: Array[MeshInstance3D] = []
 var near: Array[Label3D] = []
 var b_go: Plate
 var b_back: Plate
+var _books := Control.new()
 var _page := Control.new()       ## a tela de 1080 x 1920 dentro da de verdade
 var _hold := Control.new()       ## segura todo toque
 var _stage := Node3D.new()       ## tudo o que e so desta tela, em cima da mesa
@@ -77,6 +79,9 @@ func _ready() -> void:
 	add_child(_hold)
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page)
+	_books.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_books.draw.connect(_draw_books)
+	_page.add_child(_books)
 	game.add_child(_stage)
 	for c: Card in get_tree().get_nodes_in_group("cards"):
 		_away.append(c)
@@ -353,6 +358,7 @@ func _process(delta: float) -> void:
 	for i in hand.size():
 		var c := cards[hand[i]]
 		c.global_transform = c.global_transform.interpolate_with(game.rig.goal * _in_hand(i, _sink), w)
+	_books.queue_redraw()
 
 
 ## O dedo leva a mao; nas pontas ela resiste.
@@ -525,10 +531,41 @@ func tap(at: Vector2) -> void:
 		leave()
 	elif foe < 0:
 		for i in hand:
+			if who(i) >= 0 and book(i).grow(8.0).has_point(at):
+				_read(who(i))
+				return
 			var off := (at - card_px(i)).abs()
 			if off.x < WIDE * 0.5 and off.y < WIDE * 0.5 * Card.H:
 				choose(i)
 				return
+
+
+## O livrinho de uma carta da mao, na tela de 1080 x 1920.
+func book(slot: int) -> Rect2:
+	return Rect2(card_px(slot) + Vector2(WIDE * 0.5 - BOOK.x - 13.0, -WIDE * 0.5 * Card.H + 13.0), BOOK)
+
+
+func _draw_books() -> void:
+	if foe >= 0:
+		return
+	var beat := int(_time * 7.0)
+	for i in hand:
+		if who(i) < 0 or not cards[i].visible:
+			continue
+		var box := book(i)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = beat % 3 + i * 5
+		HelpArt.frame(_books, box, _ink(who(i)), 4.0, rng, true, 2.0)
+		Settings.chalk_sign(_books, "livro", box.get_center(), 27.0, Kit.CREAM, beat + i)
+
+
+func _read(them: int) -> void:
+	_busy = true
+	var page := Profiles.new().of(them).setup(game)
+	game.add_child(page)
+	await page.closed
+	page.queue_free()
+	_busy = false
 
 
 func card_px(slot: int) -> Vector2:

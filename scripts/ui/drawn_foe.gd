@@ -207,7 +207,7 @@ func wind_up(card: Card, version: int) -> void:
 	_held = card
 	card.scale = Vector3.ONE * 0.001
 	act(THROWS[version])
-	await get_tree().create_timer(_release(version)).timeout
+	await get_tree().create_timer(_release(version), false).timeout
 	_held = null
 
 

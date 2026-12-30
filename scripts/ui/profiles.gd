@@ -1,5 +1,6 @@
-extends "res://scripts/debug/ajuda/tela.gd"
-## Fichas 1, Na mao: o personagem em pe e as cinco cartas dele em leque. A tocada sobe e o efeito aparece ao lado.
+class_name Profiles
+extends Help
+## As fichas dos personagens, Na mao: o personagem em pe e as cinco cartas dele em leque. A tocada sobe e o efeito aparece ao lado.
 
 const DEEP := 2.9
 
@@ -12,19 +13,25 @@ var effects: Array[Dictionary] = []
 var fresh := 0.0
 
 
+## Abre na ficha de "who", na ordem de Kit.HEROES.
+func of(who: int) -> Profiles:
+	at = who
+	return self
+
+
 func build() -> void:
 	for i in Characters.IDS.size():
 		var f := Figure.new()
 		add_child(f)
 		figures.append(f.setup(rig, i))
-	_meet(0)
+	_meet(at)
 
 
 func _meet(i: int) -> void:
 	at = posmod(i, figures.size())
 	card = -1
 	fresh = 0.0
-	effects = Textos.effects(Characters.IDS[at])
+	effects = HelpText.effects(Characters.IDS[at])
 	for c in cards:
 		c.queue_free()
 	cards.clear()
@@ -43,19 +50,20 @@ func _meet(i: int) -> void:
 
 
 func entered() -> void:
-	_meet(at)
+	figures[at].appear(true, 0.3)
 	figures[at].act("laugh")
 
 
 func leave() -> void:
+	if open:
+		figures[at].appear(false, 0.25)
 	super()
-	figures[at].appear(false, 0.25)
 
 
 func swiped(way: int) -> void:
 	_meet(at + way)
 	figures[at].act("laugh")
-	game.fx.sfx("card-flip", 1.0)
+	sound("card-flip", 1.0)
 
 
 func _home(k: int) -> Vector2:
@@ -67,7 +75,7 @@ func tapped(p: Vector2) -> void:
 	if p.y > vs.y - 560.0:
 		var k := clampi(roundi((p.x - vs.x * 0.5) / 190.0) + 2, 0, 4)
 		card = -1 if card == k else k
-		game.fx.sfx("card-flip", 1.0 + 0.05 * k)
+		sound("card-flip", 1.0 + 0.05 * k)
 	elif p.y < 940.0 and (p.x < 200.0 or p.x > vs.x - 200.0):
 		swiped(-1 if p.x < 200.0 else 1)
 
@@ -94,19 +102,19 @@ func paint() -> void:
 	var ink := Color(Kit.CREAM, a)
 	var tone := Color(Kit.TONES[at][1], a)
 	var id: String = Characters.IDS[at]
-	Desenho.word(page, Vector2(vs.x * 0.5, 150), Kit.HEROES[at], 130, tone)
-	Desenho.word(page, Vector2(vs.x - 105.0, 150), "%d de %d" % [at + 1, figures.size()], 50, Color(ink, a * 0.75))
+	HelpArt.word(page, Vector2(vs.x * 0.5, 150), Lang.say(Kit.HEROES[at]), 130, tone)
+	HelpArt.word(page, Vector2(vs.x - 105.0, 150), Lang.say("%d de %d") % [at + 1, figures.size()], 50, Color(ink, a * 0.75))
 	for w: float in [-1.0, 1.0]:      # as setas dos lados
 		var c := Vector2(vs.x * 0.5 + w * 460.0, 580)
 		var rng := rough(int(w) + 3)
-		Desenho.line(page, c + Vector2(-w * 18, -48), c + Vector2(w * 18, 0), ink, 8.0, rng, 1.5)
-		Desenho.line(page, c + Vector2(w * 18, 0), c + Vector2(-w * 18, 48), ink, 8.0, rng, 1.5)
+		HelpArt.line(page, c + Vector2(-w * 18, -48), c + Vector2(w * 18, 0), ink, 8.0, rng, 1.5)
+		HelpArt.line(page, c + Vector2(w * 18, 0), c + Vector2(-w * 18, 48), ink, 8.0, rng, 1.5)
 	var shown := smoothstep(0.55, 1.0, up[card]) if card >= 0 else 0.0
 	if card < 0:
 		var rest := 1.0 - (up.max() as float)
-		var t: String = Textos.HEROES[id].line
+		var t := Lang.say(HelpText.HEROES[id].line)
 		page.draw_multiline_string(Kit.FONT, Vector2(110, 1080), t, HORIZONTAL_ALIGNMENT_CENTER, vs.x - 220.0, 66, -1, Color(ink, a * rest))
-		Desenho.word(page, Vector2(vs.x * 0.5, 1290), "Toque em uma carta", 50, Color(ink, a * rest * 0.7))
+		HelpArt.word(page, Vector2(vs.x * 0.5, 1290), Lang.say("Toque em uma carta"), 50, Color(ink, a * rest * 0.7))
 		return
 	var e := effects[card]
 	var x := 385.0
@@ -115,25 +123,6 @@ func paint() -> void:
 	page.draw_multiline_string(Kit.FONT, Vector2(x, 838 + Kit.FONT.get_ascent(68)), e.name, HORIZONTAL_ALIGNMENT_LEFT, wide, 68, -1, Color(tone, a * shown))
 	page.draw_string(Kit.FONT, Vector2(x, 838 + name_h + 42), e.when, HORIZONTAL_ALIGNMENT_LEFT, wide, 46, Color(ink, a * shown * 0.75))
 	var fs := 52
-	while fs > 44 and 838.0 + name_h + 70.0 + Desenho.phrases(page, [e.does], Vector2.ZERO, wide, fs, Color(0, 0, 0, 0), 0.0, false) > 1385.0:
+	while fs > 44 and 838.0 + name_h + 70.0 + HelpArt.phrases(page, [e.does], Vector2.ZERO, wide, fs, Color(0, 0, 0, 0), 0.0, false) > 1385.0:
 		fs -= 2
-	Desenho.phrases(page, [e.does], Vector2(x, 838.0 + name_h + 70.0), wide, fs, Color(ink, a * shown), 0.0, false)
-
-
-func story() -> void:
-	for k in 5:
-		await touch(_home(k))
-		await demo.wait(1.3)
-		if card != k:
-			push_error("a carta tocada nao subiu")
-		demo.mark("mago%d" % k)
-	for i in 3:
-		await swipe(Vector2(850, 640), Vector2(250, 640))
-		await demo.wait(1.0)
-		if at != i + 1:
-			push_error("o arraste nao trocou de personagem")
-		demo.mark("quem%d" % at)
-		for k in [1, 4]:
-			await touch(_home(k))
-			await demo.wait(1.2)
-			demo.mark("quem%d_%d" % [at, k])
+	HelpArt.phrases(page, [e.does], Vector2(x, 838.0 + name_h + 70.0), wide, fs, Color(ink, a * shown), 0.0, false)

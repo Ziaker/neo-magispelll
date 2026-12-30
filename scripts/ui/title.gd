@@ -1,7 +1,7 @@
 class_name Title
 extends CanvasLayer
-## A tela de titulo: um oponente sorteado aparece no escuro, a mesa se desenha e os dois botoes sao cartas na sua mao.
-## A tocada voa para a mesa com o Giro. A engrenagem no canto abre as opcoes (settings.gd). O nome tem um L por personagem de Kit.HEROES, na cor dele.
+## A tela de titulo: um oponente sorteado aparece no escuro, a mesa se desenha e os botoes sao cartas na sua mao: Novo Jogo,
+## Partida Rapida e Regras. As duas primeiras voam para a mesa com o Giro; Regras abre a tela dela (rulebook.gd) e volta. A engrenagem no canto abre as opcoes (settings.gd). O nome tem um L por personagem de Kit.HEROES, na cor dele.
 
 signal chosen(which: int)        ## 0 = Novo Jogo, 1 = Partida Rapida
 
@@ -14,10 +14,13 @@ const STEM := 0.76               ## altura da haste do L, em tamanhos de fonte
 const STEP := 0.47               ## e de um L ao outro
 const FACE := Vector2(540, 610)  ## centro do rosto do oponente
 const FACE_WIDE := 300.0
-const CARD := 392.0              ## largura das cartas na mao
+const RULES := 2                 ## a terceira carta, com folha propria
+const RULES_SHEET := preload("res://assets/cards/regras.png")
+const CARD := 326.0              ## largura das cartas na mao
+const STEP_X := 336.0            ## e de uma a outra
 const DEPTH := 2.9
 const DEAL := 2.05               ## instante em que a primeira sobe
-const READY := 2.75              ## e em que as duas ja respondem
+const READY := 2.75              ## e em que elas ja respondem
 
 var game: Node3D
 var cards: Array[Card] = []
@@ -25,7 +28,8 @@ var settings: Settings
 var away := 0.0                  ## 1 = as opcoes abertas: o nome apagado e as cartas abaixo da tela
 var t := -1.0                    ## negativo: ainda nao comecou
 var _left := INF                 ## instante do toque
-var _other := -1                 ## a carta que nao foi tocada
+var _picked := -1                ## a carta tocada
+var reading := false             ## as Regras estao abertas
 var _foe := 1                    ## quem estava do outro lado antes do sorteio
 var _drawn := 1                  ## o sorteado, enquanto a tela de estilos usa a mesa
 var _hold := Control.new()       ## segura todo toque
@@ -101,11 +105,15 @@ func _ready() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page)
 	_write()
-	for i in 2:
+	for i in 3:
 		var c := Card.new().setup(FACES - 65 + i + 2 * Lang.now(), 5, 0)
 		c.rank = 9  # bate na mesa com a forca de um 10
 		c.revealed = true
 		c.param("ink", Kit.CREAM)
+		if i == RULES:
+			c._mats[0].set_shader_parameter("GRID", Vector2(2, 1))
+			c._mats[0].set_shader_parameter("atlas", RULES_SHEET)
+			c._mats[0].set_shader_parameter("cell", Vector2(Lang.now(), 0))
 		c.visible = false
 		game.add_child(c)
 		cards.append(c)
@@ -168,8 +176,8 @@ func _process(delta: float) -> void:
 	for i in _logo.size():
 		_logo[i].draw_to(clampf((t - 1.0) / 0.60, 0.0, 1.0) if i == 0 else clampf((t - 1.60 - i * _beat) / 0.14, 0.0, 1.0))
 		_logo[i].fade_to(gone)
-	for i in 2:
-		if _left < INF and i != _other:
+	for i in 3:
+		if i == _picked:
 			continue
 		cards[i].visible = t > DEAL + i * 0.16
 		cards[i].global_transform = game.rig.goal * _in_hand(i)
@@ -187,22 +195,22 @@ func _light(v: float) -> void:
 func _in_hand(i: int) -> Transform3D:
 	var s := t - DEAL - i * 0.16
 	var e := 1.0 - pow(1.0 - clampf(s / 0.55, 0.0, 1.0), 3.0)
-	var way := -1.0 if i == 0 else 1.0
-	var px := Vector2(540.0 + way * lerpf(120.0, 222.0, e), lerpf(2620.0, 1590.0, e) + sin(t * 1.6 + i * 1.4) * 7.0 * smoothstep(0.5, 1.4, s))
+	var way := i - 1.0
+	var px := Vector2(540.0 + way * lerpf(190.0, STEP_X, e), lerpf(2620.0, 1620.0 + 10.0 * absf(way), e) + sin(t * 1.6 + i * 1.4) * 7.0 * smoothstep(0.5, 1.4, s))
 	px.y += 1250.0 * pow(clampf((t - _left) / 0.40, 0.0, 1.0), 2.0)
 	px.y += 1250.0 * smoothstep(0.0, 0.6, away)
-	var turn := Basis(Vector3.BACK, -way * (0.075 + 0.5 * (1.0 - e)))
+	var turn := Basis(Vector3.BACK, -way * (0.045 + 0.5 * (1.0 - e)))
 	return Transform3D(turn * Basis.from_scale(Vector3.ONE * CARD * Rig.HALF * DEPTH / 540.0), game.rig.at(px, DEPTH))
 
 
 ## O centro de um dos botoes, na tela.
 func card_px(i: int) -> Vector2:
-	return _page.position + Vector2(540.0 + [-222.0, 222.0][i], 1590.0)
+	return _page.position + Vector2(540.0 + (i - 1) * STEP_X, 1620.0)
 
 
 func _touch(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
-		for i in 2:
+		for i in 3:
 			var off: Vector2 = (e.position - card_px(i)).abs()
 			if off.x < CARD * 0.5 and off.y < CARD * 0.5 * Card.H:
 				choose(i)
@@ -211,8 +219,11 @@ func _touch(e: InputEvent) -> void:
 func choose(which: int) -> void:
 	if not waiting() or away > 0.0:
 		return
+	if which == RULES:
+		_read()
+		return
 	_left = t
-	_other = 1 - which
+	_picked = which
 	var c := cards[which]
 	c.param("glow", 0.6)
 	await game.throws.play(c, game.slot_xf(0, 1, false, true), 1, 1)
@@ -232,9 +243,21 @@ func choose(which: int) -> void:
 	chosen.emit(which)
 
 
-## As duas cartas na mao, a espera de um toque.
+## As Regras abrem por cima, e a mao espera como estava.
+func _read() -> void:
+	reading = true
+	cards[RULES].param("glow", 0.6)
+	var page := Rulebook.new().setup(game)
+	game.add_child(page)
+	await page.closed
+	page.queue_free()
+	cards[RULES].param("glow", 0.0)
+	reading = false
+
+
+## As cartas na mao, a espera de um toque.
 func waiting() -> bool:
-	return t >= READY and _left == INF
+	return t >= READY and _left == INF and not reading
 
 
 ## Quanto a engrenagem aparece: chega com as cartas e sai com a escolhida.
@@ -247,11 +270,12 @@ func rival() -> int:
 	return _foe
 
 
-## O idioma mudou: as palavras desenhadas nas duas cartas tambem.
+## O idioma mudou: as palavras desenhadas nas cartas tambem.
 func relabel() -> void:
 	for i in 2:
 		var index := FACES + i + 2 * Lang.now()
 		cards[i].param("cell", Vector2(index % Kit.ATLAS_COLS, index / Kit.ATLAS_COLS))
+	cards[RULES]._mats[0].set_shader_parameter("cell", Vector2(Lang.now(), 0))
 
 
 ## A tela de estilos usa a mesa: ela volta a ser a da partida, com o seu oponente, e depois o sorteado retorna.

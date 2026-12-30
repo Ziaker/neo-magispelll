@@ -1,3 +1,4 @@
+class_name HelpArt
 extends RefCounted
 ## Riscos de giz das telas de Regras e de fichas: linha, moldura, carta pequena e o desenho de cada regra.
 ## O desenho cabe num quadrado de lado 200, com o centro em (0, 0).
@@ -8,7 +9,7 @@ const SKETCH := {
 	"Objetivo": [["h", -66, 0, true], ["h", 0, 0, true], ["h", 66, 0, false]],
 	"Começo": [["c", -48, 6, -0.36, ""], ["c", -17, -4, -0.12, ""], ["c", 17, -4, 0.12, ""], ["c", 48, 6, 0.36, ""]],
 	"Turno": [["t", -70, 0, "1", 84], ["s", -48, 0, -22, 0], ["t", 0, 0, "2", 84], ["s", 20, 0, 46, 0], ["t", 70, 0, "3", 84]],
-	"Compra": [["c", -44, 0, 0.0, ""], ["c", -38, -6, 0.0, ""], ["s", 0, 0, 44, 0], ["c", 78, 0, 0.1, "7"]],
+	"Compra": [["c", -61, 0, 0.0, ""], ["c", -55, -6, 0.0, ""], ["s", -17, 0, 27, 0], ["c", 61, 0, 0.1, "7"]],
 	"Campo": [["c", -66, 0, 0.0, ""], ["c", 0, 0, 0.0, ""], ["v", 66, 0]],
 	"Reforço": [["c", 0, 0, 0.0, "6"], ["c", 0, 26, 1.5708, "5"]],
 	"Combate": [["c", -56, 0, -0.12, "9"], ["t", 0, 0, "×", 70], ["c", 56, 0, 0.12, "7"]],

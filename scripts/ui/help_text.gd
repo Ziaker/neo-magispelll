@@ -1,100 +1,98 @@
+class_name HelpText
 extends RefCounted
-## Todos os textos das telas de Regras e de fichas (prototipo). Cada frase foi conferida com o GDD e com o motor (scripts/core e
+## Todos os textos das telas de Regras e de fichas. Cada frase foi conferida com o GDD e com o motor (scripts/core e
 ## scripts/characters). Nomes, fases e o numero da Magia Numeral vem do motor, para nunca discordarem dele.
 
-## nome, pergunta, lugar da mesa em que a regra mora, desenho (desenho.gd) e frases. "busca": outras palavras que levam ate ela.
+## nome, pergunta, frases; o desenho de cada uma esta em help_art.gd. "busca": outras palavras que levam ate ela.
 const RULES := [
-	{"name": "Objetivo", "ask": "Como eu venço?", "place": "vidas", "say": [
+	{"name": "Objetivo", "ask": "Como eu venço?", "say": [
 		"Tire as 3 vidas do oponente.",
 		"Cada combate vencido vale 1 ponto.",
 		"Fazer 2 pontos no mesmo Combate tira 1 vida dele."], "busca": "ganhar vitória perder fim coração"},
-	{"name": "Começo", "ask": "Como a partida começa?", "place": "turno", "say": [
+	{"name": "Começo", "ask": "Como a partida começa?", "say": [
 		"Cada um começa com 3 vidas, 8 cartas e o campo vazio.",
 		"Os dois personagens são sempre diferentes.",
 		"O baralho e o Cemitério são os mesmos para os dois."], "busca": "preparação início personagem"},
-	{"name": "Turno", "ask": "O que acontece em cada turno?", "place": "turno", "say": [
+	{"name": "Turno", "ask": "O que acontece em cada turno?", "say": [
 		"São 3 fases: Compra, Estratégia e Combate.",
 		"A Compra e a Estratégia são jogadas pelos dois ao mesmo tempo.",
 		"A fase muda quando os dois tocam em Pronto.",
 		"A cada turno, troca quem escolhe primeiro no Combate."], "busca": "fase pronto vez"},
-	{"name": "Compra", "ask": "O que eu faço na Compra?", "place": "baralho", "say": [
+	{"name": "Compra", "ask": "O que eu faço na Compra?", "say": [
 		"Descarte até 4 cartas e compre até encher a mão.",
 		"A mão cheia tem 8 cartas.",
 		"Esses números podem mudar com as opções da partida e com algumas magias."], "busca": "comprar descartar limite mão"},
-	{"name": "Campo", "ask": "Como ponho cartas no campo?", "place": "campo", "say": [
+	{"name": "Campo", "ask": "Como ponho cartas no campo?", "say": [
 		"Na Estratégia, você tem 3 espaços, os slots. Cada um recebe 1 carta de 2 a 10.",
 		"Ela entra virada para baixo, a não ser que já esteja revelada.",
 		"Você pode trocar a carta de um espaço por outra da mão.",
 		"Pode recolher também, se ela não foi revelada nem recebeu efeito.",
 		"Não é preciso encher os 3."], "busca": "estratégia posicionar espaço slot desfazer trocar"},
-	{"name": "Reforço", "ask": "O que é a carta deitada?", "place": "campo", "say": [
+	{"name": "Reforço", "ask": "O que é a carta deitada?", "say": [
 		"É um reforço: uma carta de 2 a 10 deitada sobre outra do seu campo.",
 		"O valor dela soma com o da carta de baixo.",
 		"É só 1 por turno no campo inteiro. Algumas magias deixam pôr mais."], "busca": "horizontal somar reforçar"},
-	{"name": "Combate", "ask": "Como funciona o Combate?", "place": "duelo", "say": [
+	{"name": "Combate", "ask": "Como funciona o Combate?", "say": [
 		"Um jogador escolhe um espaço dele. O outro responde com um seu.",
 		"As cartas viram, e o maior valor ganha 1 ponto.",
 		"Valores iguais: empate, sem ponto.",
 		"As cartas que lutaram vão para o Cemitério, vencendo ou perdendo."], "busca": "lutar empate ponto batalha"},
-	{"name": "Espaço vazio", "ask": "E se o meu espaço estiver vazio?", "place": "duelo", "say": [
+	{"name": "Espaço vazio", "ask": "E se o meu espaço estiver vazio?", "say": [
 		"Ele também pode ser escolhido.",
 		"Um espaço vazio vale 1."], "busca": "sem carta slot"},
-	{"name": "Fim do Combate", "ask": "Quando o Combate acaba?", "place": "duelo", "say": [
+	{"name": "Fim do Combate", "ask": "Quando o Combate acaba?", "say": [
 		"Quando alguém faz 2 pontos ou depois de 3 combates.",
 		"Também quando os dois campos ficam vazios.",
 		"Os pontos voltam a zero e o que sobrou no campo vai para o Cemitério.",
 		"A sua mão fica com você."], "busca": "terminar pontos turno"},
-	{"name": "Valor", "ask": "Como se conta o valor?", "place": "campo", "say": [
+	{"name": "Valor", "ask": "Como se conta o valor?", "say": [
 		"Some a carta em pé com as deitadas do mesmo espaço.",
 		"Um efeito muda só a carta em que ele está.",
 		"Um 6 dobrado, com um 5 deitado, vale 12 + 5 = 17."], "busca": "soma conta dobro total"},
-	{"name": "Ás", "ask": "Como eu uso o Ás?", "place": "mao", "say": [
+	{"name": "Ás", "ask": "Como eu uso o Ás?", "say": [
 		"O Ás precisa copiar o valor de outra carta antes de ir ao campo.",
 		"Na Estratégia, escolha uma carta de 2 a 10 da sua mão ou em pé no seu campo.",
 		"As duas ficam reveladas.",
 		"Ele só copia uma vez. No Cemitério, volta a ser um Ás."], "busca": "transformar copiar as"},
-	{"name": "J, Q e K", "ask": "Para que servem o J, o Q e o K?", "place": "mao", "say": [
+	{"name": "J, Q e K", "ask": "Para que servem o J, o Q e o K?", "say": [
 		"São as magias do seu personagem. Cada personagem tem as dele.",
 		"Você usa direto da mão, na fase certa de cada uma.",
 		"Depois de usada, a carta vai para o Cemitério.",
 		"Não há limite de magias por turno."], "busca": "magia valete rainha rei efeito"},
-	{"name": "Magia Numeral", "ask": "O que é a Magia Numeral?", "place": "mao", "say": [
+	{"name": "Magia Numeral", "ask": "O que é a Magia Numeral?", "say": [
 		"É uma magia que pede 3 cartas do mesmo número. Cada personagem tem o seu.",
 		"Use na Estratégia, com as 3 na mão e o seu campo vazio.",
 		"As cartas do campo do oponente voltam para a mão dele.",
 		"O Combate é pulado e começa o turno seguinte."], "busca": "três iguais numeral 999 666 333"},
-	{"name": "Coringa", "ask": "Para que serve o Coringa?", "place": "monstro", "say": [
+	{"name": "Coringa", "ask": "Para que serve o Coringa?", "say": [
 		"É a carta Monstro. Na Estratégia, ponha-a na Zona Monstro.",
 		"Ela não luta: ativa o efeito Monstro do seu personagem, na Estratégia ou no Combate.",
 		"É 1 uso por turno e 3 no total. O Anjo pode repetir no mesmo turno.",
 		"Depois do terceiro uso, ela sai no fim do turno."], "busca": "monstro zona joker usos"},
-	{"name": "Revelada", "ask": "O que é uma carta revelada?", "place": "mao", "say": [
+	{"name": "Revelada", "ask": "O que é uma carta revelada?", "say": [
 		"É uma carta que os dois jogadores veem.",
 		"Na sua mão, ela não pode ser descartada na Compra.",
 		"No Cemitério, ela perde a revelação e qualquer outro efeito."], "busca": "ver oculta virada"},
-	{"name": "Trancada", "ask": "O que é uma carta trancada?", "place": "mao", "say": [
+	{"name": "Trancada", "ask": "O que é uma carta trancada?", "say": [
 		"É um J, Q, K ou Coringa preso pela Visão Celestial do Anjo.",
 		"Ela não pode ser usada até a próxima Compra."], "busca": "bloqueada presa anjo"},
-	{"name": "Cartas do baralho", "ask": "Quais cartas tem no baralho?", "place": "baralho", "say": [
+	{"name": "Cartas do baralho", "ask": "Quais cartas tem no baralho?", "say": [
 		"O comum tem 54: as 52 de sempre e 2 Coringas.",
 		"O temático tem 62: ganha mais 2 J, 2 Q, 2 K e 2 Coringas.",
 		"O naipe não muda nada."], "busca": "naipe comum temático quantas"},
-	{"name": "Baralho vazio", "ask": "E se o baralho acabar?", "place": "baralho", "say": [
+	{"name": "Baralho vazio", "ask": "E se o baralho acabar?", "say": [
 		"As cartas do Cemitério são embaralhadas e voltam para ele.",
 		"Com o embaralhar automático, metade já volta quando o Cemitério chega a 20 cartas."], "busca": "embaralhar acabar shuffle"},
-	{"name": "Cemitério", "ask": "O que vai para o Cemitério?", "place": "cemiterio", "say": [
+	{"name": "Cemitério", "ask": "O que vai para o Cemitério?", "say": [
 		"Cartas descartadas, cartas que lutaram e magias já usadas.",
 		"Ele é um só para os dois, e os dois podem ver."], "busca": "descarte pilha"},
-	{"name": "Reações", "ask": "Dá para anular uma magia?", "place": "mao", "say": [
+	{"name": "Reações", "ask": "Dá para anular uma magia?", "say": [
 		"Só se a partida estiver com as Reações ligadas.",
 		"Quando o oponente usar um J, Q ou K, gaste uma carta da mesma letra para anular.",
 		"As duas vão para o Cemitério.",
 		"Não vale contra Magia Numeral nem contra o Monstro."], "busca": "reagir cancelar anular"},
 ]
 
-## Os lugares da mesa, na ordem em que aparecem na opcao 2.
-const PLACES := {"vidas": "Vidas", "turno": "Turno", "duelo": "Combate", "campo": "Seu campo", "baralho": "Baralho",
-	"cemiterio": "Cemitério", "monstro": "Zona Monstro", "mao": "Sua mão"}
 
 const PHASES := ["Compra", "Estratégia", "Combate"]
 const KINDS := ["J", "Q", "K", "Monstro", "Numeral"]
@@ -135,9 +133,9 @@ static func effects(id: String) -> Array[Dictionary]:
 	for k in 5:
 		var rank: int = [CardData.JACK, CardData.QUEEN, CardData.KING, 0, 0][k]
 		out.append({"kind": KINDS[k],
-			"name": r.magic_name[rank] if k < 3 else r.monster_name if k == 3 else r.numeral_name,
-			"when": PHASES[int(r.magic_phase[rank]) - int(MatchState.Phase.DRAW)] if k < 3 else "Estratégia ou Combate" if k == 3 else "Estratégia, com três %d" % r.numeral_value,
-			"value": r.numeral_value, "does": HEROES[id].does[k]})
+			"name": Lang.say(r.magic_name[rank] if k < 3 else r.monster_name if k == 3 else r.numeral_name),
+			"when": Lang.say(PHASES[int(r.magic_phase[rank]) - int(MatchState.Phase.DRAW)] if k < 3 else "Estratégia ou Combate" if k == 3 else "Estratégia, com três %d") % ([r.numeral_value] if k == 4 else []),
+			"value": r.numeral_value, "does": Lang.say(HEROES[id].does[k])})
 	return out
 
 
@@ -150,26 +148,27 @@ static func plain(t: String) -> String:
 	return t
 
 
-const SMALL := ["a", "as", "o", "os", "e", "de", "do", "da", "um", "uma", "no", "na", "que", "em", "eu"]
+const SMALL := [["a", "as", "o", "os", "e", "de", "do", "da", "um", "uma", "no", "na", "que", "em", "eu"],
+	["a", "an", "the", "and", "of", "to", "in", "on", "is", "it", "i", "my"]]
 
 ## Os indices das regras em que toda palavra procurada comeca alguma palavra; as que tem no nome ou na pergunta vem primeiro.
 static func find(what: String) -> Array[int]:
 	var words := Array(plain(what).split(" ", false))
-	var big := words.filter(func(w: String) -> bool: return not w in SMALL)
+	var big := words.filter(func(w: String) -> bool: return not w in SMALL[Lang.now()])
 	if not big.is_empty():            # "as cartas" procura so "cartas"
 		words = big
 	elif not words.is_empty():        # "as" sozinho e o nome de uma carta, e nao o artigo
 		var named: Array[int] = []
 		for i in RULES.size():
-			if words[0] in Array(plain(RULES[i].name).replace(",", "").split(" ")):
+			if words[0] in Array(plain(Lang.say(RULES[i].name)).replace(",", "").split(" ")):
 				named.append(i)
 		return named
 	var first: Array[int] = []
 	var rest: Array[int] = []
 	for i in RULES.size():
 		var r: Dictionary = RULES[i]
-		var top: String = " " + plain(r.name + " " + r.ask).replace(",", " ")
-		var all: String = top + " " + plain(" ".join(r.say) + " " + r.busca)
+		var top: String = " " + plain(Lang.say(r.name) + " " + Lang.say(r.ask)).replace(",", " ")
+		var all: String = top + " " + plain(" ".join(r.say.map(Lang.say)) + " " + Lang.say(r.busca))
 		var in_top := true
 		var in_all := true
 		for w in words:

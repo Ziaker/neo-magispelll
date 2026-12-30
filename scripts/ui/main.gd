@@ -217,8 +217,8 @@ func _ready() -> void:
 		worn[5] = int(args.get("usos", worn[5]))
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
-	_dresses = args.get("demo", "efeitos") in ["efeitos", "titulo", "escolha", "config"]
-	_chooses = args.get("demo", "escolha") == "escolha" and not foe_mago and not args.has("voce")
+	_dresses = args.get("onde", args.get("demo", "efeitos")) in ["efeitos", "titulo", "escolha", "config"]
+	_chooses = args.get("onde", args.get("demo", "escolha")) == "escolha" and not foe_mago and not args.has("voce")
 	_ends = args.get("demo", "fim") == "fim"
 	if font > 0:
 		Kit.use_font(font)
@@ -280,7 +280,7 @@ func _ready() -> void:
 	_status("Compra")
 	_sync()
 	var title: Title
-	if came == "title" or came == "" and (not args.has("demo") or args["demo"] in ["titulo", "config"] or args.has("abertura")):
+	if came == "title" or came == "" and (not args.has("demo") or args.get("onde", args["demo"]) in ["titulo", "config"] or args.has("abertura")):
 		title = Title.new().setup(self, int(args.get("titulo", 0)))
 		add_child(title)
 	await fx.warm_up()
@@ -2564,7 +2564,7 @@ func _reaction(voice: Voice, who: int) -> Card:
 			action = ai.decide()
 		if action.type == "react":
 			reply = _foe_card(int(action.card))
-			get_tree().create_timer(randf_range(0.6, 1.6)).timeout.connect(func(): voice.answered.emit(reply))
+			get_tree().create_timer(randf_range(0.6, 1.6), false).timeout.connect(func(): voice.answered.emit(reply))
 		await voice.ask([])
 	else:
 		var able := engine.reaction_cards(0).map(func(c: CardData): return c.id)

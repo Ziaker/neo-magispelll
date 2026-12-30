@@ -181,11 +181,11 @@ func spend(total: int) -> void:
 	if total <= shown:
 		return
 	shown = total
-	await get_tree().create_timer(0.30).timeout  # primeiro a peca volta para a carta
+	await get_tree().create_timer(0.30, false).timeout  # primeiro a peca volta para a carta
 	_pay(total)
 
 
 ## O Coringa saiu da Zona Monstro para sempre: a figura so volta quando ele ja esta longe dela.
 func leave(after := 0.0) -> void:
-	await get_tree().create_timer(after).timeout
+	await get_tree().create_timer(after, false).timeout
 	settle(false)

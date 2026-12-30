@@ -292,7 +292,7 @@ func wind_up(card: Card, version: int) -> void:
 	card.tween_param("reveal", 0.0, 1.0, 0.18 / HASTE, 0.08 / HASTE)
 	_anim.play(THROWS[version], 0.12 / HASTE, HASTE)
 	_anim.queue("idle")
-	await get_tree().create_timer(RELEASE[version] / HASTE).timeout
+	await get_tree().create_timer(RELEASE[version] / HASTE, false).timeout
 	_held = null
 
 

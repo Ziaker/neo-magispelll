@@ -1,19 +1,20 @@
 class_name Pause
 extends Node3D
-## A pausa, Duas barras: o sinal de pausa cai dos dois lados do oponente, com Reiniciar e Sair; Continuar e Opcoes ficam embaixo e
-## a mesa continua a vista. Abre pela placa do turno, pelo Voltar do Android e sozinha quando o aplicativo sai da frente.
+## A pausa, Duas barras: o sinal de pausa cai dos dois lados do oponente, com Reiniciar e Sair; embaixo ficam Continuar, Opcoes,
+## Regras e Personagens, e a mesa continua a vista. Abre pela placa do turno, pelo Voltar do Android e sozinha quando o aplicativo sai da frente.
 ##
 ## Para a partida parar de verdade sem mexer nos relogios do jogo, param juntos a arvore e o tempo do motor: so a arvore
 ## deixaria correr os create_timer e o TIME dos desenhos. Tudo o que se move na pausa usa o relogio daqui.
 
-enum { GO, SETUP, AGAIN, LEAVE }
+enum { GO, SETUP, AGAIN, LEAVE, RULES, WHO }
 
 const PIECE := preload("res://shaders/pausa_peca.gdshader")
 const STILL := 0.00001        ## quase zero: ha contas do jogo que dividem pelo tempo do quadro
-const WORDS := ["Continuar", "Opções", "Reiniciar", "Sair"]
+const WORDS := ["Continuar", "Opções", "Reiniciar", "Sair", "Regras", "Personagens"]
 const SURE := "Certeza?"      ## Reiniciar e Sair pedem um segundo toque
 const NEXT := "Vale na próxima partida"
 const ROWS := {3: "loss", 4: "reactions", 5: "pause", 6: "toss_by", 7: "draw_by"}   ## linha das opcoes -> o que ela muda no jogo
+const LOWER := {GO: Rect2(0, 0, 770, 270), SETUP: Rect2(790, 0, 510, 270), RULES: Rect2(0, 290, 640, 270), WHO: Rect2(660, 290, 640, 270)}   ## as de baixo, numa folha de 1300 x 560
 const FAR := 10.6             ## onde o chao passa pelo pe das barras
 
 var game: Node3D
@@ -24,10 +25,12 @@ var u := 0.0                  ## 0 = no jogo, 1 = pausa aberta
 var asking := -1              ## a barra que espera o segundo toque
 var gone := -1.0              ## Reiniciar ou Sair confirmado: quanto falta para a cena trocar
 var pieces: Array[MeshInstance3D] = []
-var spots: Array = [null, null, null, null]   ## por escolha: a peca e o desenho dela
+var spots: Array = [null, null, null, null, null, null]   ## por escolha: a peca e o desenho dela
 var setup_open := false       ## as opcoes estao abertas por cima da pausa
+var reading: Help             ## as Regras ou as fichas, abertas por cima dela
 var menu: Options
 var back: Plate
+var _cracks: Array[MeshInstance3D] = []
 var _art: Array[PauseSign] = []
 var _sheets: Array[SubViewport] = []
 var _last := 0
@@ -132,7 +135,7 @@ func stop(at_once := false) -> void:
 
 ## Continuar.
 func resume() -> void:
-	if not open or gone >= 0.0:
+	if not open or gone >= 0.0 or reading != null:
 		return
 	_ask(-1)
 	if setup_open:
@@ -194,6 +197,10 @@ func _free_game() -> void:
 func _show(on: bool) -> void:
 	for p in pieces:
 		p.visible = on
+	_paint_sheets(on)
+
+
+func _paint_sheets(on: bool) -> void:
 	for v in _sheets:
 		v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
@@ -276,7 +283,7 @@ func _notification(what: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if setup_open or _s > 0.0 or not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed):
+	if setup_open or _s > 0.0 or reading != null or not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed):
 		return
 	if not _held():
 		if game.tabletop.locked and game.l_phase.get_global_rect().has_point(e.position):   # o anuncio da fase segura os toques, menos este
@@ -286,7 +293,7 @@ func _input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if not open or u < 1.0 or gone >= 0.0:
 		return
-	for i in 4:
+	for i in spots.size():
 		if Geometry2D.is_point_in_polygon(e.position, _outline(i)):
 			_choose(i)
 			return
@@ -299,14 +306,28 @@ func _choose(i: int) -> void:
 		gone = 0.30
 		_sound("card-play", 0.7)
 		return
-	_ask(i if i >= AGAIN else -1)
+	_ask(i if i in [AGAIN, LEAVE] else -1)
 	if i == GO:
 		resume()
+		return
+	if i in [RULES, WHO]:
+		_read(i)
 		return
 	_sound("inspect-open" if i == SETUP else "ui-tap")
 	if i == SETUP:
 		setup_open = true
 		_show_setup()
+
+
+## As Regras e as fichas, que abrem em quem voce e. A partida segue parada, e a pausa espera por baixo.
+func _read(i: int) -> void:
+	reading = Rulebook.new().setup(game) if i == RULES else Profiles.new().of(game.role(0)).setup(game)
+	game.add_child(reading)
+	_paint_sheets(false)
+	await reading.closed
+	_paint_sheets(true)
+	reading.queue_free()
+	reading = null
 
 
 ## A palavra da barra tocada vira a pergunta; -1 desfaz.
@@ -474,10 +495,10 @@ func _build_bars() -> void:
 		var bar := _slab(size * unit, 0.9, _sheet(size * 1.4, q))
 		bar.material_override.set_shader_parameter("front", 0.0)  # a carta que ficou no ar passa por cima
 		spots[i] = [bar, q]
-	for i: int in [GO, SETUP]:               # Continuar e, menor, Opcoes ao lado
-		var px := Vector2([770, 510][i], 560)
-		var q := PauseSign.new().make(PauseSign.GO + i, WORDS[i], Rect2(Vector2.ZERO, px), [150, 122][i], true)
-		spots[i] = [_slab(Vector2(px.x / px.y, 1.0), 0.07, _sheet(px, q)), q]
+	for i: int in LOWER:
+		var px: Vector2 = LOWER[i].size
+		var q := PauseSign.new().make(PauseSign.GO + i, WORDS[i], Rect2(Vector2.ZERO, px), 112 if i == GO else 94, true)
+		spots[i] = [_slab(px / 560.0, 0.07, _sheet(px, q)), q]
 	for i in 2:
 		var crack := PauseSign.new().make(PauseSign.CRACK, "", Rect2(0, 0, 900, 500), 10)
 		var m := MeshInstance3D.new()
@@ -489,6 +510,7 @@ func _build_bars() -> void:
 		m.material_override = mat
 		add_child(m)
 		pieces.append(m)
+		_cracks.append(m)
 
 
 ## O contorno de uma escolha, na tela.
@@ -538,8 +560,8 @@ func _pose() -> void:
 		# De pe no chao, um pouco viradas para o meio e pendendo para tras.
 		var b := Basis(Vector3.UP, -side * 0.16) * Basis(Vector3.RIGHT, -0.60 - 0.05 * pow(hit, 3.0))
 		pieces[i].global_transform = Transform3D(b, foot + Vector3.UP * high + b.y * size.y * 0.5)
-		pieces[4 + i].global_position = foot + Vector3(0, 0.02, -0.4)
-		pieces[4 + i].visible = fall >= 1.0
+		_cracks[i].global_position = foot + Vector3(0, 0.02, -0.4)
+		_cracks[i].visible = fall >= 1.0
 		if fall >= 1.0 and open:
 			jolt += 0.05 * exp(-(u - 0.42 - 0.20 * i) * 22.0)
 		if _once("barra%d" % i, 0.42 + 0.20 * i):
@@ -551,7 +573,7 @@ func _pose() -> void:
 	var depth := 3.0
 	var wide := 840.0 / 1080.0 * 2.0 * Rig.HALF * depth / (1300.0 / 560.0)
 	var lower := eye * Transform3D(Basis(Vector3.RIGHT, lerpf(-1.35, -0.42, e)), rig.at(Vector2(540, lerpf(2350, 1640, e)), depth)).scaled_local(Vector3.ONE * wide)
-	for i in 2:
+	for i: int in LOWER:
 		var press: float = pow(spots[i][1].hit, 3.0)
-		var off: float = [385.0 - 650.0, 1045.0 - 650.0][i] / 560.0
-		pieces[2 + i].global_transform = lower.translated_local(Vector3(off, 0, 0)).scaled_local(Vector3.ONE * (1.0 - 0.06 * press))
+		var off: Vector2 = (LOWER[i].get_center() - Vector2(650, 280)) / 560.0
+		spots[i][0].global_transform = lower.translated_local(Vector3(off.x, -off.y, 0)).scaled_local(Vector3.ONE * (1.0 - 0.06 * press))

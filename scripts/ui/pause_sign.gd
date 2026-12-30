@@ -3,7 +3,7 @@ extends Control
 ## Um desenho da pausa, riscado a giz: a palavra, o sinal dela e a moldura. Tem relogio proprio, porque a partida esta parada.
 
 const CHALK := preload("res://shaders/pausa_giz.gdshader")
-enum { GO, SETUP, AGAIN, LEAVE, CRACK }
+enum { GO, SETUP, AGAIN, LEAVE, RULES, WHO, CRACK }
 
 var kind := GO
 var text := ""
@@ -133,6 +133,26 @@ func _sign(c: Vector2, r: float) -> void:
 			draw_colored_polygon(PackedVector2Array([head[0], head[1], head[2], c + Vector2(0.10, 0.42) * r, c + Vector2(0.10, -0.40) * r]), Kit.VOID)
 			for line: PackedVector2Array in [door, shaft, head]:
 				draw_polyline(line, ink, w, true)
+		RULES:                       # o livro aberto
+			var leaf := func(side: float) -> PackedVector2Array:
+				var out := PackedVector2Array()
+				for p: Vector2 in [Vector2(0, -0.55), Vector2(0.45, -0.80), Vector2(1.10, -0.68), Vector2(1.10, 0.62), Vector2(0.45, 0.52), Vector2(0, 0.80)]:
+					out.append(c + Vector2(p.x * side, p.y) * r)
+				return out
+			for side: float in [-1.0, 1.0]:
+				var one: PackedVector2Array = leaf.call(side)
+				draw_colored_polygon(one, Kit.VOID)
+				draw_polyline(one + PackedVector2Array([one[0], one[1]]), ink, w, true)
+				for k in 3:
+					draw_polyline(PackedVector2Array([c + Vector2(side * 0.28, -0.24 + k * 0.28) * r, c + Vector2(side * 0.86, -0.36 + k * 0.28) * r]), ink, w * 0.6, true)
+		WHO:                         # tres cartas em leque, com alguem na do meio
+			for k: float in [-1.0, 1.0, 0.0]:
+				var turn := Transform2D(k * 0.30, c + Vector2(k * 0.72, 0.10 * absf(k)) * r)
+				var card := turn * PackedVector2Array([Vector2(-0.50, -0.86) * r, Vector2(0.50, -0.86) * r, Vector2(0.50, 0.86) * r, Vector2(-0.50, 0.86) * r])
+				draw_colored_polygon(card, Kit.VOID)
+				draw_polyline(card + PackedVector2Array([card[0], card[1]]), ink, w, true)
+			draw_arc(c + Vector2(0, -0.26) * r, r * 0.20, 0.0, TAU, 17, ink, w * 0.8, true)
+			draw_arc(c + Vector2(0, 0.48) * r, r * 0.32, -PI, 0.0, 13, ink, w * 0.8, true)
 
 
 ## A marca que a barra deixa no chao: rachaduras curtas que saem do pe dela.

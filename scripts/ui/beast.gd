@@ -40,7 +40,7 @@ func wind_up(card: Card, version: int) -> void:
 	card.thrust = THRUST[version]
 	card.leads = version != 1  # no Rasante e no Cometa ela sai por cima da boca, que se abre ou estala atras dela
 	if card.leads:
-		get_tree().create_timer(LETS_GO[version] - 0.05).timeout.connect(func() -> void: card.front = Throws.OVER_ALL + 1.0)
+		get_tree().create_timer(LETS_GO[version] - 0.05, false).timeout.connect(func() -> void: card.front = Throws.OVER_ALL + 1.0)
 	await super(card, version)
 	await get_tree().process_frame  # o ultimo passo do gesto aparece antes do primeiro do voo
 	if version == 1:

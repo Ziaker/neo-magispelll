@@ -3,7 +3,6 @@ extends Node
 ## arrumada; o oponente joga pelo roteiro. Todo toque passa por "gate", que so deixa chegar a mesa o que a licao aceita agora.
 ## Nenhum passo tem prazo: quem demora ve o risco de giz de novo, e quem toca no lugar errado tambem.
 
-const Desenho := preload("res://scripts/debug/ajuda/desenho.gd")
 const TOP := 128.0                ## onde a frase comeca
 
 var demo: Demo
@@ -241,7 +240,7 @@ func ring(at: Vector2, r := 86.0, ink := Kit.CREAM) -> void:
 
 
 func frame(b: Control) -> void:
-	Desenho.frame(chalk, Rect2(b.position, b.size).grow(12.0 + 5.0 * _beat()), Kit.CREAM, 6.0, rough(4), false, 3.0)
+	HelpArt.frame(chalk, Rect2(b.position, b.size).grow(12.0 + 5.0 * _beat()), Kit.CREAM, 6.0, rough(4), false, 3.0)
 
 
 ## Uma seta que se risca de um lugar ao outro, espera e se risca de novo.
@@ -262,7 +261,7 @@ func arrow(a: Vector2, b: Vector2) -> void:
 
 
 func word(at: Vector2, text: String, fs: int, ink := Kit.CREAM) -> void:
-	Desenho.word(chalk, at, text, fs, ink)
+	HelpArt.word(chalk, at, text, fs, ink)
 
 
 ## O valor escrito em giz por cima da carta virada.

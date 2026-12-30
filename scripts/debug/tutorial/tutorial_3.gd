@@ -190,7 +190,7 @@ func paint() -> void:
 		var fs := int(lerpf(230.0, 150.0, k))
 		var w := Kit.FONT.get_string_size(stamp, HORIZONTAL_ALIGNMENT_LEFT, -1, 150).x + 90.0
 		var box := Rect2(vs.x * 0.5 - w * 0.5, 800, w, 230)
-		Desenho.frame(chalk, box, Color(Kit.CREAM, k), 8.0, rough(3))
+		HelpArt.frame(chalk, box, Color(Kit.CREAM, k), 8.0, rough(3))
 		word(box.get_center(), stamp, fs, Color(Kit.CREAM, k))
 	if curtain <= 0.0:
 		return
@@ -201,7 +201,7 @@ func paint() -> void:
 		word(Vector2(vs.x * 0.5, 780), "Você já sabe jogar!", 104, ink)
 		word(Vector2(vs.x * 0.5, 930), "Tire as 3 vidas dela e vença.", 64, ink)
 		return
-	Desenho.frame(chalk, Rect2(90, 430, vs.x - 180, 880), ink, 7.0, rough(1), false, 3.0)
+	HelpArt.frame(chalk, Rect2(90, 430, vs.x - 180, 880), ink, 7.0, rough(1), false, 3.0)
 	word(Vector2(vs.x * 0.5, 540), "Desafio %d de 3" % (which + 1), 66, Color(ink, ink.a * 0.75))
 	word(Vector2(vs.x * 0.5, 670), HEADS[which], 130, ink)
 	chalk.draw_multiline_string(Kit.FONT, Vector2(130, 870), GOALS[which], HORIZONTAL_ALIGNMENT_CENTER, vs.x - 260.0, 80, -1, ink)
@@ -223,10 +223,10 @@ func _goal() -> void:
 		got = total
 	for i in total:
 		var c := Vector2(vs.x * 0.5 + (i - (total - 1) * 0.5) * 100.0, 340)
-		Desenho.frame(chalk, Rect2(c - Vector2(30, 30), Vector2(60, 60)), Kit.CREAM, 5.0, rough(i + 5), true, 1.5)
+		HelpArt.frame(chalk, Rect2(c - Vector2(30, 30), Vector2(60, 60)), Kit.CREAM, 5.0, rough(i + 5), true, 1.5)
 		if i < got:
-			Desenho.line(chalk, c + Vector2(-20, 0), c + Vector2(-4, 18), Kit.CREAM, 9.0, rough(1), 1.0)
-			Desenho.line(chalk, c + Vector2(-4, 18), c + Vector2(30, -30), Kit.CREAM, 9.0, rough(1), 1.0)
+			HelpArt.line(chalk, c + Vector2(-20, 0), c + Vector2(-4, 18), Kit.CREAM, 9.0, rough(1), 1.0)
+			HelpArt.line(chalk, c + Vector2(-4, 18), c + Vector2(30, -30), Kit.CREAM, 9.0, rough(1), 1.0)
 
 
 # ---------------------------------------------------------------- o dedo do roteiro

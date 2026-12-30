@@ -4,7 +4,7 @@ render_mode cull_back, unshaded, shadows_disabled;
 
 #include "res://shaders/chalk.gdshaderinc"
 
-const vec2 GRID = vec2(9.0, 8.0);
+uniform vec2 GRID = vec2(9.0, 8.0);   // casas da folha: outra, para uma carta com folha propria
 
 uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 cell = vec2(0.0);

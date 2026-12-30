@@ -130,7 +130,7 @@ func paint() -> void:
 		var w := Kit.FONT.get_string_size(chapter, HORIZONTAL_ALIGNMENT_LEFT, -1, 170).x
 		var box := Rect2(vs.x * 0.5 - w * 0.5 - 60, 900, w + 120, 260)
 		chalk.draw_rect(box, Color(Kit.VOID, a))
-		Desenho.frame(chalk, box, Color(Kit.CREAM, a), 7.0, rough(2), false)
+		HelpArt.frame(chalk, box, Color(Kit.CREAM, a), 7.0, rough(2), false)
 		word(box.get_center(), chapter, 170, Color(Kit.CREAM, a))
 
 
