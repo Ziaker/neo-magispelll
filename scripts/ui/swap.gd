@@ -6,7 +6,7 @@ extends Rend
 const OWN := [["Marionete", "Espelho"], ["Pele", "Emboscada", "Briga"], [], []]  ## as opções da aba Magia, na ordem de Kit.HEROES: o Monstro do Mago e o Q da Besta
 const MOVES: JSON = preload("res://assets/spells/troca.json")
 ## Segundos que cada som começa antes da sua batida (prototypes/audio/gera_magias_besta.py escreve esta tabela).
-const LEAD := {"garrada": 0.120, "corta": 0.080, "engole": 0.210, "dentro0": 0.070, "dentro1": 0.070, "dentro2": 0.070, "solta": 0.187, "bate": 0.0}
+const LEAD := {"garrada": 0.120, "corta": 0.080, "engole": 0.210, "dentro0": 0.070, "dentro1": 0.070, "dentro2": 0.070, "solta": 0.187, "bate": 0.000, "mergulha": 0.121, "cava": 0.000, "abre": 0.169, "prende": 0.070, "salta": 0.130, "cospe": 0.080, "choque": 0.127, "golpe0": 0.060, "golpe1": 0.060, "golpe2": 0.060, "golpe3": 0.060, "golpe4": 0.060, "golpe5": 0.060, "risca": 0.000, "agarra": 0.070, "puxa0": 0.057, "puxa1": 0.050, "arranca": 0.191, "gira": 0.200, "crava": 0.020}
 
 var prey: Card                         ## a que sai do slot e vai para o Cemitério
 var fresh: Card                        ## a numeral do Cemitério, que entra oculta
@@ -111,10 +111,7 @@ func slam(when: float) -> void:
 		fresh.lie_down(Arena.CARD_Y)
 		fresh.squash(1.3, 1.2, 0.26)
 		game._held.erase(fresh)
-		var quiet := not score().is_empty()
-		game.throws._impact(fresh, to, quiet)
-		if not quiet:
-			fx.sfx("card-shatter", 0.8, -7.0)
+		game.throws._impact(fresh, to, true)
 		rig.shake(0.05, 0.16)
 		motes(den(), 12, 130.0, Vector3.UP, 6.0)
 		for lane: Array in game.field:
@@ -153,8 +150,6 @@ func drop(when: float) -> void:
 	prey.lie_down(prey.global_position.y)
 	prey.squash(1.15, 1.1, 0.2)
 	game._held.erase(prey)
-	if score().is_empty():
-		fx.sfx("card-play", 0.85, -5.0)
 	motes(pit(), 6, 90.0, Vector3.UP, 6.0)
 
 
