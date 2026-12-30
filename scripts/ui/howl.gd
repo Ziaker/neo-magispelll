@@ -6,10 +6,15 @@ extends Rage
 
 const BITE := 1.76
 const SLAM := 2.18
+const SCORE := [["garrada", 0.17], ["cospe", 0.38], ["pulso0", 0.68], ["pulso1", 0.94], ["ruge", 1.24], ["morde", BITE], ["bate", SLAM]]
 
 
 func plan() -> String:
 	return "rugido"
+
+
+func score() -> Array:
+	return SCORE
 
 
 func act() -> void:
@@ -50,8 +55,6 @@ func claw() -> void:
 	var size := maxf(card_px(_pet_at.origin, 1.0), 170.0)
 	rake(q + Vector2(size * 1.25, -size * 0.75), q + Vector2(-size * 1.20, size * 0.60), Vector2(-20, size * 0.25), depth(_pet_at.origin) - 0.4, k[0], k[2], size * 0.27, 36.0)
 	if once("garra", 0.17):
-		fx.sfx("card-shatter", 0.8, -3.0)
-		fx.sfx("besta-k", 1.1, -8.0)
 		rig.shake(0.045, 0.14)
 		motes(_pet_at.origin, 12, 140.0, Vector3.UP, ABOVE)
 		pet.tween_param("flash", 0.8, 0.0, 0.18)
@@ -73,7 +76,6 @@ func climb(xf: Transform3D) -> void:
 	if t < 0.30:
 		return
 	if once("sobe", 0.30):
-		fx.sfx("card-flip", 0.9, -4.0)
 		motes(_pet_at.origin, 7, 100.0, Vector3.UP, ABOVE)
 	var a := piece("A")
 	var v := piece("V")
@@ -95,7 +97,6 @@ func pulse(xf: Transform3D) -> void:
 	for i in 2:
 		var at: float = [0.68, 0.94][i]
 		if once("bate%d" % i, at):
-			fx.sfx("card-play", 0.5 - 0.05 * i, -1.0)
 			rig.shake(0.018 + 0.012 * i, 0.10)
 			pet.tween_param("flash", 0.45 + 0.2 * i, 0.0, 0.16)
 		var age := (t - at) / 0.34
@@ -112,7 +113,6 @@ func talons(xf: Transform3D) -> void:
 		return
 	var w := card_px(xf.origin, xf.basis.get_scale().x)
 	if once("unhas", 0.98):
-		fx.sfx("card-shatter", 1.1, -7.0)
 		for way: float in [-1.0, 1.0]:
 			motes(xf * Vector3(0.5 * way, 0, 0), 5, 120.0, rig.goal.basis.x * way, ABOVE)
 	for way: float in [-1.0, 1.0]:
@@ -216,8 +216,6 @@ func teeth(live: Transform3D, open: float, alpha: float) -> void:
 
 func shout(xf: Transform3D) -> void:
 	if once("ruge", 1.24):
-		fx.sfx("besta-k", 0.62, 0.0)
-		fx.sfx("card-shatter", 0.5, -4.0)
 		rig.shake(0.06, 0.42)
 		fx.burst(xf.origin, wide(380.0, depth(xf.origin)), Kit.hot(side, 0.8), 0.18, false, 15.0, ABOVE - 3.0)
 		motes(xf.origin, 14, 240.0, rig.goal.basis.y, ABOVE)
@@ -226,8 +224,6 @@ func shout(xf: Transform3D) -> void:
 		waves(xf)
 		times_two(xf)
 	if once("morde", BITE):
-		fx.sfx("card-play", 0.7, 0.0)
-		fx.sfx("card-shatter", 1.0, -5.0)
 		rig.shake(0.05, 0.14)
 		pet.tween_param("flash", 0.8, 0.0, 0.18)
 		motes(xf.origin, 10, 170.0, rig.goal.basis.y, ABOVE)

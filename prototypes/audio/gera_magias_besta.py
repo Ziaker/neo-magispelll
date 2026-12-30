@@ -4,6 +4,8 @@
   q   Troca Predatória, no timbre Garras no Ar. Pele: garrada, corta, engole, dentro0 a 2, solta, bate.
       Emboscada e Briga: q_outros. Aprovados em 29/12/2026.
   k   Roubo Brutal (Naco), no timbre Pedra: risca, agarra, puxa0 e 1, arranca, gira, crava. Aprovado em 29/12/2026.
+  monstro  Fúria Selvagem. Cisão, no timbre Tendão: racha, parte0 e 1, separa, cresce, junta, marca. Rugido, no timbre
+      Garganta: pulso0 e 1, ruge, morde. Aprovados em 30/12/2026.
 
 python gera_magias_besta.py PASTA   ->  PASTA/<momento>.wav, em 48 kHz estéreo
 """
@@ -294,6 +296,90 @@ def k():
     yield "crava", *air(x, .02, -10, .35, .3)
 
 
+# ------------------------------------------------- Fúria Selvagem: Cisão, "Tendão"
+
+def fit(x, n): return np.concatenate([x, np.zeros(max(0, n - len(x)))])[:n]
+
+
+def late(x, at, n):
+    y = np.zeros(n); k = int(at * SR); m = min(len(x), n - k); y[k:k + m] = x[:m]; return y
+
+
+def pull(t, f0, f1, env, q=7., creak=.45):
+    """Tendão esticando: ruído em ressonâncias estreitas que sobem juntas, com um ranger lento."""
+    m = len(t); f = smooth(t, [(0, f0), (t[-1] * .75, f1), (t[-1], f1 * .8)])
+    x = sum(a * glide(pink(m), f * k, q * (1 + .2 * i)) for i, (k, a) in enumerate([(1, 1), (1.52, .8), (2.31, .7), (3.4, .5)]))
+    return even(x * alive(m, 24, creak) * np.maximum(smooth(t, env), 0))
+
+
+def slap(t, at, lo, hi, dec):
+    """Couro batendo: corpo macio, sem estalo."""
+    k = np.maximum(t - at, 0)
+    return even(sos(pink(len(t)), "band", [lo, hi]) * np.exp(-k / dec) * (t >= at) * (1 - np.exp(-k / .004)))
+
+
+def cisao():
+    # sobe com "cospe" e volta ao slot com "bate"
+    t = T(.36)
+    x = 1.1 * slap(t, .06, 260, 1900, .035) + .8 * thud(t, .06, 74, 70, .02, .08) + .6 * fit(four(.24, 600, 2300, .06, .010, 1.6), len(t))
+    yield "racha", *air(x, .06, -14, .3, .2)
+    for i in (0, 1):
+        t = T(.22)
+        yield f"parte{i}", *air(pull(t, 260 + 90 * i, 520 + 260 * i, [(0, 0), (.07, 1), (.13, .6), (.22, 0)]) + .35 * thud(t, .05, 86 + 10 * i, 40, .02, .05), .06, -18.5 + 1.5 * i, .3, .14)
+    t = T(.52)
+    x = .8 * pull(t, 420, 1500, [(0, 0), (.10, .7), (.155, 1), (.185, .12), (.30, .04), (.52, 0)], 6.) + 1.1 * slap(t, .16, 380, 3400, .04) + .8 * fit(np.concatenate([np.zeros(int(.09 * SR)), four(.34, 700, 2400, .07, .012, 1.5)]), len(t)) + .5 * thud(t, .16, 64, 80, .025, .10)
+    yield "separa", *air(x, .16, -13.5, .35, .2)
+    t = T(.40)
+    x = pull(t, 200, 900, [(0, 0), (.08, .4), (.25, 1), (.30, .5), (.40, 0)], 5., .3) + .7 * slap(t, .28, 300, 2000, .03)
+    yield "cresce", air(x, .28, -18, .3, .14)[0], .28
+    t = T(.50)
+    x = 1.3 * slap(t, .12, 220, 2300, .055) + 1.0 * thud(t, .12, 60, 90, .03, .13) + .5 * fit(even(whoosh(T(.26), 420, 1900, .11, 1.5)), len(t)) + .35 * slap(t, .145, 700, 3000, .03)
+    yield "junta", *air(x, .12, -11.5, .35, .22)
+    t = T(.30)
+    x = sum(late(even(whoosh(T(.11), a, b, .035, 2.)) * v, at, len(t)) for at, a, b, v in [(0, 700, 2300, 1), (.075, 650, 2000, .9), (.15, 600, 2700, 1)])
+    yield "marca", air(x, 0, -20.5, .2, .1)[0], .0
+
+
+# ------------------------------------------------- Fúria Selvagem: Rugido, "Garganta"
+
+def voice(t, f0, mouth, env, dirt=.8):
+    """Garganta: pulsos macios e irregulares, mais sopro que pulsa junto, pela boca que se abre."""
+    m = len(t)
+    f = smooth(t, f0) * (1 + .07 * (alive(m, 18, 1.) - 1) + .05 * (alive(m, 55, 1.) - 1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    puls = np.exp(1.1 * (np.cos(ph) - 1)); sub = .72 + .28 * np.cos(ph / 2 + .6 * alive(m, 9, 1.))
+    # a voz só passa pela ressonância grave; do médio para cima é sopro, senão os pulsos viram zumbido
+    breath = dirt * pink(m) * (.35 + .9 * puls * sub)
+    src = sos((puls - puls.mean()) * sub * 1.6, "low", 700) + breath
+    o = smooth(t, mouth)
+    x = glide(src, 260 + 480 * o, 2.2) + .9 * glide(src, 780 + 620 * o, 2.6) + .7 * glide(breath, 2100 + 700 * o, 2.) + .3 * glide(breath, 3600 + 0 * o, 1.6)
+    return even(np.tanh(1.6 * even(x) * 2) * np.maximum(smooth(t, env), 0) * alive(m, 16, .25))
+
+
+IN = .20     # puxa o ar por 0,20 s, ruge até a mordida
+RENV = [(0, 0), (.03, .8), (.09, 1), (.30, .92), (.45, .7), (.53, .12), (.58, 0)]
+
+
+def inhale(n, f0, f1, v):
+    t = T(IN + .03); return late(even(glide(pink(len(t)), smooth(t, [(0, f0), (IN, f1), (IN + .03, f1)]), 1.8) * smooth(t, [(0, 0), (IN * .7, .5), (IN, 1), (IN + .03, 0)])) * v, 0, n)
+
+
+def rugido():
+    # abre com "garrada", sobe com "cospe" e volta ao slot com "bate"
+    for i in (0, 1):
+        t = T(.24)
+        x = voice(t, [(0, 58 + 8 * i), (.24, 46)], [(0, .05), (.06, .25 + .2 * i), (.24, 0)], [(0, 0), (.05, 1), (.12, .4), (.24, 0)]) + .8 * thud(t, .03, 58 + 4 * i, 40, .02, .08)
+        yield f"pulso{i}", *air(x, .05, -18.5 + 2 * i, .3, .16)
+    t = T(.58)
+    r = voice(t, [(0, 78), (.10, 128), (.30, 112), (.58, 66)], [(0, .2), (.08, 1), (.40, .85), (.58, .1)], RENV)
+    n = int((IN + .58) * SR)
+    x = inhale(n, 500, 1500, .22) + late(r + .35 * thud(t, .02, 52, 60, .04, .22), IN, n)
+    yield "ruge", air(x, IN, -11.5, .4, .22)[0], IN
+    t = T(.26)
+    x = 1.1 * slap(t, .04, 420, 3000, .022) + .8 * thud(t, .04, 86, 70, .015, .06) + .4 * voice(t, [(0, 80), (.26, 50)], [(0, .6), (.05, 0), (.26, 0)], [(0, 0), (.03, .7), (.10, .4), (.26, 0)])
+    yield "morde", *air(x, .04, -14, .3, .16)
+
+
 def main():
     global rng
     out = Path(sys.argv[1])
@@ -301,7 +387,7 @@ def main():
     rng = np.random.default_rng(20261229)
     for part, x, db, wet in j():
         sf.write(out / f"{part}.wav", finish(x, db, wet), SR, subtype="PCM_16")
-    for seed, spell in [(20261229, q), (41, q_outros), (29, k)]:
+    for seed, spell in [(20261229, q), (41, q_outros), (29, k), (62, cisao), (64, rugido)]:
         rng = np.random.default_rng(seed)
         for part, y, lead in spell():
             sf.write(out / f"{part}.wav", y, SR, subtype="PCM_16")

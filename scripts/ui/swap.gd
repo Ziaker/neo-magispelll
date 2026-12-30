@@ -6,7 +6,7 @@ extends Rend
 const OWN := [["Marionete", "Espelho"], ["Pele", "Emboscada", "Briga"], [], []]  ## as opções da aba Magia, na ordem de Kit.HEROES: o Monstro do Mago e o Q da Besta
 const MOVES: JSON = preload("res://assets/spells/troca.json")
 ## Segundos que cada som começa antes da sua batida (prototypes/audio/gera_magias_besta.py escreve esta tabela).
-const LEAD := {"garrada": 0.120, "corta": 0.080, "engole": 0.210, "dentro0": 0.070, "dentro1": 0.070, "dentro2": 0.070, "solta": 0.187, "bate": 0.000, "mergulha": 0.121, "cava": 0.000, "abre": 0.169, "prende": 0.070, "salta": 0.130, "cospe": 0.080, "choque": 0.127, "golpe0": 0.060, "golpe1": 0.060, "golpe2": 0.060, "golpe3": 0.060, "golpe4": 0.060, "golpe5": 0.060, "risca": 0.000, "agarra": 0.070, "puxa0": 0.057, "puxa1": 0.050, "arranca": 0.191, "gira": 0.200, "crava": 0.020}
+const LEAD := {"garrada": 0.120, "corta": 0.080, "engole": 0.210, "dentro0": 0.070, "dentro1": 0.070, "dentro2": 0.070, "solta": 0.187, "bate": 0.000, "mergulha": 0.121, "cava": 0.000, "abre": 0.169, "prende": 0.070, "salta": 0.130, "cospe": 0.080, "choque": 0.127, "golpe0": 0.060, "golpe1": 0.060, "golpe2": 0.060, "golpe3": 0.060, "golpe4": 0.060, "golpe5": 0.060, "risca": 0.000, "agarra": 0.070, "puxa0": 0.057, "puxa1": 0.050, "arranca": 0.191, "gira": 0.200, "crava": 0.020, "racha": 0.060, "parte0": 0.076, "parte1": 0.060, "separa": 0.160, "cresce": 0.280, "junta": 0.120, "marca": 0.000, "pulso0": 0.050, "pulso1": 0.050, "ruge": 0.200, "morde": 0.040}
 
 var prey: Card                         ## a que sai do slot e vai para o Cemitério
 var fresh: Card                        ## a numeral do Cemitério, que entra oculta

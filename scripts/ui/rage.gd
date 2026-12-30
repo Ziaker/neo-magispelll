@@ -42,7 +42,7 @@ func go_home(u: float) -> void:
 	if u < 1.0:
 		game.fly_home(joker, _joker_from, u)
 	elif once("em_casa", 0.0):
-		game.at_home(joker, true)
+		game.at_home(joker, true, true)
 
 
 ## De frente para quem vê. Oculta, é o verso que olha para quem vê.
@@ -108,8 +108,7 @@ func fall(when: float) -> void:
 		pet.squash(1.3, 1.2, 0.26)
 		game._held.erase(pet)
 		game._raised.erase(pet)  # o selo da Fúria já pode nascer
-		game.throws._impact(pet, _pet_at)
-		fx.sfx("card-shatter", 0.8, -7.0)
+		game.throws._impact(pet, _pet_at, true)
 		rig.shake(0.05, 0.16)
 		motes(_pet_at.origin, 12, 130.0, Vector3.UP, 6.0)
 	spikes(_pet_at.origin, 160.0, t - when, 12, 5)

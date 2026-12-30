@@ -2194,7 +2194,7 @@ func fly_home(joker: Card, a: Array, u: float) -> void:
 	joker.global_transform = rig.goal * _bow(a, _seen(rig.goal.affine_inverse() * monster_home(joker.side)), Vector2(0, -90), Vector2(0, -170), u, clampf(u, 0.0, 1.0))
 
 
-func at_home(joker: Card, fade := false) -> void:
+func at_home(joker: Card, fade := false, quiet := false) -> void:
 	joker.global_transform = monster_home(joker.side)
 	joker.spot = joker.global_position
 	joker.lie_down(joker.spot.y)
@@ -2204,7 +2204,8 @@ func at_home(joker: Card, fade := false) -> void:
 		uses[joker].spend(engine.state.players[joker.side].monster.monster_uses)
 	if fade:
 		joker.tween_param("glow", 0.35, 0.0, 0.3)
-	fx.sfx("card-play", 0.8, -4.0)
+	if not quiet:
+		fx.sfx("card-play", 0.8, -4.0)
 
 
 ## A Ilusao Arcana do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.

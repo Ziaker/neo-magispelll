@@ -7,12 +7,17 @@ extends Rage
 const RIP := 0.94
 const CLAP := 1.64
 const SLAM := 2.20
+const SCORE := [["racha", 0.22], ["cospe", 0.36], ["parte0", 0.60], ["parte1", 0.76], ["separa", RIP], ["cresce", 1.36], ["junta", CLAP], ["marca", 1.70], ["bate", SLAM]]
 
 var _half: Array[Card] = []            ## 0 = a da esquerda, 1 = a da direita
 
 
 func plan() -> String:
 	return "cisao"
+
+
+func score() -> Array:
+	return SCORE
 
 
 func act() -> void:
@@ -44,8 +49,6 @@ func chop() -> void:
 	var path := func(u: float) -> Vector3: return spot(q + Vector2(18.0 * sin(u * PI), lerpf(-360.0, 210.0, u)), deep)
 	cut(path, k[0], k[2], 62.0)
 	if once("racha", 0.22):
-		fx.sfx("card-shatter", 0.65, -2.0)
-		fx.sfx("besta-k", 1.0, -8.0)
 		rig.shake(0.05, 0.14)
 		pet.tween_param("flash", 0.8, 0.0, 0.18)
 		motes(_pet_at.origin, 12, 150.0, Vector3.UP, ABOVE)
@@ -55,8 +58,6 @@ func chop() -> void:
 func climb() -> void:
 	if t < 0.28 or _done.has("arranca"):
 		return
-	if once("sobe", 0.28):
-		fx.sfx("card-flip", 0.9, -4.0)
 	var a := piece("A")
 	pet.front = ABOVE - 2.0
 	pet.param("glow", 0.35 * ramp(0.4, 0.6))
@@ -111,8 +112,6 @@ func halves() -> void:
 				var b := c.global_transform * Vector3(-way * minf(g + rng.randf_range(0.08, 0.24), 0.52), y + rng.randf_range(-0.05, 0.05), 0.02)
 				blade(a, b, 17.0, ink(rng.randf_range(0.4, 1.0)), ABOVE - 1.4)
 	if once("arranca", RIP):
-		fx.sfx("card-shatter", 0.5, 0.0)
-		fx.sfx("besta-k", 0.8, -3.0)
 		rig.shake(0.06, 0.18)
 		var mid := stage(MID, WIDE)
 		motes(mid.origin, 14, 220.0, rig.goal.basis.y, ABOVE)
@@ -121,12 +120,8 @@ func halves() -> void:
 	spikes(stage(MID, WIDE).origin, 260.0, t - RIP, 14, 8, ABOVE - 2.6)
 	for i in 2:
 		if once("puxa%d" % i, [0.60, 0.76][i]):
-			fx.sfx("card-shatter", 1.1 - 0.2 * i, -6.0)
 			rig.shake(0.022 + 0.012 * i, 0.09)
-	if once("cresce", 1.08):
-		fx.sfx("card-flip", 0.7, -3.0)
 	if once("inteiras", 1.36):
-		fx.sfx("card-play", 0.8, -4.0)
 		for c in _half:
 			c.tween_param("flash", 0.9, 0.0, 0.20)
 			c.squash(1.12, 1.08, 0.2)
@@ -191,9 +186,6 @@ func merge() -> void:
 		pet.tween_param("flash", 1.0, 0.0, 0.24)
 		for c in _half:
 			c.param("cuts", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
-		fx.sfx("card-shatter", 0.5, 0.0)
-		fx.sfx("card-play", 0.55, 0.0)
-		fx.sfx("besta-k", 0.62, -2.0)
 		rig.shake(0.065, 0.24)
 		fx.burst(xf.origin, wide(360.0, depth(xf.origin)), Kit.hot(side, 0.8), 0.16, false, 15.0, ABOVE - 3.2)
 		motes(xf.origin, 14, 240.0, rig.goal.basis.y, ABOVE)
@@ -221,7 +213,3 @@ func merge() -> void:
 		var live := seen_xf()
 		var put := ramp(1.92, 2.02)
 		two_marks(live * Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.66, 0.47 * mark_size(), put) * n[3]), Vector3(to.x * put, lerpf(-0.10, to.y, put), 0.05)), Vector2.ZERO, n[2])
-		if once("risca", 1.70):
-			fx.sfx("card-shatter", 1.1, -6.0)
-		if once("risca2", 1.79):
-			fx.sfx("card-shatter", 0.9, -6.0)
