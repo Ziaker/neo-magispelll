@@ -25,6 +25,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 
 - Nada "pixelizado", com cara de videogame antigo (recusado na Troca Predatória, 29/12/2026): sem onda dente de serra, sem volume em degraus, sem estalos soltos.
 - Nenhum som sobrando depois da última batida, e nenhuma batida muda.
+- Carta soa como carta de verdade (31/12/2026): os sons feitos por cálculo foram chamados de irritantes e horríveis; o aceito foi uma gravação real. Nada de chiado, e o que toca muito tem várias gravações.
 
 ## O que ele espera de um personagem
 

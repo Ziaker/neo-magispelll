@@ -72,8 +72,6 @@ const SOUNDS := {
 	"besta-volta0": preload("res://assets/sfx/besta-volta0.ogg"),
 	"besta-volta1": preload("res://assets/sfx/besta-volta1.ogg"),
 	"card-apex": preload("res://assets/sfx/card-apex.ogg"),
-	"card-deal": preload("res://assets/sfx/card-deal.ogg"),
-	"card-flip": preload("res://assets/sfx/card-flip.ogg"),
 	"card-land-heavy": preload("res://assets/sfx/card-land-heavy.ogg"),
 	"card-land-light": preload("res://assets/sfx/card-land-light.ogg"),
 	"card-pat": preload("res://assets/sfx/card-pat.ogg"),
@@ -81,7 +79,6 @@ const SOUNDS := {
 	"card-play": preload("res://assets/sfx/card-play.ogg"),
 	"card-return": preload("res://assets/sfx/card-return.ogg"),
 	"card-shatter": preload("res://assets/sfx/card-shatter.ogg"),
-	"card-throw": preload("res://assets/sfx/card-throw.ogg"),
 	"combat-anticipate": preload("res://assets/sfx/combat-anticipate.ogg"),
 	"combat-clash": preload("res://assets/sfx/combat-clash.ogg"),
 	"combat-tie": preload("res://assets/sfx/combat-tie.ogg"),
@@ -104,6 +101,12 @@ const SOUNDS := {
 	"ui-wheel-tick": preload("res://assets/sfx/ui-wheel-tick.ogg"),
 	"victory": preload("res://assets/sfx/victory.ogg"),
 }
+## Virar, comprar e lancar carta: gravacoes de uma carta pousando, sorteadas sem repetir a anterior. O numero e o ganho de cada um.
+const TAKES := {"card-flip": 5.8, "card-deal": 3.6, "card-throw": 6.0}
+const PLACES := [preload("res://assets/sfx/card-place0.ogg"), preload("res://assets/sfx/card-place1.ogg"),
+		preload("res://assets/sfx/card-place2.ogg"), preload("res://assets/sfx/card-place3.ogg")]
+const LEAN := 0.25                ## quanto do tom pedido elas seguem: esticada demais, a gravacao soa falsa
+static var _last_place := 0
 const SCRATCH := preload("res://assets/cards/scratch.png")
 
 var rig: Rig
@@ -176,14 +179,25 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t, false).timeout
 
 
+## Poe num tocador o som pedido.
+static func load_sound(p: AudioStreamPlayer, name: String, pitch: float, db: float) -> void:
+	p.bus = Prefs.BUS
+	if name in TAKES:
+		_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
+		p.stream = PLACES[_last_place]
+		p.pitch_scale = 1.0 + (pitch - 1.0) * LEAN
+		p.volume_db = db + TAKES[name]
+		return
+	p.stream = SOUNDS[name]
+	p.pitch_scale = pitch
+	p.volume_db = db
+
+
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
 	if muted:
 		return
 	var p := AudioStreamPlayer.new()
-	p.bus = Prefs.BUS
-	p.stream = SOUNDS[name]
-	p.pitch_scale = pitch
-	p.volume_db = db
+	load_sound(p, name, pitch, db)
 	add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)

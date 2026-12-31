@@ -230,9 +230,7 @@ func _dress() -> void:
 func _sound(name: String, pitch := 1.0) -> void:
 	if game.fx.muted:
 		return
-	_voice.stream = Fx.SOUNDS[name]
-	_voice.pitch_scale = pitch
-	_voice.volume_db = -10.0 if name.begins_with("card") else -4.0   # os da interface, na altura em que o jogo os toca
+	Fx.load_sound(_voice, name, pitch, -10.0 if name.begins_with("card") else -4.0)   # os da interface, na altura em que o jogo os toca
 	_voice.play()
 
 

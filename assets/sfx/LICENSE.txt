@@ -1,8 +1,10 @@
 SONS PRÓPRIOS DO NEO (29/12/2026): os arquivos abaixo são gerados por código em
 prototypes/audio/ e substituem os de mesmo nome citados mais adiante neste arquivo.
-Só card-play.ogg e besta-k.ogg, entre os que o jogo toca hoje, ainda vêm dos pacotes.
+Entre os que o jogo toca hoje, vêm dos pacotes card-play.ogg, besta-k.ogg e card-place0 a 3.ogg
+(30/12/2026: Casino Audio, card-place-1 a 4.ogg, preparados por prepara_cartas_reais.py),
+que são os sons de virar, comprar e lançar carta.
 
-  gera_cartas_papel_giz.py          card-pick, card-flip, card-deal, card-throw, card-apex,
+  gera_cartas_papel_giz.py          card-pick, card-apex,
                                     card-land-light, card-land-heavy, card-pat, card-return
   gera_feedback_pedra_sopro.py      ui-tap, ui-toggle, ui-wheel-tick, ui-equip, ui-ready,
                                     phase-change, seal-stamp, inspect-open, spell-announce,
