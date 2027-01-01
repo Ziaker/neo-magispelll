@@ -36,11 +36,22 @@ func make(text: String, em: float, ink: Color, font: Font, room := INF, thick :=
 
 
 static func _repassed(shape: TextMesh, off: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
+	var one := shape.surface_get_arrays(0)
+	var at := PackedVector3Array()
+	var order := PackedInt32Array()
 	for i in 6:
 		var way := Vector2.from_angle(TAU * i / 6.0) * off
-		st.append_from(shape, 0, Transform3D(Basis(), Vector3(way.x, way.y, 0.0)))
-	return st.commit()
+		var first := at.size()
+		at.append_array(Transform3D(Basis(), Vector3(way.x, way.y, 0.0)) * (one[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		for v: int in one[Mesh.ARRAY_INDEX]:
+			order.append(first + v)
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = at
+	data[Mesh.ARRAY_INDEX] = order
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	return out
 
 
 func param(name: String, v: Variant) -> void:

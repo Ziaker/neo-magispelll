@@ -37,6 +37,7 @@ var _word: ChalkWord
 var _said: Array[ChalkWord] = []       ## numero e nome de cada dado, na ordem em que aparecem
 var _texts: Array[ChalkWord] = []
 var _home := Vector2.ZERO              ## onde ele estava quando a mesa subiu
+var _to_make: Array[Callable] = []     ## as palavras que ainda nao foram montadas
 var _faded := {}                       ## as placas, e o quanto cada uma aparecia
 var _inks: Array[Color] = []           ## as cores dos quatro montes
 
@@ -102,10 +103,11 @@ func _write(on: Node3D) -> void:
 
 
 func _lay(on: Node3D, text: String, at: Vector2, em: float, ink_: Color, room: float, thick := 0.0, font: Font = null) -> ChalkWord:
-	var w := ChalkWord.new().make(text, em, ink_, font if font != null else Kit.FONT, room, thick)
+	var w := ChalkWord.new()
+	w.visible = false
+	_to_make.append(w.make.bind(text, em, ink_, font if font != null else Kit.FONT, room, thick))
 	on.add_child(w)
 	w.transform = Transform3D(FLAT, Vector3(at.x, 0.025, at.y))
-	w.draw_to(0.0)
 	return w
 
 
@@ -157,6 +159,8 @@ func _standing(at: Vector2, deep: float, lean: float, roll: float) -> Transform3
 
 
 func step() -> void:
+	if not _to_make.is_empty():
+		_to_make.pop_front().call()  # uma palavra por quadro: juntas travariam a tela, e a primeira so aparece bem depois
 	if _closing >= 0.0:
 		_closing += get_process_delta_time()
 	var back := smoothstep(0.0, 1.0, clampf(_closing / LIE, 0.0, 1.0))

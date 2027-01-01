@@ -261,26 +261,74 @@ func brush(line: PackedVector3Array, w: PackedFloat32Array, col: Color, front :=
 	var n := line.size()
 	if n < 2 or col.a <= 0.0 or left <= 0.0:
 		return
+	_trace(line)
 	var more := _tone(col, front, left)
 	var clear := Color(col, 0.0)
 	var first := _pts.size()
+	_pts.resize(first + n * 4)
+	_uv.resize(first + n * 4)
+	_more.resize(first + n * 4)
+	_cols.resize(first + n * 4)
+	var at := first
+	for i in n:
+		var p := line[i]
+		var o := _side_of[i]
+		var u := _unit_of[i]
+		var run := _run_of[i]
+		var half := w[i] * 0.5
+		var most := maxf(half, 1.0)
+		for q in 4:
+			var d: float = [-half - SOFT, -half, half, half + SOFT][q]
+			_pts[at] = p + o * d * u
+			_uv[at] = Vector2(run, d / most)
+			_more[at] = more
+			_cols[at] = col if q == 1 or q == 2 else clear
+			at += 1
+	var j := _idx.size()
+	_idx.resize(j + (n - 1) * 18)
+	for v in range(first, first + (n - 1) * 4, 4):
+		for q in 3:
+			var c := v + q
+			_idx[j] = c
+			_idx[j + 1] = c + 4
+			_idx[j + 2] = c + 1
+			_idx[j + 3] = c + 1
+			_idx[j + 4] = c + 4
+			_idx[j + 5] = c + 5
+			j += 6
+
+
+var _traced := PackedVector3Array()    ## a ultima linha medida: o mesmo traço passa varias vezes, com larguras e cores diferentes
+var _traced_from := Transform3D()
+var _side_of := PackedVector3Array()   ## para que lado cada ponto engrossa
+var _deep_of := PackedFloat64Array()   ## a que distancia da camera ele esta
+var _unit_of := PackedFloat64Array()   ## o tamanho de um pixel ali
+var _run_of := PackedFloat64Array()    ## e quanto da linha ja passou
+
+
+func _trace(line: PackedVector3Array) -> void:
+	var goal := rig.goal
+	if _traced == line and _traced_from == goal:
+		return
+	_traced = line.duplicate()
+	_traced_from = goal
+	var n := line.size()
+	var flat := PackedVector2Array()
+	_side_of.resize(n)
+	_deep_of.resize(n)
+	_unit_of.resize(n)
+	_run_of.resize(n)
+	for i in n:
+		flat.append(px(line[i]))
+		_deep_of[i] = depth(line[i])
+		_unit_of[i] = wide(1.0, _deep_of[i])
 	var run := 0.0
 	for i in n:
-		var way := px(line[mini(i + 1, n - 1)]) - px(line[maxi(i - 1, 0)])
-		var o := way.normalized().orthogonal()
-		var u := wide(1.0, depth(line[i]))
-		var half := w[i] * 0.5
+		var o := (flat[mini(i + 1, n - 1)] - flat[maxi(i - 1, 0)]).normalized().orthogonal()
 		if i > 0:
-			run += px(line[i]).distance_to(px(line[i - 1]))
-		for d: float in [-half - SOFT, -half, half, half + SOFT]:
-			_pts.append(line[i] + (rig.goal.basis.x * o.x - rig.goal.basis.y * o.y) * d * u)
-			_uv.append(Vector2(run, d / maxf(half, 1.0)))
-			_more.append(more)
-		_cols.append_array([clear, col, col, clear])
-	for i in n - 1:
-		for q in 3:
-			for v: int in [i * 4 + q, i * 4 + 4 + q, i * 4 + q + 1, i * 4 + q + 1, i * 4 + 4 + q, i * 4 + 5 + q]:
-				_idx.append(first + v)
+			run += flat[i].distance_to(flat[i - 1])
+		_side_of[i] = goal.basis.x * o.x - goal.basis.y * o.y
+		_run_of[i] = run
 
 
 ## Um talho em lua, da cauda "tail" à ponta "head" (0 a 1) do caminho "path". Nasce branco e esfria na cor dela.

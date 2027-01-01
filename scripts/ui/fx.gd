@@ -178,7 +178,7 @@ func setup(camera: Rig) -> Fx:
 	return self
 
 
-## No navegador cada shader so e compilado na primeira vez em que aparece, e o primeiro lancamento
+## No navegador e no celular cada shader so e compilado na primeira vez em que aparece, e o primeiro lancamento
 ## travaria no meio do voo. Aqui todos aparecem uma vez, minusculos e da cor do vazio, antes do jogo.
 func warm_up() -> void:
 	var at := rig.goal * Vector3(0, 0, -4)
@@ -194,7 +194,23 @@ func warm_up() -> void:
 	quad.size = Vector2.ONE * 0.001
 	var mark := _mesh(quad, Kit.material("scratch", {"mask": SCRATCH, "ink": Kit.VOID, "progress": 1.0}), Transform3D(rig.goal.basis, at))
 	var rune := _mesh(quad, Kit.material("rune", {"atlas": Kit.ATLAS, "ink": Kit.VOID}), Transform3D(rig.goal.basis, at))
-	var light := ["tira", "orbe", "cauda", "selo"].map(func(n: String): return _mesh(quad, Kit.material(n, {"ink": Kit.VOID}), Transform3D(rig.goal.basis, at)))
+	var small: Array[Node] = []
+	for shader: Shader in Kit.SHADERS.values() + [SpellFx.CHALK, Mirror.SHEET]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		for p: String in ["ink", "paper"]:
+			mat.set_shader_parameter(p, Kit.VOID)
+		if shader.get_mode() == Shader.MODE_SPATIAL:
+			for shape: Mesh in [quad] + _shapes_of(shader):
+				small.append(_mesh(shape, mat, Transform3D(rig.goal.basis, at)))
+		else:
+			var dot := ColorRect.new()
+			dot.size = Vector2.ONE
+			dot.color = Kit.VOID
+			dot.material = mat
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_focus.get_parent().add_child(dot)
+			small.append(dot)
 	for r: ColorRect in [_focus, _invert]:
 		r.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		r.size = Vector2.ONE
@@ -203,11 +219,28 @@ func warm_up() -> void:
 		await get_tree().process_frame
 	mark.queue_free()
 	rune.queue_free()
-	for m: MeshInstance3D in light:
-		m.queue_free()
+	for n in small:
+		n.queue_free()
 	for r: ColorRect in [_focus, _invert]:
 		r.visible = false
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## A placa de video prepara cada shader outra vez para cada formato de malha: aqui, os que o jogo monta a mao.
+static func _shapes_of(shader: Shader) -> Array[Mesh]:
+	var has: Array = {SpellFx.CHALK: [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX], Kit.SHADERS.rabisco: [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV],
+			Kit.SHADERS.laje: [Mesh.ARRAY_TEX_UV], Kit.SHADERS.tira: [Mesh.ARRAY_TEX_UV], Kit.SHADERS.card: [Mesh.ARRAY_TEX_UV],
+			Kit.SHADERS.letra: [Mesh.ARRAY_INDEX], Kit.SHADERS.tampo: []}.get(shader, [-1])
+	if has == [-1]:
+		return []
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 0.001, Vector3.UP * 0.001])
+	for what: int in has:
+		data[what] = {Mesh.ARRAY_COLOR: PackedColorArray([Color(0, 1, 0), Color(0, 1, 0), Color(0, 1, 0)]), Mesh.ARRAY_INDEX: PackedInt32Array([0, 1, 2])}.get(what, PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]))
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	return [out]
 
 
 ## O navegador libera o som quando o dedo solta a tela pela primeira vez.

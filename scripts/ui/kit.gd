@@ -17,7 +17,7 @@ static var NAMES := ["MAGO", "BESTA"]
 static var PRIMARY := [TONES[0][0], TONES[1][0]]
 static var ACCENT := [TONES[0][1], TONES[1][1]]
 static var FONT: Font = preload("res://assets/fonts/Giz.ttf")
-static var ATLAS: Texture2D = preload("res://assets/cards/cards.png")
+static var ATLAS: Texture2D = _sheet(0)
 static var swapped := false      ## so na tela de efeitos: a Besta demonstra do lado de ca
 
 const SHADERS := {
@@ -76,7 +76,15 @@ static func use_font(i: int) -> void:
 		bold.base_font = FONT
 		bold.variation_opentype = {"wght": 650}
 		FONT = bold
-	ATLAS = load("res://assets/cards/%s.png" % SHEETS[i])
+	ATLAS = _sheet(i)
+
+
+## A folha so usa dois canais, o traco e a ordem dele: sem os outros dois, ela ocupa metade da memoria de video.
+static func _sheet(i: int) -> Texture2D:
+	var drawn: Image = load("res://assets/cards/%s.png" % SHEETS[i]).duplicate()
+	drawn.convert(Image.FORMAT_RG8)
+	drawn.generate_mipmaps()
+	return ImageTexture.create_from_image(drawn)
 
 
 static func material(shader: String, params := {}) -> ShaderMaterial:

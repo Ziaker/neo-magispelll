@@ -339,8 +339,9 @@ func aside() -> Vector3:
 ## O traço com a largura em metros: engrossa de verdade quando chega perto.
 func tape(line: PackedVector3Array, w: float, col: Color, front := F, left := 1.0) -> void:
 	var fat := PackedFloat32Array()
-	for p in line:
-		fat.append(maxf(w / wide(1.0, maxf(depth(p), 0.3)), 1.6))
+	_trace(line)
+	for deep in _deep_of:
+		fat.append(maxf(w / wide(1.0, maxf(deep, 0.3)), 1.6))
 	brush(line, fat, col, front, left)
 
 

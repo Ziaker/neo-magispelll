@@ -6,6 +6,9 @@ extends MeshInstance3D
 const LAID := Quaternion(-0.70710678, 0.0, 0.0, 0.70710678)
 
 static var _digit := 0.0       ## altura de um algarismo na malha, com a fonte de agora
+static var _kept := {}          ## texto -> malha: montar uma leva varios milissegundos, e os mesmos numeros voltam o tempo todo
+static var _signs := {}         ## e cada letra, ja em triangulos: um texto novo so as poe lado a lado
+static var _kept_font: Font     ## a fonte das guardadas
 
 var text := ""
 var high := 0.5
@@ -51,17 +54,60 @@ func lay(at: Vector3) -> void:
 	quaternion = LAID
 
 
-## O motor nao monta em malha alguns algarismos da Fredoka e da Playfair, que tem contornos cruzados: nelas a malha e feita aqui.
 static func _mesh(t: String) -> Mesh:
+	if _kept_font != Kit.FONT:
+		_kept_font = Kit.FONT
+		_kept.clear()
+		_signs.clear()
+	if not _kept.has(t):
+		_kept[t] = _made(t)
+	return _kept[t]
+
+
+## O motor nao monta em malha alguns algarismos da Fredoka e da Playfair, que tem contornos cruzados: nelas a malha e feita aqui.
+static func _made(t: String) -> Mesh:
 	if not Kit.FONT.resource_path.ends_with("Giz.ttf"):
 		return _built(t)
-	var m := TextMesh.new()
-	m.text = t
-	m.font = Kit.FONT
-	m.font_size = 96
-	m.pixel_size = 0.01
-	m.depth = 0.0
-	return m
+	var ts := TextServerManager.get_primary_interface()
+	var line := ts.create_shaped_text()
+	ts.shaped_text_add_string(line, t, Kit.FONT.get_rids(), 96)
+	var pen := -ts.shaped_text_get_size(line).x / 2.0
+	var at := PackedVector3Array()
+	for g: Dictionary in ts.shaped_text_get_glyphs(line):
+		at.append_array(Transform3D(Basis(), Vector3(pen * 0.01, 0.0, 0.0)) * _sign(t.substr(g.start, g.end - g.start)))
+		pen += g.advance * g.repeat
+	ts.free_rid(line)
+	return _flat(at)
+
+
+## Uma letra sozinha, que comeca na origem.
+static func _sign(one: String) -> PackedVector3Array:
+	if not _signs.has(one):
+		var m := TextMesh.new()
+		m.text = one
+		m.font = Kit.FONT
+		m.font_size = 96
+		m.pixel_size = 0.01
+		m.depth = 0.0
+		var out := PackedVector3Array()
+		if m.get_aabb().size.x > 0.0:  # o espaco nao tem desenho
+			var data := m.surface_get_arrays(0)
+			var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+			var half := Vector3(Kit.FONT.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x * 0.005, 0.0, 0.0)
+			for v: int in data[Mesh.ARRAY_INDEX]:
+				out.append(points[v] + half)
+		_signs[one] = out
+	return _signs[one]
+
+
+static func _flat(at: PackedVector3Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	if not at.is_empty():
+		var data := []
+		data.resize(Mesh.ARRAY_MAX)
+		data[Mesh.ARRAY_VERTEX] = at
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	return out
 
 
 static func _built(t: String) -> ArrayMesh:
@@ -69,23 +115,24 @@ static func _built(t: String) -> ArrayMesh:
 	var line := ts.create_shaped_text()
 	ts.shaped_text_add_string(line, t, Kit.FONT.get_rids(), 96)
 	var pen := Vector2(-ts.shaped_text_get_size(line).x / 2.0, (ts.shaped_text_get_descent(line) - ts.shaped_text_get_ascent(line)) / 2.0)
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var all := PackedVector3Array()
 	for g: Dictionary in ts.shaped_text_get_glyphs(line):
 		if g.font_rid.is_valid():
-			for shape: PackedVector2Array in _shapes(ts.font_get_glyph_contours(g.font_rid, 96, g.index)):
-				for i in Geometry2D.triangulate_polygon(shape):
-					var v: Vector2 = (pen + (g.offset + shape[i]) * Vector2(1, -1)) * 0.01
-					tool.add_vertex(Vector3(v.x, v.y, 0.0))
+			if not _signs.has(g.index):
+				var one := PackedVector2Array()
+				for shape: PackedVector2Array in _shapes(ts.font_get_glyph_contours(g.font_rid, 96, g.index)):
+					for i in Geometry2D.triangulate_polygon(shape):
+						one.append(shape[i])
+				_signs[g.index] = one
+			for p: Vector2 in _signs[g.index]:
+				var v: Vector2 = (pen + (g.offset + p) * Vector2(1, -1)) * 0.01
+				all.append(Vector3(v.x, v.y, 0.0))
 		pen.x += g.advance * g.repeat
 	ts.free_rid(line)
-	var out := tool.commit()
-	var box := out.get_aabb()
+	var box := _flat(all).get_aabb()
 	# na altura em que a letra a giz escreve: sem isto os algarismos antigos da Playfair, que descem da linha, saem do lugar
 	var up := box.size.y * 0.1 - box.get_center().y
-	tool.clear()
-	tool.append_from(out, 0, Transform3D(Basis(), Vector3(0, up, 0)))
-	return tool.commit()
+	return _flat(Transform3D(Basis(), Vector3(0, up, 0)) * all)
 
 
 ## O desenho de uma letra em poligonos simples, sem furos: cada furo e partido ao meio por um corte.
