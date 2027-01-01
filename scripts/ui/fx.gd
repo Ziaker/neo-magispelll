@@ -253,20 +253,39 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t, false).timeout
 
 
-## O som pedido: a gravacao, o tom e o volume.
+## O som pedido: a gravacao, o tom e o volume; vazio se as gravacoes dele estao todas desligadas.
 static func voice_of(name: String, pitch: float, db: float) -> Array:
 	if not name in TAKES:
 		return [SOUNDS[name], pitch, db]
-	_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
+	var left := range(PLACES.size()).filter(func(i: int) -> bool: return not "card-place%d" % i in Prefs.hushed)
+	if left.is_empty():
+		return []
+	if left.size() == PLACES.size():
+		_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
+	else:   # so entre as que o jogador deixou ligadas
+		_last_place = left.filter(func(i: int) -> bool: return i != _last_place or left.size() == 1).pick_random()
 	return [PLACES[_last_place], 1.0 + (pitch - 1.0) * LEAN, db + TAKES[name]]
 
 
+## Um clipe da Lista de sons, para ouvir ali: a gravacao e o volume.
+static func sample(clip: String) -> Array:
+	if clip in TAKES:
+		return [PLACES.pick_random(), TAKES[clip] - 6.0]
+	if clip.begins_with("card-place"):
+		return [PLACES[int(clip.right(1))], 0.0]
+	if clip in SOUNDS:
+		return [SOUNDS[clip], 0.0 if clip.begins_with("besta") or clip.begins_with("mosqueteiro") else -4.0]
+	return [load("res://assets/sfx/magias/%s.ogg" % clip), 0.0]
+
+
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
-	if muted or (no_cards and name in ["card-play", "card-flip"]):
+	if muted or name in Prefs.hushed or (no_cards and name in ["card-play", "card-flip"]):
 		return
 	if only != "" and not (name.begins_with(only) or name in ["spell-announce", "seal-stamp"]):
 		return
-	play.callv(voice_of(name, pitch, db))
+	var it := voice_of(name, pitch, db)
+	if not it.is_empty():
+		play.callv(it)
 
 
 func play(stream: AudioStream, pitch := 1.0, db := 0.0, from := 0.0) -> AudioStreamPlayer:

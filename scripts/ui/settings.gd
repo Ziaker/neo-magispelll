@@ -8,7 +8,7 @@ extends CanvasLayer
 ## Cada linha: chave, nome, tipo e escolhas. "lig" = liga e desliga, "esc" = escolhas, "regua" = volume, "ir" = abre outra tela.
 const SECTIONS := [
 	{"name": "Idioma", "sign": "fala", "rows": [["language", "Idioma", "esc", Lang.NAMES]]},
-	{"name": "Som", "sign": "som", "rows": [["volume", "Volume", "regua", []], ["sound", "Som", "lig", []], ["vibration", "Vibração", "lig", []]]},
+	{"name": "Som", "sign": "som", "rows": [["volume", "Volume", "regua", []], ["sound", "Som", "lig", []], ["sounds", "Lista de sons", "ir", ["Abrir"]], ["vibration", "Vibração", "lig", []]]},
 	{"name": "Efeitos", "sign": "raio", "rows": [["shake", "Tremor", "lig", []], ["flash", "Clarão", "lig", []],
 		["particles", "Partículas", "lig", []]]},
 	{"name": "Desempenho", "sign": "ponteiro", "rows": [["frames", "Quadros por segundo", "esc", ["30", "60"]], ["quality", "Qualidade", "esc", ["Baixa", "Média", "Alta"]]]},
@@ -32,6 +32,7 @@ var section := 0
 var rows: Array[Array] = []       ## por assunto, as linhas dele
 var gear := Control.new()         ## a engrenagem no titulo
 var back: Plate
+var hearing: SoundList            ## a Lista de sons, quando esta aberta por cima
 var dressing: Gear                ## a tela de estilos, quando esta aberta por cima
 var _catcher := Control.new()
 var _page := Control.new()
@@ -128,10 +129,13 @@ func line(key: String) -> SettingsRow:
 
 
 func _on_chosen(key: String, v: Variant) -> void:
-	if not open or dressing != null:
+	if not open or dressing != null or hearing != null:
 		return
 	if key == "gear":
 		_dress()
+		return
+	if key == "sounds":
+		_hear()
 		return
 	if key in Prefs.KEYS:
 		Prefs.change(key, v, get_viewport())
@@ -175,6 +179,16 @@ func _leave(which: int) -> void:
 	tw.tween_property(dark, "color:a", 1.0, 0.30)
 	await tw.finished
 	game.start_lesson(which, title.rival())
+
+
+## A Lista de sons abre por cima e volta para ca.
+func _hear() -> void:
+	hearing = SoundList.new()
+	hearing.setup(game)
+	game.add_child(hearing)
+	await hearing.closed
+	hearing.queue_free()
+	hearing = null
 
 
 ## Estilos de efeito: a Roda abre por cima e volta para ca.

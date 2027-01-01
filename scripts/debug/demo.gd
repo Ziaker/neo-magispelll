@@ -105,7 +105,7 @@ func setup(main: Node3D, options: Dictionary) -> Demo:
 		seed(int(args["semente"]))
 	if not args["demo"] in ["maratona", "inteira"]:
 		game.script_ranks = {"hold": true, "hand": [2, 6, 9, 9, 4, 1, 7, 3], "picks": [0, 1, 2]}
-	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "cemiterio", "registro", "ajuda", "certeza", "erros", "toque", "fim"]:
+	if args["demo"] in ["compra", "as", "jota", "jota_dela", "reacao", "rainha", "rainha_dela", "rei", "rei_dela", "ritmo", "numeral", "visao", "palavras", "magias", "tiros", "fera", "descarte", "revanche", "cobertura", "rajada", "certeiro", "recarga", "municao", "contador", "anjo", "bordas", "coringa", "pausa", "sons", "cemiterio", "registro", "ajuda", "certeza", "erros", "toque", "fim"]:
 		game.script_ranks = {"hold": true}
 	if args["demo"] == "magias" and args.get("de", "1") == "0" and args.get("qual", "") != "ilusao":  # so no prototipo voce e o Anjo
 		Kit.NAMES[0] = "ANJO"
@@ -2721,6 +2721,16 @@ func registro() -> void:
 func config() -> void:
 	var it: Node = load("res://scripts/debug/magias/ensaio_config.gd").new()
 	add_child(it)
+	await it.run(self)
+
+
+## A Lista de sons, na pausa (ou modo=titulo).
+func sons() -> void:
+	finger.visible = false
+	var it: Node = load("res://scripts/debug/magias/ensaio_sons.gd").new()
+	add_child(it)
+	if args.get("modo", "") != "titulo":
+		await _until_strategy()
 	await it.run(self)
 
 

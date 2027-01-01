@@ -25,6 +25,7 @@ const OWN := [[["mago-j", [["Vidro", "vidro"], ["Pedra rúnica", "pedra"], ["Sus
 var fx: Fx
 var at := {}                     ## som -> instante
 var _sounds := {}
+var _file := ""                ## o comeco do nome dos clipes: "mago-j-vidro-"
 var _left: Array = []            ## o que ainda vai tocar sozinho
 var _playing: Array[AudioStreamPlayer] = []
 var _t := 0.0
@@ -38,6 +39,7 @@ static func of(out: Fx, hero: int, kind: int, style: int) -> Tune:
 	var it := Tune.new()
 	it.fx = out
 	var file: String = own[1][clampi(style, 0, own[1].size() - 1)][1]
+	it._file = "%s-%s-" % [own[0], file]
 	it.at = TIMES.data[own[0]][file]
 	for name: String in it.at:
 		it._sounds[name] = load(FILE % [own[0], file, name])
@@ -65,6 +67,8 @@ func _process(delta: float) -> void:
 
 
 func say(name: String, from := 0.0) -> AudioStreamPlayer:
+	if _file + name in Prefs.hushed:
+		return null
 	var p := fx.play(_sounds[name], 1.0, 0.0, from)
 	if p != null:
 		_playing.append(p)

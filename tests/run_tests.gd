@@ -402,6 +402,34 @@ func test_numeral_common_rules() -> void:
 	ok(act(e, 0, "numeral") == "" and e.state.players[1].hand.is_empty(), "ace counts; spent monster is discarded")
 
 
+## The sound list shows every clip of the game exactly once, each with a name in both languages, and a clip turned off stays silent.
+func test_sound_list() -> void:
+	var count := {}
+	for tab in SoundNames.TABS.size():
+		ok(Lang.EN.has(SoundNames.TABS[tab]), "the tab is translated", SoundNames.TABS[tab])
+		for section: Array in SoundNames.of(tab):
+			for part: String in section[0].split(" · "):
+				ok(Lang.EN.has(part), "the section is translated", part)
+			for row: Array in section[1]:
+				count[row[0]] = count.get(row[0], 0) + 1
+				ok(Fx.sample(row[0])[0] is AudioStream, "the clip plays", row[0])
+				ok(Lang.EN.has(row[1]) or Lang.EN.has(row[1].left(row[1].rfind(" "))), "the clip has a translated name", row)
+	var all: Array = Fx.SOUNDS.keys() + Fx.TAKES.keys()
+	for i in Fx.PLACES.size():
+		all.append("card-place%d" % i)
+	for spell: String in Tune.TIMES.data:
+		for style: String in Tune.TIMES.data[spell]:
+			for part: String in Tune.TIMES.data[spell][style]:
+				all.append("%s-%s-%s" % [spell, style, part])
+	ok(all.all(func(c: String) -> bool: return count.get(c, 0) == 1) and count.size() == all.size(), "every clip is listed once", [all.size(), count.size()])
+	Prefs.hushed = ["card-place0", "card-place2", "card-place3"]
+	for i in 12:
+		ok(Fx.voice_of("card-flip", 1.0, 0.0)[0] == Fx.PLACES[1], "only the recording left on plays")
+	Prefs.hushed = ["card-place0", "card-place1", "card-place2", "card-place3"]
+	ok(Fx.voice_of("card-flip", 1.0, 0.0).is_empty(), "no recording left: silence")
+	Prefs.hushed = []
+
+
 ## A joker that a Magia Numeral sends back to the hand is fresh again, for either player, and the AI plays it again.
 func test_joker_returns_fresh() -> void:
 	for side in 2:
