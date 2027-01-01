@@ -26,6 +26,7 @@ static func start(saves: bool, screen: Viewport, forced := "") -> void:
 	_keeps = saves
 	if saves:
 		language = Lang.from_device()
+		quality = first_quality(OS.has_feature)
 		var file := ConfigFile.new()
 		if file.load(FILE) == OK:
 			for key: String in KEYS:
@@ -39,6 +40,11 @@ static func start(saves: bool, screen: Viewport, forced := "") -> void:
 	if forced != "":
 		language = maxi(0, Lang.CODES.find(forced))
 	apply(screen)
+
+
+## Antes de o jogador escolher: Media no celular, Alta no computador.
+static func first_quality(has: Callable) -> int:
+	return 1 if ["mobile", "web_android", "web_ios"].any(has) else 2
 
 
 static func change(key: String, value: Variant, screen: Viewport) -> void:
