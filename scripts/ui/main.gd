@@ -1911,7 +1911,7 @@ func _tap_joker(c: Card) -> void:
 	var why := _refused(c)
 	if why != "":
 		selected = null
-		_say({"zone_taken": "A Zona Monstro já está ocupada", "monster_spent": "Este Coringa já gastou os 3 usos"}.get(why, "Não dá agora"), -1, 1.3)
+		_say("A Zona Monstro já está ocupada" if why == "zone_taken" else "Não dá agora", -1, 1.3)
 	elif selected == c:
 		_place_joker(c)
 	else:
