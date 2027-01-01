@@ -414,7 +414,7 @@ func _check_place_monster(p: int, action: Dictionary) -> String:
 		return "zone_taken"
 	if card.locked:
 		return "locked"
-	return "" if card.monster_uses < MAX_MONSTER_USES else "monster_spent"
+	return ""
 
 
 func _do_place_monster(p: int, action: Dictionary) -> void:

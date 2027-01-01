@@ -460,8 +460,13 @@ func test_monster_uses() -> void:
 	ok(last_event(e, "combat_resolved").values == [17, 10], "GDD example: 6×2 + 5 = 17")
 	ok(e.state.turn == 2 and ps.monster == null, "leaves the zone after the third use")
 	e = setup("besta", "mago", {"phase": "strategy", "players": [{"hand": ["JOKER"]}, {}]})
-	e.state.players[0].hand[0].monster_uses = 3
-	ok(act(e, 0, "place_monster", {"card": hand(e, 0)}) == "monster_spent", "a spent joker is dead for good")
+	var spent := e.state.players[0].hand[0]
+	spent.monster_uses = 3
+	e.state.players[0].hand.clear()
+	e.to_discard([spent])
+	e.state.discard.erase(spent)
+	e.state.players[0].hand.append(spent)
+	ok(spent.monster_uses == 0 and act(e, 0, "place_monster", {"card": spent.id}) == "", "a joker that comes back from the discard pile has every use")
 
 
 # ---------------------------------------------------------------- §8.1
@@ -754,8 +759,8 @@ func test_anjo_numerals_only() -> void:
 	act(e, 0, "ready")
 	act(e, 1, "ready")
 	e.state.players[0].hand.append(e.state.discard.pop_back())
-	ok(act(e, 0, "place_monster", {"card": joker}) == "monster_spent",
-		"the spent Joker cannot be placed again")
+	ok(act(e, 0, "place_monster", {"card": joker}) == "" and act(e, 0, "monster", {"slot": 0}) == "",
+		"the Joker drawn again after its third use is placed and used again")
 
 	e = setup("anjo", "mago", {"phase": "strategy", "players": [
 		{"hand": ["K", "2", "3", "4"], "field": [{"main": "9"}]}, {}]}, {"numerals_only": true})
