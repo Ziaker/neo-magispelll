@@ -91,7 +91,7 @@ func _now() -> String:
 	if g.numeral.busy:
 		return "numeral"
 	if g._fighting:
-		return "luta"
+		return "luta: tira vida" if g.wound.running else "luta: batida" if g.arena._broken.visible else "luta: cartas"
 	return PHASES[g.phase] if g.phase < PHASES.size() else "fase %d" % g.phase
 
 
