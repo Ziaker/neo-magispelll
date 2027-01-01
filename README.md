@@ -97,3 +97,7 @@ godot --path . -- voce=2 rival=3
 ```
 
 As cenas de debug e as opções delas estão no começo de [scripts/debug/demo.gd](scripts/debug/demo.gd). A pasta `debug/out/` não vai para o repositório.
+
+## APK de teste para Android
+
+`bash tools/android/gera.sh` gera `debug/out/neo-magispelll-teste.apk`, com um medidor de desempenho no alto da tela (um toque nele abre o resumo). Trabalha numa cópia: o jogo não ganha o medidor. Precisa dos modelos de exportação do Godot 4.7.2 e, no Ubuntu, de `apt install apksigner adb`. O nome do pacote e a assinatura são provisórios e não servem para a loja.
