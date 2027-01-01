@@ -437,7 +437,7 @@ func _show_values() -> void:
 ## Quem escolhe primeiro no Combate deste turno: um "1º" pequeno no vazio, a esquerda da metade dele da mesa.
 func _show_first(delta: float) -> void:
 	var st: MatchState = game.engine.state
-	var on: bool = st.turn == game.turn and st.winner < 0 and not game._fighting and game.keywords._open == null and game.casting.book == null
+	var on: bool = st.turn == game.turn and st.winner < 0 and not game._fighting and game.keywords._open == null and not game.casting.covers()
 	badge.modulate.a = move_toward(badge.modulate.a, 1.0 if on else 0.0, delta / 0.16)
 	if not on:
 		return

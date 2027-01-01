@@ -19,6 +19,7 @@ var aimed := {}                  ## Troca: o slot ja escolhido, {target_player, 
 var book: Book                   ## o Cemiterio aberto
 var taken: Array[int] = []       ## e o que ja foi escolhido nele
 var b_go: Plate
+var eye: Eye                     ## no canto do Cemiterio aberto: tira-o da frente da mesa e o traz de volta
 var _lit := {}                   ## carta -> brilho
 var _tweens := {}                ## e a mudanca de brilho em andamento: a nova toma o lugar dela
 var _step := 0                   ## Rajada com a Recarga: 0 = o que ele descarta, 1 = o que se revela
@@ -35,6 +36,10 @@ func dress() -> void:
 	b_go = game._plate("Usar", 44, true)
 	b_go.visible = false
 	b_go.pressed.connect(_go)
+	eye = Eye.new().make()
+	eye.visible = false
+	eye.pressed.connect(_peek)
+	game.ui.add_child(eye)
 
 
 func key(c: Card) -> String:
@@ -43,6 +48,22 @@ func key(c: Card) -> String:
 
 func owns(c: Card) -> bool:
 	return key(c) != ""
+
+
+## O Cemiterio aberto esta na frente da mesa.
+func covers() -> bool:
+	return book != null and book.visible
+
+
+## Mostra a mesa sem perder o que ja foi marcado, ou volta ao Cemiterio.
+func _peek() -> void:
+	if book == null:
+		return
+	book.show_up(not book.visible)
+	eye.awake = not book.visible
+	eye.queue_redraw()
+	game.enemy.appear(eye.awake)
+	game.fx.sfx("card-flip", 1.2, -12.0)
 
 
 ## A hora desta magia nas regras e na tela.
@@ -275,7 +296,7 @@ func _buttons() -> void:
 	var text := ""
 	var j := _armed()
 	if book != null:
-		if key(card) == "bj" and not taken.is_empty():
+		if covers() and key(card) == "bj" and not taken.is_empty():
 			text = "Pegar"
 	elif j != null:
 		text = "Usar"
@@ -283,6 +304,7 @@ func _buttons() -> void:
 		text = Lang.say("Descartar %d") % mine.size() if _robs() and _step == 0 else "Atirar"
 	b_go.visible = text != "" and _waits == null and _free() and not game.glossary.visible
 	b_go.text = text
+	eye.visible = book != null
 	if b_go.visible and game.warns_low():
 		game.toast.visible = false  # o botao usa o mesmo lugar
 	var y: float = game.vs.y - game.PANEL - 118.0
@@ -432,6 +454,10 @@ func _open_book() -> void:
 	book = Book.new()
 	game.add_child(book)
 	book.open(game, row, _title())
+	game.ui.move_child(eye, -1)
+	eye.awake = false
+	eye.color = Kit.ACCENT[0]
+	eye.position = Vector2((game.vs.x - 1080.0) * 0.5, (game.vs.y - 1920.0) * 0.5) + Book.ROOM.end - Vector2.ONE * (Eye.R + 12.0) - eye.size * 0.5
 	game.toast.visible = false
 	game.enemy.appear(false)  # o rosto passaria por cima do quadro
 	_glow_all([])
@@ -444,6 +470,8 @@ func _title() -> String:
 
 
 func _press_book(p: Vector2) -> void:
+	if not book.visible:
+		return  # olhando a mesa, so o olho responde
 	var c := book.at(p)
 	if c == null:
 		if not book.inside(p):
@@ -569,6 +597,7 @@ class Book extends Node3D:
 	var cards: Array[Card] = []
 	var chosen: Array[int] = []
 	var title: Plate
+	var _frame: Plate
 	var _homes := {}
 	var _game: Node3D
 	var _wide := 0.0
@@ -591,6 +620,7 @@ class Book extends Node3D:
 		frame.paper = 0.0
 		frame.color = Kit.ACCENT[0]
 		main.ui.add_child(frame)
+		_frame = frame
 		var off := Vector2((main.vs.x - 1080.0) * 0.5, (main.vs.y - 1920.0) * 0.5)
 		frame.place(Rect2(ROOM.position + off, ROOM.size))
 		title.place(Rect2(Vector2(ROOM.position.x, ROOM.position.y - 96.0) + off, Vector2(ROOM.size.x, 86)))
@@ -601,6 +631,7 @@ class Book extends Node3D:
 		_wide = 165.0 if cols == 5 else 138.0
 		var high := _wide * Card.H + 26.0
 		var rows := ceili(row.size() / float(cols))
+		var up := 54.0 if rows > 2 else 0.0  # a terceira fileira nao encosta no olho
 		for i in row.size():
 			var face := Card.face_of(row[i].rank, row[i].suit)
 			var c := Card.new().setup(face[0], face[1], 0)
@@ -610,11 +641,16 @@ class Book extends Node3D:
 			c.front = main.HAND_FRONT + 0.3
 			var line := i / cols
 			var n := mini(cols, row.size() - line * cols)
-			_homes[c] = Vector2(540.0 + (i % cols - (n - 1) * 0.5) * (_wide + 24.0), ROOM.get_center().y + (line - (rows - 1) * 0.5) * high)
+			_homes[c] = Vector2(540.0 + (i % cols - (n - 1) * 0.5) * (_wide + 24.0), ROOM.get_center().y + (line - (rows - 1) * 0.5) * high - up)
 			c.position = main.rig.at(_homes[c], _depth)
 			c.scale = Vector3.ONE * _wide * _unit(_depth)
 			cards.append(c)
 		title.pop(0.8)
+
+	func show_up(on: bool) -> void:
+		visible = on
+		title.visible = on
+		_frame.visible = on
 
 	func _unit(depth: float) -> float:
 		return Rig.HALF * depth / 540.0

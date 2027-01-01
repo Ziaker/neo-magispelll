@@ -368,7 +368,7 @@ func _draw() -> void:
 	_begin()
 	var pit: Vector2 = game.rig.unproject_position(Arena.GRAVE) + Vector2(140.0, 0)
 	var me: PlayerState = game.engine.state.players[0]
-	var buying: bool = game.phase == game.Phase.DRAW and game.engine.state.phase == MatchState.Phase.DRAW and game.casting.book == null
+	var buying: bool = game.phase == game.Phase.DRAW and game.engine.state.phase == MatchState.Phase.DRAW and not game.casting.covers()
 	if wheel_on():
 		draw_circle(wheel(), 58.0, Kit.VOID)
 		_loop(wheel(), 55.0)

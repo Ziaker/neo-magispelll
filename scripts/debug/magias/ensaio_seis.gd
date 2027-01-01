@@ -5,6 +5,7 @@ extends Node
 ##   demo=seis voce=2 rival=1 qual=aj     J do Anjo (aj) ou K (ak)
 ##   demo=seis voce=3 rival=1 qual=mq     Q do Mosqueteiro
 ##   demo=seis voce=0 vira=1 rival=3 qual=bj   o mesmo, com o personagem trocado antes da partida, como na tela de escolha
+## cheio=1 enche o Cemiterio (bj): tres fileiras
 ## pronto=1 deixa o oponente pronto antes (bj, bq e mq)
 ## "mostra" poe o dedo na tela e deixa so o uso, para o video.
 
@@ -113,7 +114,7 @@ func _follow() -> void:
 
 func _lay() -> void:
 	if key in ["bj", "bq"]:
-		for rank: int in [1, 3, 9, 5, 7, 8, 9, 7]:
+		for rank: int in ([1, 3, 9, 5, 7, 8, 9, 7] if not demo.args.has("cheio") else [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9]):
 			demo._to_grave(rank, 0)
 	if key == "bq":
 		demo._seat(1, 0, 0, false)
@@ -230,11 +231,24 @@ func in_book(i: int) -> Vector2:
 # ---------------------------------------------------------------- cada magia
 
 
+## O olho do Cemiterio aberto: a mesa aparece, um toque nela nao faz nada, e as escolhas continuam la na volta.
+func _look() -> void:
+	var c: Casting = game.casting
+	var had := c.taken.duplicate()
+	await tap(c.eye.get_global_rect().get_center())
+	need(c.book != null and not c.book.visible and not c.b_go.visible and c.eye.visible and c.eye.awake, "o olho nao mostrou a mesa")
+	await tap(slot(1, 1))
+	await wait(0.4)
+	await tap(c.eye.get_global_rect().get_center())
+	need(c.book != null and c.book.visible and c.taken == had and not c.eye.awake, "o olho nao trouxe o Cemiterio de volta")
+
+
 func _bj() -> void:
 	await tap(in_hand(10))
 	need(game.b_toss.visible, "Descartar devia estar ao lado")
 	await button(game.casting.b_go)
 	await tap(in_book(0))
+	await _look()
 	await tap(in_book(2))
 	await button(game.casting.b_go)
 
@@ -242,6 +256,7 @@ func _bj() -> void:
 func _bq() -> void:
 	await tap(in_hand(11))
 	await tap(slot(0, 0))
+	await _look()
 	await tap(in_book(0))
 
 
@@ -311,7 +326,7 @@ func _give_up() -> void:
 func clear(what: String) -> void:
 	var c: Casting = game.casting
 	need(c.card == null and c.book == null and c.mine.is_empty() and c.theirs.is_empty() and c.taken.is_empty() and game.selected == null and game.dragging == null and game.marked.is_empty(), "sobrou escolha: %s: %s" % [what, [c.card, c.book, c.mine, c.theirs, c.taken, game.selected, game.dragging, game.marked]])
-	need(not c.b_go.visible, "sobrou botao: " + what)
+	need(not c.b_go.visible and not c.eye.visible, "sobrou botao: " + what)
 	for one: Card in game.hand + game.foe_hand + game.field[0] + game.field[1]:
 		if one != null:
 			var glow: Variant = one._mats[0].get_shader_parameter("glow")

@@ -1345,7 +1345,7 @@ func _process(delta: float) -> void:
 		_set_model(_prop_at(drag_pos))
 	if casting.opens_hand() or _casts(selected) or ((_redraws(selected) or _points(selected)) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
-	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0 and casting.book == null and _spell == null  # o leque aberto usa o mesmo lugar
+	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0 and not casting.covers() and _spell == null  # o leque aberto usa o mesmo lugar
 	for i in foe_hand.size():
 		if _held.has(foe_hand[i]):
 			continue
