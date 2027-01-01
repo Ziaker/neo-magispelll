@@ -13,6 +13,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
 - **O que já está decidido se faz (30/12/2026):** ele se irritou ao ser perguntado se podia seguir com o Tutorial, que já tinha aprovado. Se a decisão está no GDD, é só fazer; perguntar apenas o que falta decidir.
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
+- **Entrega de som já aprovado não precisa de vídeo nem de página (01/01/2027):** é só entregar.
 - Respostas curtas, sem jargão.
 - **Ele fala com uma conversa só (28/12/2026).** Nas outras sessões ele apenas assiste aos vídeos e escolhe o visual. Instruir, testar, responder e juntar é trabalho da conversa principal; decisão que só ele pode tomar é levada a ela, uma por vez.
 
@@ -29,6 +30,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - Nenhum som sobrando depois da última batida, e nenhuma batida muda.
 - **Um som para cada acontecimento (31/12/2026):** assistir à animação quadro a quadro antes de criar; cada coisa que acontece na tela tem o seu som, nunca o mesmo repetido ou só mais agudo. Ele recusou uma entrega feita por "papéis" genéricos (abre, vai, bate).
 - **Perto do jogo original (31/12/2026):** os sons do Mosqueteiro ele quer o mais próximos possível dos do original; recusou sínteses que não se pareciam com eles.
+- **Som do Anjo (01/01/2027):** sinos, ópera e coisas ligadas a anjos.
 - **Sem som de carta durante a magia (31/12/2026):** os sons normais de carta atrapalham o efeito.
 
 ## O que ele espera de um personagem

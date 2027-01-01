@@ -351,30 +351,15 @@ func _faz_q() -> bool:
 	return true
 
 
+## Pelo mesmo caminho da partida: anuncio, sons proprios e a vaga.
 func _faz_k() -> bool:
 	var magia := _magia_na_mao(A, CardData.KING)
 	if magia == null:
 		return false
 	_antes = _campo_ids(A)
-	var acao := {"type": "magic", "player": A, "card": magia.id}
-	var since: int = game.engine.events.size()
-	var erro: String = game.engine.apply(acao)
-	if erro != "":
-		push_error("jogada recusada (%s): %s" % [erro, acao])
-		return false
-	var novos: Array = game.engine.events.slice(since)
-	var cast_ev := _evento(novos, "magic_cast")
-	if cast_ev.is_empty():
-		push_error("o K do Anjo nao anunciou")
-		return false
-	_spell = _carta_da_magia(A, magia.id, cast_ev)
-	if _spell == null:
-		return false
-	var anuncio = load(PASTA + "anuncio.gd").new()
-	await anuncio.diz(game, _spell, str(cast_ev.name), null)
+	_spell = game._foe_card(magia.id) if A == 1 else game.hand.filter(func(c: Card) -> bool: return c.id == magia.id)[0]
 	demo.mark("efeito")
-	var vaga := Winged.new()
-	await _toca(vaga, vaga.play.bind(game, _spell))
+	await game._grant({"type": "magic", "player": A, "card": magia.id}, _spell)
 	return true
 
 

@@ -222,14 +222,21 @@ func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
 		return
 	if only != "" and not (name.begins_with(only) or name in ["spell-announce", "seal-stamp"]):
 		return
+	play(SOUNDS[name], pitch, db)
+
+
+func play(stream: AudioStream, pitch := 1.0, db := 0.0) -> AudioStreamPlayer:
+	if muted:
+		return null
 	var p := AudioStreamPlayer.new()
 	p.bus = Prefs.BUS
-	p.stream = SOUNDS[name]
+	p.stream = stream
 	p.pitch_scale = pitch
 	p.volume_db = db
 	add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
+	return p
 
 
 # ------------------------------------------------------------------- formas

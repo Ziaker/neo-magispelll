@@ -27,6 +27,7 @@ extends CanvasLayer
 ## demo=efeitos modo=numeral       so as duas entradas da Magia Numeral, com o Mago e com a Besta
 ## demo=efeitos modo=golpe         so a aba Golpe, com o Mago, a Besta e o Anjo
 ## demo=efeitos modo=magia         a aba Magia, com os efeitos do Monstro do Mago e do Q da Besta, e a partida que comeca com um deles
+## demo=efeitos modo=som           a aba Som do Mago: os quinze sons, cortados no meio, e a partida que comeca com os escolhidos
 ## demo=efeitos modo=pressa        toques sem esperar nada, Jogar no meio, e a tela de novo depois da partida
 ## demo=titulo titulo=0 toque=1    a tela de titulo: titulo fixa o oponente (0 = sorteia) e toque diz qual carta e tocada
 ## demo=palavras json=             os selos das palavras-chave entram, e segurar uma carta explica cada um
@@ -165,10 +166,10 @@ func _process(_delta: float) -> void:
 	finger.queue_redraw()
 
 
-## Com sons=1, cada som sai no log com o instante do video, o tom e o volume.
+## Com sons=1, cada som sai no log com o quadro do video (o mesmo de MARK), o tom e o volume.
 func _log_sound(n: Node) -> void:
 	if n is AudioStreamPlayer:
-		print("SOM %.3f %s %.2f %.1f" % [Engine.get_frames_drawn() / 60.0, n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
+		print("SOM %d %s %.2f %.1f" % [Engine.get_process_frames(), n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
 
 
 ## Instante do video em que algo comeca, para extrair os quadros depois.
@@ -205,6 +206,8 @@ func wait(t: float) -> void:
 func _until_strategy() -> void:
 	while game.phase != game.Phase.STRATEGY:
 		await get_tree().process_frame
+	if args.has("reage") or args["demo"] == "reacao":  # as regras de hoje nao tem reacao; estas cenas a ligam
+		game.engine.config.reactions = 1
 
 
 # --------------------------------------------------------------------- dedo
@@ -3337,6 +3340,9 @@ func efeitos() -> void:
 	if args.get("modo", "") == "descarte":
 		await _gear_toss(g)
 		return
+	if args.get("modo", "") == "som":
+		await _gear_sound(g)
+		return
 	if args.get("modo", "") == "coringa":
 		await _gear_uses(g)
 		return
@@ -3541,6 +3547,41 @@ func _gear_uses(g: Gear) -> void:
 
 
 ## A aba Descarte: as quatro para o seu e para o do oponente, a troca no meio de uma, e a partida recebe as escolhidas.
+func _gear_sound(g: Gear) -> void:
+	await _click(_mid(g._low, g.tabs[Gear.SOUND]))
+	await wait(0.5)
+	mark("aba")
+	if g.cat != Gear.SOUND or g.tiles.size() != 15 or g._worn[Gear.SOUND].text != "Vidro":
+		push_error("a aba Som nao abriu com o Vidro")
+	for i in 15:  # cada um, na sua magia
+		g._wheel(i)
+		await _click(g.tile_px(i))
+		if i % 2 == 0:  # os outros sao cortados no meio pelo seguinte
+			await _shown(g)
+		else:
+			await wait(0.5)
+		if game.tunes[0][i / 3] != i % 3 or g.tiles.size() != 15 or not g.on(Gear.SOUND, i):
+			push_error("o som nao ficou equipado: %s" % [game.tunes])
+	mark("passeia")
+	await _swipe(g._low.position + Vector2(360, 1740), g._low.position + Vector2(900, 1740))
+	await wait(0.4)
+	if game.tunes[0] != [2, 2, 2, 2, 2]:
+		push_error("o arraste equipou um som: %s" % [game.tunes])
+	await _click(_mid(g._top, g.faces[1]))
+	await wait(0.4)
+	if g.tabs[Gear.SOUND].enabled:
+		push_error("a aba Som abriu para quem nao tem extras")
+	await _click(_mid(g._top, g.go))
+	mark("jogar")
+	await _until_strategy()
+	check()
+	if game.tunes[0] != [2, 2, 2, 2, 2] or game.fx.get_children().any(func(n: Node) -> bool: return n is Tune):
+		push_error("a partida nao recebeu os sons, ou sobrou um tocando")
+	mark("fim")
+	print("CONFERE")
+	get_tree().quit()
+
+
 func _gear_toss(g: Gear) -> void:
 	await _click(_mid(g._low, g.tabs[Gear.TOSS]))
 	await wait(0.5)

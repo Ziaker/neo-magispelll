@@ -24,6 +24,9 @@ mosqueteiro-certeiro, -bate e -quina.ogg (Tiro Certeiro) vêm do mesmo 148827.
 mosqueteiro-rajada0 a 2.ogg (Rajada Reveladora) são três disparos com ricochete cortados do
 ".22 ricochet.mp3", o mesmo 148827, pelo mesmo gerador.
 
+MAGIAS DO MAGO E DO ANJO (01/01/2027): tudo em assets/sfx/magias/ é síntese própria, sem nenhuma gravação,
+gerado por prototypes/audio/magias_mago_anjo/gera.py.
+
 ---
 
 Os demais arquivos .ogg vêm dos pacotes de áudio da Kenney (https://kenney.nl):

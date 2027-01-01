@@ -1,0 +1,176 @@
+{
+	"mago-j": {
+		"vidro": {
+			"cresce": 0.1,
+			"quebra": 0.363,
+			"runas": 0.433,
+			"estoura": 0.93,
+			"revela": 1.002,
+			"volta": 1.7,
+			"pousa": 1.997
+		},
+		"pedra": {
+			"cresce": 0.1,
+			"quebra": 0.363,
+			"runas": 0.433,
+			"estoura": 0.93,
+			"revela": 1.002,
+			"volta": 1.7,
+			"pousa": 1.97
+		},
+		"sussurro": {
+			"cresce": 0.1,
+			"quebra": 0.364,
+			"runas": 0.433,
+			"estoura": 0.921,
+			"revela": 1.002,
+			"volta": 1.7,
+			"pousa": 1.975
+		}
+	},
+	"mago-q": {
+		"tinta": {
+			"quebra": 0.364,
+			"risca": 0.442,
+			"apaga": 0.608,
+			"troca": 0.875,
+			"numero": 1.192,
+			"naipe": 1.312,
+			"bate": 1.463
+		},
+		"giz": {
+			"quebra": 0.353,
+			"risca": 0.442,
+			"apaga": 0.608,
+			"troca": 0.88,
+			"numero": 1.194,
+			"naipe": 1.322,
+			"bate": 1.463
+		},
+		"arco": {
+			"quebra": 0.388,
+			"risca": 0.442,
+			"apaga": 0.608,
+			"troca": 0.875,
+			"numero": 1.18,
+			"naipe": 1.32,
+			"bate": 1.457
+		}
+	},
+	"mago-k": {
+		"enxame": {
+			"amassa": 0.18,
+			"estoura": 0.433,
+			"roda": 0.493,
+			"voam": 0.9,
+			"rajada": 1.194,
+			"explode": 1.6,
+			"pedacos": 1.713
+		},
+		"polvora": {
+			"amassa": 0.18,
+			"estoura": 0.433,
+			"roda": 0.493,
+			"voam": 0.9,
+			"rajada": 1.194,
+			"explode": 1.6,
+			"pedacos": 1.713
+		},
+		"cordas": {
+			"amassa": 0.18,
+			"estoura": 0.433,
+			"roda": 0.493,
+			"voam": 0.9,
+			"rajada": 1.194,
+			"explode": 1.6,
+			"pedacos": 1.713
+		}
+	},
+	"mago-monstro": {
+		"madeira": {
+			"abre": 0.158,
+			"fios": 0.367,
+			"ergue": 0.533,
+			"balanca": 0.767,
+			"torce": 1.6,
+			"iguala": 2.367,
+			"arrebenta": 2.665,
+			"queda": 2.867
+		},
+		"caixinha": {
+			"abre": 0.148,
+			"fios": 0.357,
+			"ergue": 0.523,
+			"balanca": 0.767,
+			"torce": 1.6,
+			"iguala": 2.357,
+			"arrebenta": 2.7,
+			"queda": 2.867
+		},
+		"violao": {
+			"abre": 0.158,
+			"fios": 0.367,
+			"ergue": 0.533,
+			"balanca": 0.767,
+			"torce": 1.6,
+			"iguala": 2.364,
+			"arrebenta": 2.7,
+			"queda": 2.867
+		}
+	},
+	"mago-numeral": {
+		"palpebra": {
+			"junta": 0.083,
+			"linha": 0.345,
+			"abre": 0.557,
+			"olha": 0.948,
+			"recolhe": 1.107,
+			"vira": 1.697,
+			"varre": 1.917,
+			"fecha": 2.843
+		},
+		"taca": {
+			"junta": 0.083,
+			"linha": 0.34,
+			"abre": 0.517,
+			"olha": 1.0,
+			"recolhe": 1.127,
+			"vira": 1.697,
+			"varre": 1.917,
+			"fecha": 2.833
+		},
+		"astrolabio": {
+			"junta": 0.077,
+			"linha": 0.34,
+			"abre": 0.577,
+			"olha": 0.953,
+			"recolhe": 1.107,
+			"vira": 1.697,
+			"varre": 1.917,
+			"fecha": 2.843
+		}
+	},
+	"anjo-k": {
+		"asas": {
+			"brota": 0.114,
+			"decola": 0.33,
+			"pulo1": 0.63,
+			"pulo2": 0.823,
+			"pulo3": 1.117,
+			"plana": 1.275,
+			"pousa": 1.432,
+			"recolhe": 1.687
+		}
+	},
+	"anjo-numeral": {
+		"coro": {
+			"tres": -1.703,
+			"clarao": -1.033,
+			"pulso0": 0.4,
+			"pulso1": 0.967,
+			"pulso2": 1.6,
+			"sol": 1.967,
+			"mao": 2.7
+		}
+	}
+}

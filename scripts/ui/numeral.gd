@@ -35,6 +35,7 @@ var _trail: Array[Ribbon] = []
 var _clock := 0.0
 var _watch := {}               ## quem o Motion Lens acompanha agora: nome -> carta
 var _leaping := false
+var tune: Tune                 ## os sons proprios da Magia Numeral de quem ativa
 var cry: Voice                 ## o nome da magia, enquanto e dito
 
 
@@ -168,10 +169,12 @@ func give_up() -> void:
 
 ## A animacao inteira. "cards" sao as tres que estao na mao de quem ativa.
 func play(who: int, cards: Array[Card], title: String, said: Array = []) -> void:
+	side = who
 	_hear(title)
 	await _enter(who, cards)
 	await effect(title, said)
 	game.fx.only = ""
+	tune = null
 
 
 ## So a entrada, para a tela de efeitos: as cartas dela nao sao da partida.
@@ -215,6 +218,8 @@ func _enter(who: int, cards: Array[Card]) -> void:
 ## Depois do golpe, com as tres ja no campo: o nome e dito e a magia acontece. "said" = o que as regras avisaram.
 func effect(title: String, said: Array = []) -> void:
 	await wait(0.16)
+	if tune != null:
+		game.fx.only = "magia"  # a entrada do Mago guarda os sons do golpe; do nome em diante, so os da magia
 	cry = Voice.new()
 	cry.game = game
 	cry.mid_y = 1290.0
@@ -264,10 +269,18 @@ func only_effect(who: int, cards: Array[Card], title: String) -> void:
 	_hear(title)
 	await effect(title)
 	game.fx.only = ""
+	tune = null
 
 
 ## Munição Extra tem os proprios sons; durante ela, os das cartas e do golpe calam.
 func _hear(title: String) -> void:
+	if title in ["Visão Arcana", "Bênção Eterna"]:
+		var hero: int = game.role(side)
+		tune = Tune.of(game.fx, hero, Tune.NUMERAL, game.tunes[hero][Tune.NUMERAL])
+		if tune != null and tune.at.has("tres"):  # o Coro canta desde a entrada
+			game.fx.only = "magia"
+			if not _leaping:
+				get_tree().create_timer(0.297, false).timeout.connect(tune.say.bind("tres"))
 	if title != "Munição Extra":
 		return
 	game.fx.only = "mosqueteiro-extra"
@@ -515,6 +528,8 @@ func _blow() -> void:
 	fx.sfx("card-shatter", 0.62, -4.0)
 	fx.sfx("besta-k", 0.80, -5.0)
 	_extra("bate")
+	if tune != null and tune.at.has("clarao"):
+		tune.say("clarao")
 	fx.slow(0.10, 0.09, 0.14)
 	game.enemy.react()
 
