@@ -12,6 +12,7 @@ const PIECE := preload("res://shaders/pausa_peca.gdshader")
 const STILL := 0.00001        ## quase zero: ha contas do jogo que dividem pelo tempo do quadro
 const WORDS := ["Continuar", "Opções", "Reiniciar", "Sair", "Regras", "Personagens"]
 const SURE := "Certeza?"      ## Reiniciar e Sair pedem um segundo toque
+const SOUNDS := -2            ## a Lista de sons, que nao e uma das placas
 const NEXT := "Vale na próxima partida"
 const ROWS := {3: "loss", 4: "reactions", 5: "pause", 6: "toss_by", 7: "draw_by"}   ## linha das opcoes -> o que ela muda no jogo
 const LOWER := {GO: Rect2(0, 0, 770, 270), SETUP: Rect2(790, 0, 510, 270), RULES: Rect2(0, 290, 640, 270), WHO: Rect2(660, 290, 640, 270)}   ## as de baixo, numa folha de 1300 x 560
@@ -30,6 +31,7 @@ var setup_open := false       ## as opcoes estao abertas por cima da pausa
 var reading: Help             ## as Regras ou as fichas, abertas por cima dela
 var menu: Options
 var back: Plate
+var b_sounds: Plate           ## abre a Lista de sons, das opcoes da pausa
 var _cracks: Array[MeshInstance3D] = []
 var _art: Array[PauseSign] = []
 var _sheets: Array[SubViewport] = []
@@ -220,6 +222,8 @@ func _dress() -> void:
 		for b: Plate in line:
 			b.color = Kit.ACCENT[0]
 			b.redo()
+	b_sounds.color = Kit.ACCENT[0]
+	b_sounds.redo()
 	menu.color = Kit.ACCENT[0]
 	menu.redo()
 	menu.wear_font()
@@ -228,9 +232,11 @@ func _dress() -> void:
 
 
 func _sound(name: String, pitch := 1.0) -> void:
-	if game.fx.muted:
+	if game.fx.muted or name in Prefs.hushed:
 		return
 	var it := Fx.voice_of(name, pitch, -10.0 if name.begins_with("card") else -4.0)   # os da interface, na altura em que o jogo os toca
+	if it.is_empty():
+		return
 	_voice.stream = it[0]
 	_voice.pitch_scale = it[1]
 	_voice.volume_db = it[2]
@@ -323,7 +329,7 @@ func _choose(i: int) -> void:
 
 ## As Regras e as fichas, que abrem em quem voce e. A partida segue parada, e a pausa espera por baixo.
 func _read(i: int) -> void:
-	reading = Rulebook.new().setup(game) if i == RULES else Profiles.new().of(game.role(0)).setup(game)
+	reading = SoundList.new().setup(game) if i == SOUNDS else Rulebook.new().setup(game) if i == RULES else Profiles.new().of(game.role(0)).setup(game)
 	game.add_child(reading)
 	_paint_sheets(false)
 	await reading.closed
@@ -375,6 +381,11 @@ func _build_setup() -> void:
 		_close_setup()
 		_sound("ui-tap", 0.92))
 	_page.add_child(back)
+	b_sounds = Plate.new().setup(Rect2(), "Lista de sons", 64, true)
+	b_sounds.pressed.connect(func() -> void:
+		if reading == null and setup_open:
+			_read(SOUNDS))
+	_page.add_child(b_sounds)
 	_page.visible = false
 
 
@@ -428,8 +439,9 @@ func _pose_setup(step: float) -> void:
 	_note.modulate.a = minf(1.0, _noted / 0.25)
 	_note.position = Vector2(0, vs.y * 0.5 + 362 + rise)
 	_note.size = Vector2(vs.x, 70)
-	back.place(Rect2(vs.x * 0.5 - 260, vs.y * 0.5 + 450 + rise, 520, 170))
-	for line: Array in menu._choices + [[back]]:   # o tempo do jogo esta parado: o botao apertado volta por aqui
+	back.place(Rect2(vs.x * 0.5 - 260, vs.y * 0.5 + 640 + rise, 520, 170))
+	b_sounds.place(Rect2(vs.x * 0.5 - 360, vs.y * 0.5 + 446 + rise, 720, 160))
+	for line: Array in menu._choices + [[back, b_sounds]]:   # o tempo do jogo esta parado: o botao apertado volta por aqui
 		for b: Plate in line:
 			b.scale = b.scale.lerp(Vector2.ONE, 1.0 - exp(-12.0 * step))
 

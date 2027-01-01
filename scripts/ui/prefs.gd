@@ -4,7 +4,7 @@ extends RefCounted
 ## As opcoes da partida continuam em main.gd (SAVED).
 
 const FILE := "user://geral.cfg"
-const KEYS := ["language", "volume", "sound", "vibration", "shake", "flash", "particles", "frames", "quality"]
+const KEYS := ["language", "volume", "sound", "vibration", "shake", "flash", "particles", "frames", "quality", "hushed"]
 const FRAMES := [30, 60]
 const QUALITY := [[0.60, Viewport.MSAA_DISABLED], [0.80, Viewport.MSAA_2X], [1.0, Viewport.MSAA_4X]]  ## escala da mesa e serrilhado; a interface fica sempre inteira
 const BUS := "Efeitos"           ## a musica, quando existir, tera a dela
@@ -18,6 +18,7 @@ static var flash := true
 static var particles := true
 static var frames := 1           ## indice em FRAMES
 static var quality := 2          ## indice em QUALITY
+static var hushed := []          ## os clipes que o jogador desligou na Lista de sons
 static var _keeps := false       ## os roteiros de debug nao leem nem gravam as escolhas do jogador
 
 
@@ -56,6 +57,12 @@ static func change(key: String, value: Variant, screen: Viewport) -> void:
 	for k: String in KEYS:
 		file.set_value("geral", k, _get_one(k))
 	file.save(FILE)
+
+
+## Liga ou desliga um clipe.
+static func hush(clip: String, on: bool, screen: Viewport) -> void:
+	var now := hushed.filter(func(c: Variant) -> bool: return c != clip)
+	change("hushed", now + [clip] if on else now, screen)
 
 
 static func value(key: String) -> Variant:

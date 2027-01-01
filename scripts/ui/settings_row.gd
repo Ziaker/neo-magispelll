@@ -112,9 +112,12 @@ func _process(delta: float) -> void:
 
 ## A chave: um trilho riscado e uma estrela que corre; ligada, o trilho fica hachurado.
 func _switch() -> void:
+	draw_switch(toggle, toggle.size * 0.5, on, ink, _beat)
+
+
+static func draw_switch(c: CanvasItem, mid: Vector2, on: float, ink: Color, beat: int, seen := 1.0) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = _beat % 3
-	var mid := toggle.size * 0.5
+	rng.seed = beat % 3
 	var half := Vector2(104, 42)
 	var rail := PackedVector2Array()
 	for i in 33:
@@ -122,17 +125,18 @@ func _switch() -> void:
 		var side := 1.0 if cos(a) >= 0.0 else -1.0
 		rail.append(mid + Vector2(side * (half.x - half.y), 0) + Vector2.from_angle(a) * (half.y + rng.randf_range(-1.2, 1.2)))
 	var col := Color(Kit.CREAM, 0.55).lerp(ink, on)
+	col.a *= seen
 	if on > 0.0:
 		var x := mid.x - half.x - half.y * 2.0
 		while x < mid.x + half.x:
 			for part in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(x, mid.y + half.y), Vector2(x + half.y * 2.0, mid.y - half.y)]), rail):
 				if part.size() > 1:
-					toggle.draw_polyline(part, Color(ink, 0.6 * on), 5.0, true)
+					c.draw_polyline(part, Color(ink, 0.6 * on * seen), 5.0, true)
 			x += 17.0
-	toggle.draw_polyline(rail, col, 5.0, true)
+	c.draw_polyline(rail, col, 5.0, true)
 	var at := mid + Vector2(lerpf(-1.0, 1.0, on) * (half.x - half.y), 0)
-	toggle.draw_circle(at, 31.0, Kit.VOID)
-	var star: PackedVector2Array = Transform2D(on * PI * 0.5 + (_beat % 3) * 0.06, at) * Shapes.star(33.0, 0.42)
+	c.draw_circle(at, 31.0, Kit.VOID)
+	var star: PackedVector2Array = Transform2D(on * PI * 0.5 + (beat % 3) * 0.06, at) * Shapes.star(33.0, 0.42)
 	if on > 0.5:
-		toggle.draw_colored_polygon(star, ink)
-	toggle.draw_polyline(Shapes.closed(star), Kit.CREAM if on > 0.5 else col, 4.0, true)
+		c.draw_colored_polygon(star, Color(ink, seen))
+	c.draw_polyline(Shapes.closed(star), Color(Kit.CREAM, seen) if on > 0.5 else col, 4.0, true)

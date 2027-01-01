@@ -386,6 +386,33 @@ const EN := {
 	"Toque para tentar de novo": "Tap to try again",
 	# a pausa
 	"Continuar": "Resume", "Reiniciar": "Restart", "Sair": "Quit", "Certeza?": "Sure?",
+	# a Lista de sons
+	"Lista de sons": "Sound list", "Toque no nome para ouvir": "Tap a name to hear it",
+	"O som do jogo está desligado em Som": "Game sound is turned off in Sound", "Luta": "Fight", "Tela": "Screen",
+	"Gravações de virar, comprar e lançar": "Recordings for flip, draw and throw", "Fim da partida": "End of the match",
+	"Botões e menus": "Buttons and menus", "Rasgo": "Rip", "Naco": "Chunk", "Serra": "Saw", "Asas de pássaro": "Bird wings",
+	"Sinos de igreja": "Church bells", "Coro de vozes": "Choir", "Abre": "Opens", "Acende": "Lights up", "Agarra": "Grabs", "Amassa": "Crumples",
+	"Ampara": "Catches", "Anel": "Ring", "Apaga": "Erases", "Aperta": "Tightens", "Argola": "Hoop", "Arranca": "Tears off", "Arrebenta": "Snaps",
+	"Asas": "Wings", "Balança": "Swings", "Bate": "Hits", "Brota": "Sprouts", "Cava": "Digs", "Disparo": "Gunshot", "Choque": "Clash",
+	"Contagem": "Count", "Corre": "Runs", "Corta": "Cuts", "Cospe": "Spits", "Cova": "Pit", "Crava": "Digs in", "Cresce": "Grows",
+	"Decola": "Takes off", "Por dentro": "Inside", "Desce": "Goes down", "Disco": "Disc", "Engole": "Swallows", "Ergue": "Lifts", "Estoura": "Bursts",
+	"Explode": "Explodes", "Fatia": "Slice", "Fecha": "Closes", "Feixe": "Beam", "Fios": "Strings", "Fura": "Pierces", "Garrada": "Claw swipe",
+	"Gira": "Turns", "Guarda": "Puts away", "Ida": "Going", "Iguala": "Matches", "Junta": "Joins", "Leva": "Takes", "Linha": "Line", "Mão": "Hand",
+	"Marca": "Mark", "Mergulha": "Dives", "Morde": "Bites", "Naipe": "Suit", "Olha": "Looks", "Parte": "Splits", "Pedaços": "Pieces", "Plana": "Glides",
+	"Pousa": "Lands", "Prende": "Holds", "Pulo": "Hop", "Pulso": "Pulse", "Puxa": "Pulls", "Quebra": "Breaks", "Queda": "Fall",
+	"Beirada da mesa": "Table edge", "Quique": "Bounce", "Racha": "Cracks", "Rajada": "Burst", "Rasga": "Rips", "Recolhe": "Folds back",
+	"Revela": "Reveals", "Risca": "Scratches", "Roda": "Spins", "Ruge": "Roars", "Runas": "Runes", "Salta": "Leaps", "Seis": "Six", "Selo": "Seal",
+	"Separa": "Separates", "Sobe": "Rises", "Sol": "Sun", "Solta": "Lets go", "Tiras": "Strips", "Tiro": "Shot", "Torce": "Twists", "Traço": "Stroke",
+	"Três cartas": "Three cards", "Troca": "Swaps", "Unha": "Claw", "Bala perdida": "Stray bullet", "Vai": "Goes", "Varre": "Sweeps", "Vira": "Flips",
+	"Voam": "Fly off", "Volta": "Comes back", "Escolher carta": "Pick a card", "Virar carta e abrir telas": "Flip a card and open screens",
+	"Comprar cartas": "Draw cards", "Lançar carta": "Throw a card", "Girar no ar": "Spin in the air", "Pouso leve": "Soft landing",
+	"Pouso forte": "Hard landing", "Tapinha na carta": "Pat on the card", "Voltar para a mão": "Back to the hand", "Batida de carta": "Card tap",
+	"Carta se quebra": "Card shatters", "Gravação 1": "Recording 1", "Gravação 2": "Recording 2", "Gravação 3": "Recording 3",
+	"Gravação 4": "Recording 4", "Reforço encaixa": "Support snaps in", "Preparo do golpe": "Wind-up", "Choque das cartas": "Cards clash",
+	"Batida fraca": "Light hit", "Batida média": "Medium hit", "Batida forte": "Heavy hit", "Batida com brilho": "Bright hit", "Pancada": "Thump",
+	"Vitória": "Victory", "Derrota": "Defeat", "Troca de fase": "Phase change", "Anúncio de magia": "Spell announced",
+	"Aviso de reação": "Reaction alert", "Toque em botão": "Button tap", "Trocar opção": "Change an option", "Equipar estilo": "Equip a style",
+	"Giro da Roda": "Wheel turn", "Ler carta": "Read a card",
 }
 
 static var _ready := false
