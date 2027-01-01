@@ -35,3 +35,13 @@ Não foi achado jogo de cartas feito de massinha. Também não foi achada fonte 
 - O dedo não pode andar aos trancos: a carta segurada segue o toque na hora, e só o resto anda a 12 poses (leitura do agente).
 - Celular: o autor de um acabamento de massa para Unity avisa que calcular tudo a cada quadro é pesado e recomenda deixar pronto antes ([GitHub](https://github.com/joebinns/clay)). Aqui seria igual: digitais e amassados prontos em imagem.
 - Se o estilo for adotado no jogo todo, os efeitos já aprovados das magias e os personagens, todos de giz, teriam de ser refeitos, ou conviver com a massinha.
+
+## Situação: guardado (01/01/2027)
+
+O criador achou interessante e mandou só guardar o estudo e as imagens. **Nenhuma opção foi escolhida** e nada disso está no jogo; não seguir sem ele pedir.
+
+- **A. Cordões:** cada traço de giz vira um cordão de massa sobre massa escura, com as cores e a hachura de hoje.
+- **B. Peças maciças:** mesa, cartas e painéis azuis e vermelhos, com o desenho creme colado em cima e sem hachura.
+- **C. Riscado na massa:** tudo em massa creme, com o desenho riscado por dentro em azul e vermelho.
+
+As imagens ficam em `docs/art-previews/massinha-2027-01-01/`, fora do Git. Para refazê-las: `bash prototypes/massinha/tools/refaz.sh`.
