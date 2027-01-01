@@ -204,7 +204,7 @@ func _raise(c: Card) -> void:
 	_refresh()
 	var says: String = {"bq": "Escolha o slot", "bk": "Escolha a sua carta e a dele", "ak": "Arraste a carta para a mesa",
 			"mq": "Marque as que ele descarta" if _robs() else "Marque as suas e as dele"}[k]
-	game._say(says, -1, 1.8, LOW)
+	game._say(says, -1, 1.8, game.TOAST_LOW)
 
 
 func cancel() -> void:
@@ -222,6 +222,7 @@ func cancel() -> void:
 	if book != null:
 		book.queue_free()
 		book = null
+		game.enemy.appear(true)
 	_glow_all([])
 
 
@@ -282,6 +283,8 @@ func _buttons() -> void:
 		text = Lang.say("Descartar %d") % mine.size() if _robs() and _step == 0 else "Atirar"
 	b_go.visible = text != "" and _waits == null and _free() and not game.glossary.visible
 	b_go.text = text
+	if b_go.visible and game.warns_low():
+		game.toast.visible = false  # o botao usa o mesmo lugar
 	var y: float = game.vs.y - game.PANEL - 118.0
 	var both: bool = b_go.visible and game.b_toss.visible
 	game.b_toss.place(Rect2(game.vs.x * 0.5 - (410.0 if both else 200.0), y, 400, 92))
@@ -430,6 +433,7 @@ func _open_book() -> void:
 	game.add_child(book)
 	book.open(game, row, _title())
 	game.toast.visible = false
+	game.enemy.appear(false)  # o rosto passaria por cima do quadro
 	_glow_all([])
 
 

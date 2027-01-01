@@ -24,7 +24,7 @@ const FLICK_WINDOW := 0.15       ## so o fim do gesto conta
 const PANEL := 492.0             ## do topo do seu painel ate o pe da tela
 const PANEL_FIGHT := 250.0       ## no golpe ele e a mao descem para dar palco
 const TOAST_TABLE := 0.44        ## no meio da mesa (fracao da altura), sem tapar o rosto da Besta
-const TOAST_LOW := 0.655         ## abaixo dos seus slots, quando e para tocar num deles
+const TOAST_LOW := 0.68          ## abaixo dos seus slots e do valor escrito neles, quando e para tocar num deles
 const SAVE := "user://opcoes.cfg"
 const TWICE := 0.40              ## dois toques na mesma carta do campo, com menos que isto entre eles, a devolvem
 const END_AFTER := 0.30          ## da batida que tira a ultima vida ate a mesa comecar a se erguer
@@ -666,6 +666,11 @@ func _say(t: String, side := -1, time := 1.1, y := TOAST_TABLE) -> void:
 	await fx.wait(time)
 	if mine == _toasts:
 		toast.visible = false
+
+
+## O aviso esta no pe da mesa, onde ficam o olho e os botoes.
+func warns_low() -> bool:
+	return toast.visible and toast.position.y > vs.y * (TOAST_LOW - 0.01)
 
 
 # ----------------------------------------------------------------------- mao
@@ -1340,7 +1345,7 @@ func _process(delta: float) -> void:
 		_set_model(_prop_at(drag_pos))
 	if casting.opens_hand() or _casts(selected) or ((_redraws(selected) or _points(selected)) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
-	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0  # o leque aberto usa o mesmo lugar
+	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0 and casting.book == null and _spell == null  # o leque aberto usa o mesmo lugar
 	for i in foe_hand.size():
 		if _held.has(foe_hand[i]):
 			continue
@@ -2653,6 +2658,7 @@ func _announce(magic: Card, prey: Card, title: String, also: Array[Card] = [], c
 	voice.aside = magic in monsters
 	_spell = voice
 	_flying += 1
+	toast.visible = false  # o aviso de antes taparia a carta anunciada
 	_update_ready()
 	add_child(voice)
 	await voice.announce(magic.side, magic, title, SPELL_TEXT[title])

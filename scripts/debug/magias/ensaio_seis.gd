@@ -5,6 +5,7 @@ extends Node
 ##   demo=seis voce=2 rival=1 qual=aj     J do Anjo (aj) ou K (ak)
 ##   demo=seis voce=3 rival=1 qual=mq     Q do Mosqueteiro
 ##   demo=seis voce=0 vira=1 rival=3 qual=bj   o mesmo, com o personagem trocado antes da partida, como na tela de escolha
+## pronto=1 deixa o oponente pronto antes (bj, bq e mq)
 ## "mostra" poe o dedo na tela e deixa so o uso, para o video.
 
 const LIMIT := 25.0
@@ -75,6 +76,11 @@ func _ready() -> void:
 			await get_tree().process_frame
 	game.script_ranks.erase("hand")
 	game.script_ranks.erase("foe_hand")
+	if demo.args.has("pronto"):  # o oponente ja esta pronto: so para ver a tela cheia, a magia nao chega ao fim
+		if key == "bj":
+			game.engine.apply({"type": "ready", "player": 1, "value": true})
+		else:
+			game.foe_ready()
 	_follow()
 	await wait(0.6)
 	demo.mark("cena")

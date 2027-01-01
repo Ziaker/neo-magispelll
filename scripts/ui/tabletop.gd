@@ -437,7 +437,7 @@ func _show_values() -> void:
 ## Quem escolhe primeiro no Combate deste turno: um "1º" pequeno no vazio, a esquerda da metade dele da mesa.
 func _show_first(delta: float) -> void:
 	var st: MatchState = game.engine.state
-	var on: bool = st.turn == game.turn and st.winner < 0 and not game._fighting and game.keywords._open == null
+	var on: bool = st.turn == game.turn and st.winner < 0 and not game._fighting and game.keywords._open == null and game.casting.book == null
 	badge.modulate.a = move_toward(badge.modulate.a, 1.0 if on else 0.0, delta / 0.16)
 	if not on:
 		return
@@ -455,7 +455,8 @@ func _show_eye(delta: float) -> void:
 	if leaning and (game._spell != null or game.dragging != null or not game.phase in [game.Phase.STRATEGY, game.Phase.PICK] or game.reading()):
 		sit_back()
 	var mine: bool = game.field[0].any(func(c: Card) -> bool: return c != null and c.is_in_group("field"))
-	var on: bool = mine and game.phase in [game.Phase.STRATEGY, game.Phase.PICK] and game.keywords._open == null and not game._fighting and not game.reading()
+	var on: bool = mine and game.phase in [game.Phase.STRATEGY, game.Phase.PICK] and game.keywords._open == null and not game._fighting and not game.reading() \
+			and game.casting.book == null and game._spell == null and not game.numeral.busy and not game.warns_low()  # nada escrito ali passa por baixo dele
 	eye.modulate.a = move_toward(eye.modulate.a, 1.0 if on else 0.0, delta / 0.16)
 	eye.visible = eye.modulate.a > 0.01
 	eye.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE

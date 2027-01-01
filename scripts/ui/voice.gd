@@ -73,7 +73,7 @@ func _exit_tree() -> void:
 func _shade(amount: float) -> void:
 	for p in game.ui.get_children():
 		if p is Plate:
-			p.modulate = Color(1.0 - amount, 1.0 - amount, 1.0 - amount, 1.0)
+			p.modulate = Color(1.0 - amount, 1.0 - amount, 1.0 - amount, p.modulate.a)  # o que estava escondido continua
 
 
 func go(what: String, to: float, time: float, trans := Tween.TRANS_SINE, eased := Tween.EASE_IN_OUT) -> Tween:

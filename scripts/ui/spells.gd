@@ -230,7 +230,7 @@ func _draw() -> void:
 	if not _idx.is_empty():
 		_drawn = _finish()
 		draw_mesh(_drawn, null)
-	if _k == 0.0 and not game._fighting and not game.reading():
+	if _k == 0.0 and not game._fighting and not game.reading() and game.casting.book == null:
 		for i in active.size():
 			var e: Dictionary = active[i]
 			var y := 332.0 + 48.0 * i  # abaixo do registro
