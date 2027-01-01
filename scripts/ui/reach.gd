@@ -76,7 +76,8 @@ func _shade(delta: float, now: Array) -> void:
 	if _dark == goal and goal == 0.0:
 		return
 	_dark = move_toward(_dark, goal, delta / TIME)
-	var keep := now + [game.selected, game.dragging, game.fresh, game.mirrored, game.summon]
+	var keep := now + _near.keys() + [   # quem esta voltando ao lugar nao pisca
+			game.selected, game.dragging, game.fresh, game.mirrored, game.summon]
 	for c: Variant in _dimmed:
 		if is_instance_valid(c) and (c in keep or _dark == 0.0):
 			c.param("dim", 0.0)
