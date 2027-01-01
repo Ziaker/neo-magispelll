@@ -22,7 +22,7 @@ var locked := false
 ## Combat markers in the order they were applied: {source, mode: "mul"|"add", amount}.
 var modifiers: Array[Dictionary] = []
 var monster_used := false
-## Never resets: a joker that spent its uses is dead for the whole match.
+## Counts only while the joker is in the monster zone: leaving it, for the hand or the discard pile, refills every use.
 var monster_uses := 0
 
 
@@ -70,13 +70,14 @@ func is_touched() -> bool:
 	return revealed or not modifiers.is_empty() or (transformed > 0 and rank != ACE)
 
 
-## Everything temporary is lost in the discard pile (monster_uses stays on purpose).
+## Everything temporary is lost in the discard pile.
 func reset() -> void:
 	revealed = false
 	transformed = 0
 	locked = false
 	modifiers.clear()
 	monster_used = false
+	monster_uses = 0
 
 
 func label() -> String:

@@ -2731,6 +2731,15 @@ func ajuda() -> void:
 	await it.run(self)
 
 
+## Como os alvos de uma magia levantada se destacam.
+func alvos() -> void:
+	finger.visible = false
+	await _until_strategy()
+	var it: Node = load("res://scripts/debug/magias/ensaio_alvos.gd").new()
+	add_child(it)
+	await it.run(self)
+
+
 ## Uma partida inteira, jogada pelo dedo.
 func inteira() -> void:
 	var it: Node = load("res://scripts/debug/magias/ensaio_inteira.gd").new()

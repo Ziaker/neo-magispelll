@@ -587,6 +587,8 @@ func fly_home(c: Card, delay: float, time: float, high: float, flips: int) -> vo
 			game._held.erase(c)
 			return
 		c.revealed = kept.revealed
+		if game.uses.has(c):
+			game.uses[c].refill(kept.monster_uses, 0.26)
 	c.mates.clear()  # os outros reforcos do slot voam por conta propria
 	c.pick_up()
 	game._held[c] = true

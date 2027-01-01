@@ -127,6 +127,7 @@ var casting := Casting.new()     ## o toque de seis magias da Besta, do Anjo e d
 var keywords: Keywords = Inspect.new()
 var tabletop := Tabletop.new()   ## os montes, os valores a giz, o anuncio das fases e o olho
 var spells := Spells.new()      ## o que cada magia faz, quais servem agora, a ultima de cada um e os efeitos em vigor
+var reach := Reach.new().setup(self)  ## os alvos da magia levantada chegam perto
 var ties := Ties.new()           ## a ordem da sua mao e o que se escreve em volta dela
 var rounds: Array[Rounds] = [Rounds.new(), Rounds.new()]  ## os contadores do Mosqueteiro, o seu e o do oponente
 var only_seen := false          ## o glossario oculta as palavras que nao estao a vista
@@ -1287,10 +1288,12 @@ func _foe_xf(i: int, n: int) -> Transform3D:
 	var px := Vector2(540.0 + sin(k * FOE_FAN.y) * FOE_FAN.x, FOE_Y + (1.0 - cos(k * FOE_FAN.y)) * FOE_FAN.x)
 	var roll := k * FOE_FAN.y
 	if foe_open > 0.0:
-		px = Vector2(540.0 + k * minf(FOE_CARD * 1.2, 900.0 / maxf(n - 1, 1)), FOE_Y + k * k * 1.4)
+		px = Vector2(540.0 + k * minf(FOE_CARD * 1.2 * (1.0 + Reach.FOE_GROW * reach.fan), 900.0 / maxf(n - 1, 1)), FOE_Y + k * k * 1.4)
 		roll = k * 0.028
 	var depth := -(view_xf.affine_inverse() * Vector3(0, 0, -Arena.HALF.y)).z - 0.2 - 0.03 * i
-	var size := FOE_CARD * Rig.HALF * depth / 540.0
+	var near := reach.near(foe_hand[i]) if i < foe_hand.size() else 0.0
+	px.y += Reach.FOE_DOWN * near
+	var size := FOE_CARD * (1.0 + Reach.FOE_GROW * near) * Rig.HALF * depth / 540.0
 	return Transform3D((view_xf.basis * Basis(Vector3.BACK, -roll)).scaled(Vector3.ONE * size), view_xf * rig.at(px, depth))
 
 
@@ -1329,9 +1332,10 @@ func _process(delta: float) -> void:
 			var xf := _hand_xf(i)
 			if c == _model or c == fresh or _raised.has(c) or casting.lifted(c):
 				xf.origin.y += 0.05
+			xf.origin.y += 0.06 * reach.near(c)
 			c.position = c.position.lerp(xf.origin, w)
 			c.quaternion = c.quaternion.slerp(xf.basis.get_rotation_quaternion(), w)
-			c.scale = c.scale.lerp(Vector3.ONE * HAND_SCALE, w)
+			c.scale = c.scale.lerp(Vector3.ONE * HAND_SCALE * (1.0 + 0.07 * reach.near(c)), w)
 			c.body.scale = c.body.scale.lerp(Vector3.ONE, w)
 			if c.bend() != 0.0:
 				c.param("bend", move_toward(c.bend(), 0.0, delta * 2.0))
@@ -1339,6 +1343,7 @@ func _process(delta: float) -> void:
 	foe_open = maxf(0.0, foe_open - delta)
 	_light()
 	_hover(delta)
+	reach.step(delta)
 	if _casts(dragging) and drag_pos.distance_to(press_pos) > 24.0:  # a magia que estava na mesa pode acabar com o dedo parado
 		_set_model(_prey_at(_seek_px(drag_pos) + Vector2(0, -140)))
 	if _points(dragging) and drag_pos.distance_to(press_pos) > 24.0:
@@ -1911,7 +1916,7 @@ func _tap_joker(c: Card) -> void:
 	var why := _refused(c)
 	if why != "":
 		selected = null
-		_say({"zone_taken": "A Zona Monstro já está ocupada", "monster_spent": "Este Coringa já gastou os 3 usos"}.get(why, "Não dá agora"), -1, 1.3)
+		_say("A Zona Monstro já está ocupada" if why == "zone_taken" else "Não dá agora", -1, 1.3)
 	elif selected == c:
 		_place_joker(c)
 	else:

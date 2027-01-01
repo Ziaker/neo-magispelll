@@ -275,11 +275,26 @@ func numeral() -> void:
 	var row: Array = game.hand if foe == 0 else game.foe_hand
 	var back: bool = gone < 3 and state.players[from].character != "besta"
 	need(joker in row if back else joker in game.grave and state.discard.has(data), "o Coringa foi para o lugar errado")
+	if back:
+		need(data.monster_uses == 0 and game.uses[joker].shown == 0, "o Coringa voltou sem os usos cheios")
 	while game.phase != game.Phase.STRATEGY and game.phase != game.Phase.DRAW:
 		await get_tree().process_frame
 	await quiet()
 	await demo.wait(1.0)
 	need(row.size() == state.players[foe].hand.size(), "a mao na tela nao bate com as regras: %d e %d" % [row.size(), state.players[foe].hand.size()])
+	if back:
+		need(game.uses[joker]._parts.size() == [1, 3, 4][game.uses[joker].kind], "a contagem na tela nao foi refeita")
+		if game.uses[joker].kind == Uses.NUMBER:
+			need(game.uses[joker]._parts[0].mesh.text == "3", "o numero na tela nao voltou a 3")
+		if foe == 0:   # e pode ser posto e usado de novo
+			while game.phase != game.Phase.STRATEGY:
+				if game.phase == game.Phase.DRAW:
+					game.engine.apply({"type": "ready", "player": 1, "value": true})
+					game._on_ready()
+				await demo.wait(0.3)
+			await quiet()
+			await place()
+			need(data.monster_uses == 0 and state.players[0].monster == data, "o Coringa nao foi posto de novo")
 
 
 func bordas() -> void:

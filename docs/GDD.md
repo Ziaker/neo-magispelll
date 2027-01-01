@@ -222,7 +222,7 @@ Cada personagem tem uma. Ela exige 3 cartas específicas.
 **Ao ativar:**
 
 1. As 3 cartas vão reveladas para o campo.
-2. Todo o campo do oponente volta para a mão dele, junto com a carta Monstro. Se o Monstro já gastou os 3 usos, ele é descartado.
+2. Todo o campo do oponente volta para a mão dele, junto com a carta Monstro, que volta **com os 3 usos cheios** e pode ser posicionada e usada de novo. Se o Monstro já gastou os 3 usos, ele é descartado.
 3. As 3 cartas são descartadas e o efeito acontece.
 4. **O Combate é pulado.** Começa o turno seguinte, na Compra.
 
@@ -236,7 +236,7 @@ Uma Magia Numeral é resolvida por inteiro antes de qualquer outra ação.
 - **Nunca luta.** Serve para ativar o efeito do personagem, na Estratégia ou no Combate.
 - **1 uso por turno e 3 usos no total.** O Anjo é exceção: pode usar mais de uma vez no mesmo turno, respeitando os 3 no total.
 - Continua na zona entre turnos. No fim do turno em que completa o 3º uso, vai para o descarte.
-- Um Coringa com os 3 usos gastos **não pode ser posicionado de novo por ninguém**, mesmo que volte ao baralho e seja comprado.
+- **Coringa nunca volta gasto:** ao sair da Zona Monstro, para a mão ou para o Cemitério, ele recomeça com os **3 usos cheios**, e quem o tiver pode posicioná-lo e usá-lo de novo.
 
 ---
 
@@ -642,6 +642,9 @@ Registro do que existe, como ponto de partida. **O visual do Neo ainda será def
 | 30/12/2026 | **Som da Fúria Sanguinária (Magia Numeral da Besta) = Fera (opção B):** a serra rosna com a garganta do Rugido, mais forte perto da câmera e mais fraca no fundo da mesa, e cada corte é uma mordida em couro. **Serra:** `besta-seis0` a `2`, `besta-disco`, `besta-ida0` e `volta0` (você usa), `besta-ida1` e `volta1` (ela usa), `besta-leva0` a `2`, `besta-fatia0` a `3`, `besta-acende`, `besta-pousa0` e `1`. **Rasga:** `besta-unha0` e `1`, `besta-tiras0` a `2`, mais `cospe` e `pousa`. Mesmo gerador, sem som de carta por cima. Mó e Hélice foram descartadas. Aprovado e no jogo: com ela, todas as magias da Besta têm som próprio. |
 | 28/12/2026 | **Descarte da Compra:** funciona por toque ou arrastando, com a compra automática ou manual em Opções (4.1). A animação é equipada na aba nova **Descarte**, igual para todos os personagens; cada um usa a sua. **Arremesso** é o padrão: a carta é jogada no Cemitério, sem enfeite. **Bolinha**, **Aviãozinho** e **Apagador** são as alternativas. As quatro foram **aprovadas pelo criador** e estão no jogo. |
 | 01/01/2027 | **Qualidade da imagem na primeira abertura:** Média no celular, Alta no computador. Depois vale o que o jogador escolher em Opções. |
+| 01/01/2027 | **Alvos de magia = Perto e escuro (opção B):** com a magia ou o Coringa levantado, as cartas que podem ser miradas crescem e vêm na direção do jogador, com o contorno aceso, e o resto das cartas e da mesa escurece. O J do Mago, que não acendia ninguém, acende a mão inteira do oponente. Só aproximar, sem escurecer, foi descartado. Aprovado pelo criador. Código em `scripts/ui/reach.gd`; ensaio `demo=alvos`. |
+| 01/01/2027 | **Coringa nunca volta gasto:** devolvido à mão por uma Magia Numeral ou comprado de novo depois do Cemitério, ele vem com os usos cheios e pode ser usado, dos dois lados (pedido do criador: no original não existe Coringa sem usos). O número na carta volta a 3 no caminho para a mão. |
+| 01/01/2027 | **Luta mais leve, sem mudar o desenho:** no celular do criador ela caía para uns 34 quadros por segundo, e o peso era todo da placa de vídeo. A mesa calcula a hachura densa, a da beirada e os traços só onde eles aparecem; o avesso dos cacos não é mais pintado; e a mesa inteira volta assim que a última rachadura some, e não sempre aos 2 s (`table.gdshader`, `card.gdshader`, `shapes.gd`, `arena.gd`). Na placa simulada, o quadro da batida caiu 37% e a luta inteira, 22%. Falta medir no aparelho. |
 | 01/01/2027 | **Desempenho, antes do Android ("faça todas correções"):** sem mudar o desenho. Os números a giz da mesa guardam as letras já montadas (`table_text.gd`); o pincel mede cada linha uma vez só (`rend.gd`), o que alivia a serra da Fúria Sanguinária; a tela de fim monta uma palavra por quadro; a folha das cartas fica na memória com os dois canais que usa (`kit.gd`), e por isso os `cards*.png` são importados como imagem; e a abertura prepara todos os shaders (`fx.gd`, `warm_up`), para nenhum efeito travar na primeira vez. Em processador de nuvem, numa partida inteira, os quadros acima de 16,6 ms foram de 48 a 5. Falta medir no aparelho. |
 | 01/01/2027 | **Magia do oponente no meio da sua escolha = cancela a escolha:** se ele ativou antes, o que você já tinha tocado (a carta levantada, o slot e as cartas marcadas) se desfaz, sem gastar nada, e você pode ativar a sua depois. O jogo não guarda a escolha. |
 | 01/01/2027 | **Ver a mesa com o Cemitério aberto:** na Recuperação Selvagem e na Troca Predatória, um botão no canto inferior direito tira o quadro da frente e o traz de volta, um toque para cada. É o mesmo círculo com o olho da mesa: fechado com o quadro na frente, aberto vendo a mesa. O que já foi marcado continua marcado, e tocar na mesa enquanto isso não faz nada. |

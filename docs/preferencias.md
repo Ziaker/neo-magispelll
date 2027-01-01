@@ -12,6 +12,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Aprovou, vai para o `master` na hora (29/12/2026):** a aprovação dele já é a ordem de juntar e enviar. Não perguntar, não esperar outra ordem, não deixar no ramo.
 - **Aprovou, acabou:** não reabrir, não medir de novo, não pedir nova opinião. O Giro e o Descarte da Compra estão encerrados.
 - **O que já está decidido se faz (30/12/2026):** ele se irritou ao ser perguntado se podia seguir com o Tutorial, que já tinha aprovado. Se a decisão está no GDD, é só fazer; perguntar apenas o que falta decidir.
+- **Não perguntar o óbvio (01/01/2027):** se a ordem dele já responde por lógica, aplicar a mesma regra aos casos parecidos. Ele se irritou ao ser perguntado se o Coringa que volta do Cemitério também vem com os usos cheios, depois de dizer que Coringa sem usos não existe.
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
 - **Entrega de som já aprovado não precisa de vídeo nem de página (01/01/2027):** é só entregar. Som novo para ele escolher vai em vídeo, na conversa.
 - Respostas curtas, sem jargão.
