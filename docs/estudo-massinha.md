@@ -1,6 +1,6 @@
 # Estudo: massinha de modelar dos anos 90
 
-Pedido do criador em 01/01/2027, para um teste: partida básica, sem magias e sem personagens, só campo, cartas na mão e posicionamento. **Nada aqui está decidido.** Os protótipos ainda não foram feitos.
+Pedido do criador em 01/01/2027, para um teste: partida básica, sem magias e sem personagens, só campo, cartas na mão e posicionamento. **Nada aqui está decidido.** O primeiro teste (cenário próprio, bolinhas e placas novas) foi desaprovado: o criador quer a tela exatamente igual à de hoje, mudando só a estética (01/01/2027). As três maquetes paradas saem de `prototypes/massinha/maquete.gd`; vídeo só se ele pedir depois de escolher.
 
 Como foi feito: busca na internet. A rede da nuvem bloqueou a leitura das páginas inteiras, então os fatos vêm dos trechos que a busca mostrou. O que é leitura do agente está marcado como tal.
 
