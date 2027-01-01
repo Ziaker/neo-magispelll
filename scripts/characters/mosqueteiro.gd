@@ -17,7 +17,7 @@ func _init() -> void:
 	magic_name = {CardData.JACK: "Tiro de Cobertura", CardData.QUEEN: "Rajada Reveladora",
 		CardData.KING: "Tiro Certeiro"}
 	monster_name = "Recarga Rápida"
-	numeral_name = "Munição Infinita"
+	numeral_name = "Munição Extra"
 	numeral_value = 9
 
 

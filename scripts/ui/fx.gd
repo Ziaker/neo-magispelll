@@ -89,6 +89,45 @@ const SOUNDS := {
 	"defeat": preload("res://assets/sfx/defeat.ogg"),
 	"inspect-open": preload("res://assets/sfx/inspect-open.ogg"),
 	"life-hit": preload("res://assets/sfx/life-hit.ogg"),
+	"mosqueteiro-fura": preload("res://assets/sfx/mosqueteiro-fura.ogg"),
+	"mosqueteiro-quique0": preload("res://assets/sfx/mosqueteiro-quique0.ogg"),
+	"mosqueteiro-quique1": preload("res://assets/sfx/mosqueteiro-quique1.ogg"),
+	"mosqueteiro-quique2": preload("res://assets/sfx/mosqueteiro-quique2.ogg"),
+	"mosqueteiro-quique3": preload("res://assets/sfx/mosqueteiro-quique3.ogg"),
+	"mosqueteiro-rajada0": preload("res://assets/sfx/mosqueteiro-rajada0.ogg"),
+	"mosqueteiro-rajada1": preload("res://assets/sfx/mosqueteiro-rajada1.ogg"),
+	"mosqueteiro-rajada2": preload("res://assets/sfx/mosqueteiro-rajada2.ogg"),
+	"mosqueteiro-certeiro": preload("res://assets/sfx/mosqueteiro-certeiro.ogg"),
+	"mosqueteiro-certeiro-bate": preload("res://assets/sfx/mosqueteiro-certeiro-bate.ogg"),
+	"mosqueteiro-certeiro-quina": preload("res://assets/sfx/mosqueteiro-certeiro-quina.ogg"),
+	"mosqueteiro-extra-bate": preload("res://assets/sfx/mosqueteiro-extra-bate.ogg"),
+	"mosqueteiro-extra-conta0": preload("res://assets/sfx/mosqueteiro-extra-conta0.ogg"),
+	"mosqueteiro-extra-conta1": preload("res://assets/sfx/mosqueteiro-extra-conta1.ogg"),
+	"mosqueteiro-extra-conta2": preload("res://assets/sfx/mosqueteiro-extra-conta2.ogg"),
+	"mosqueteiro-extra-conta3": preload("res://assets/sfx/mosqueteiro-extra-conta3.ogg"),
+	"mosqueteiro-extra-conta4": preload("res://assets/sfx/mosqueteiro-extra-conta4.ogg"),
+	"mosqueteiro-extra-conta5": preload("res://assets/sfx/mosqueteiro-extra-conta5.ogg"),
+	"mosqueteiro-extra-conta6": preload("res://assets/sfx/mosqueteiro-extra-conta6.ogg"),
+	"mosqueteiro-extra-conta7": preload("res://assets/sfx/mosqueteiro-extra-conta7.ogg"),
+	"mosqueteiro-extra-conta8": preload("res://assets/sfx/mosqueteiro-extra-conta8.ogg"),
+	"mosqueteiro-extra-conta9": preload("res://assets/sfx/mosqueteiro-extra-conta9.ogg"),
+	"mosqueteiro-extra-pousa": preload("res://assets/sfx/mosqueteiro-extra-pousa.ogg"),
+	"mosqueteiro-extra-sobe": preload("res://assets/sfx/mosqueteiro-extra-sobe.ogg"),
+	"mosqueteiro-extra-vai0": preload("res://assets/sfx/mosqueteiro-extra-vai0.ogg"),
+	"mosqueteiro-extra-vai1": preload("res://assets/sfx/mosqueteiro-extra-vai1.ogg"),
+	"mosqueteiro-extra-vai2": preload("res://assets/sfx/mosqueteiro-extra-vai2.ogg"),
+	"mosqueteiro-recarga-abre": preload("res://assets/sfx/mosqueteiro-recarga-abre.ogg"),
+	"mosqueteiro-recarga-bate": preload("res://assets/sfx/mosqueteiro-recarga-bate.ogg"),
+	"mosqueteiro-recarga-conta0": preload("res://assets/sfx/mosqueteiro-recarga-conta0.ogg"),
+	"mosqueteiro-recarga-conta1": preload("res://assets/sfx/mosqueteiro-recarga-conta1.ogg"),
+	"mosqueteiro-recarga-conta2": preload("res://assets/sfx/mosqueteiro-recarga-conta2.ogg"),
+	"mosqueteiro-recarga-conta3": preload("res://assets/sfx/mosqueteiro-recarga-conta3.ogg"),
+	"mosqueteiro-recarga-conta4": preload("res://assets/sfx/mosqueteiro-recarga-conta4.ogg"),
+	"mosqueteiro-recarga-conta5": preload("res://assets/sfx/mosqueteiro-recarga-conta5.ogg"),
+	"mosqueteiro-recarga-vai0": preload("res://assets/sfx/mosqueteiro-recarga-vai0.ogg"),
+	"mosqueteiro-tiro": preload("res://assets/sfx/mosqueteiro-tiro.ogg"),
+	"mosqueteiro-vaga0": preload("res://assets/sfx/mosqueteiro-vaga0.ogg"),
+	"mosqueteiro-vaga1": preload("res://assets/sfx/mosqueteiro-vaga1.ogg"),
 	"pair-snap": preload("res://assets/sfx/pair-snap.ogg"),
 	"phase-change": preload("res://assets/sfx/phase-change.ogg"),
 	"reaction-alert": preload("res://assets/sfx/reaction-alert.ogg"),
@@ -112,6 +151,8 @@ const SCRATCH := preload("res://assets/cards/scratch.png")
 var rig: Rig
 var rng := RandomNumberGenerator.new()
 var muted := OS.has_feature("web")  ## o navegador so libera o som no primeiro toque: ate la, nada de acumular
+var no_cards := false            ## durante uma magia com som proprio, a carta nao faz som
+var only := ""                   ## preenchido: so tocam os sons com este comeco, o anuncio e o selo
 var _focus := ColorRect.new()
 var _invert := ColorRect.new()
 var _slow: Tween
@@ -179,28 +220,34 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t, false).timeout
 
 
-## Poe num tocador o som pedido.
-static func load_sound(p: AudioStreamPlayer, name: String, pitch: float, db: float) -> void:
-	p.bus = Prefs.BUS
-	if name in TAKES:
-		_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
-		p.stream = PLACES[_last_place]
-		p.pitch_scale = 1.0 + (pitch - 1.0) * LEAN
-		p.volume_db = db + TAKES[name]
-		return
-	p.stream = SOUNDS[name]
-	p.pitch_scale = pitch
-	p.volume_db = db
+## O som pedido: a gravacao, o tom e o volume.
+static func voice_of(name: String, pitch: float, db: float) -> Array:
+	if not name in TAKES:
+		return [SOUNDS[name], pitch, db]
+	_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
+	return [PLACES[_last_place], 1.0 + (pitch - 1.0) * LEAN, db + TAKES[name]]
 
 
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
-	if muted:
+	if muted or (no_cards and name in ["card-play", "card-flip"]):
 		return
+	if only != "" and not (name.begins_with(only) or name in ["spell-announce", "seal-stamp"]):
+		return
+	play.callv(voice_of(name, pitch, db))
+
+
+func play(stream: AudioStream, pitch := 1.0, db := 0.0, from := 0.0) -> AudioStreamPlayer:
+	if muted:
+		return null
 	var p := AudioStreamPlayer.new()
-	load_sound(p, name, pitch, db)
+	p.bus = Prefs.BUS
+	p.stream = stream
+	p.pitch_scale = pitch
+	p.volume_db = db
 	add_child(p)
-	p.play()
+	p.play(from)
 	p.finished.connect(p.queue_free)
+	return p
 
 
 # ------------------------------------------------------------------- formas

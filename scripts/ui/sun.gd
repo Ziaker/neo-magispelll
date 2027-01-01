@@ -27,6 +27,9 @@ func step() -> void:
 		n.hush()
 	if once("deita", 2.28):
 		n.bury()
+	for s: String in ["sol", "mao"]:
+		if n.tune != null and once(s, n.tune.at[s]):
+			n.tune.say(s)
 	if once("gira", 1.98):
 		fx.sfx("combat-win", 0.9, -11.0)
 	if once("desce", 2.50):
@@ -49,6 +52,8 @@ func _beat(i: int) -> void:
 		card.param("burn", gone)
 		card.visible = gone < 1.0
 	if once("pulso%d" % i, BEAT[i]):
+		if n.tune != null:
+			n.tune.say("pulso%d" % i)
 		fx.sfx("card-play", 0.7 + 0.12 * i, -5.0)
 		fx.sfx("phase-change", 1.0 + 0.2 * i, -14.0)
 		rig.shake(0.03 + 0.015 * i, 0.12)

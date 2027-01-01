@@ -987,7 +987,7 @@ func test_mosqueteiro_numeral() -> void:
 	var e := setup("mosqueteiro", "mago", {"phase": "strategy", "players": [
 		{"hand": ["9", "9", "9"]}, {"hand": ["2", "3"]}]})
 	e.state.players[0].spell_discards = [1, 2, 3]
-	ok(act(e, 0, "numeral") == "", "Munição Infinita is cast")
+	ok(act(e, 0, "numeral") == "", "Munição Extra is cast")
 	ok(last_event(e, "hand_bonus_set").amount == 6, "the bonus is the sum of the 3 turns")
 	ok(e.state.turn == 2 and e.state.players[0].hand_limit() == 14, "the bonus applies on the next turn")
 	ok(e.state.players[0].hand_bonus == 6 and e.state.players[0].next_hand_bonus == 0, "next bonus moved to this turn")

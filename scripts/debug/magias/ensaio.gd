@@ -351,30 +351,15 @@ func _faz_q() -> bool:
 	return true
 
 
+## Pelo mesmo caminho da partida: anuncio, sons proprios e a vaga.
 func _faz_k() -> bool:
 	var magia := _magia_na_mao(A, CardData.KING)
 	if magia == null:
 		return false
 	_antes = _campo_ids(A)
-	var acao := {"type": "magic", "player": A, "card": magia.id}
-	var since: int = game.engine.events.size()
-	var erro: String = game.engine.apply(acao)
-	if erro != "":
-		push_error("jogada recusada (%s): %s" % [erro, acao])
-		return false
-	var novos: Array = game.engine.events.slice(since)
-	var cast_ev := _evento(novos, "magic_cast")
-	if cast_ev.is_empty():
-		push_error("o K do Anjo nao anunciou")
-		return false
-	_spell = _carta_da_magia(A, magia.id, cast_ev)
-	if _spell == null:
-		return false
-	var anuncio = load(PASTA + "anuncio.gd").new()
-	await anuncio.diz(game, _spell, str(cast_ev.name), null)
+	_spell = game._foe_card(magia.id) if A == 1 else game.hand.filter(func(c: Card) -> bool: return c.id == magia.id)[0]
 	demo.mark("efeito")
-	var vaga := Winged.new()
-	await _toca(vaga, vaga.play.bind(game, _spell))
+	await game._grant({"type": "magic", "player": A, "card": magia.id}, _spell)
 	return true
 
 
@@ -422,23 +407,13 @@ func _faz_monstro() -> bool:
 		await demo.wait(0.7)
 	_antes = _campo_ids(A)
 	var acao := {"type": "monster", "player": A, "slot": 1}
-	var since: int = game.engine.events.size()
-	var erro: String = game.engine.apply(acao)
-	if erro != "":
-		push_error("jogada recusada (%s): %s" % [erro, acao])
-		return false
-	var novos: Array = game.engine.events.slice(since)
-	if _evento(novos, "slot_protected").is_empty():
+	if A == 1:  # pelo mesmo caminho da partida
+		await game.foe_shields(acao)
+	else:
+		await game._shield(acao, _carta_monstro)
+	if not game.engine.is_protected(A, 1):
 		push_error("o Monstro do Anjo nao protegeu o slot")
 		return false
-	var anuncio = load(PASTA + "anuncio.gd").new()
-	var alvos: Array[Card] = [game.field[A][1]]
-	await anuncio.monstro(game, _carta_monstro, "Proteção Divina", alvos)
-	await anuncio.volta(game, _carta_monstro, alvos[0])
-	demo.mark("efeito")
-	var brasao := Crest.new()
-	await _toca(brasao, brasao.play.bind(game, A, 1, _carta_monstro))
-	game._raised.erase(alvos[0])
 	return true
 
 

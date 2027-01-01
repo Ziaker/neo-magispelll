@@ -9,6 +9,7 @@ var side := 0
 var _page := Control.new()
 var _sheet := CanvasLayer.new()
 var _clock := 0.0
+var _said := {}                 ## os sons que ja tocaram
 var _lines := Callable()        ## as linhas de visao
 
 
@@ -30,6 +31,15 @@ func _process(delta: float) -> void:
 		game.foe_open = maxf(game.foe_open, 1.0)  # o leque dele fica aberto ate o fim
 
 
+## Um som proprio, daqui a "after" segundos.
+func _say(sound: String, after := 0.0) -> void:
+	if n.tune == null:
+		return
+	if after > 0.0:
+		await get_tree().create_timer(after, false).timeout
+	_said[sound] = n.tune.say(sound)
+
+
 func play(numeral: Numeral) -> void:
 	n = numeral
 	game = n.game
@@ -42,7 +52,11 @@ func play(numeral: Numeral) -> void:
 	var goal := n.spot(px, depth)
 	_feed(goal, 0.40)
 	game.fx.sfx("phase-change", 0.7, -8.0)
+	_say("junta", 0.08)
 	await n.wait(0.30)
+	_say("linha")
+	if n.tune != null:
+		_say("abre", n.tune.at["abre"] - n.tune.at["linha"])
 	var eye := _panel(Transform3D(n._view.basis, goal), n.wide(half, depth))
 	_knob(eye, "draw", 0.0, 1.0, 0.24)
 	await n.wait(0.26)
@@ -69,6 +83,9 @@ func play(numeral: Numeral) -> void:
 		var look: Vector2 = pupil.call()
 		var from := px + Vector2(look.x * 0.20, -0.035 - look.y * 0.10) * half
 		_sight(from, state["at"], 34.0 if side == 0 else 80.0, on)
+	_say("olha")
+	if range(3).any(func(s: int) -> bool: return not n.beside(s).is_empty()):
+		_say("recolhe", 0.13)
 	# O campo dele, slot por slot.
 	for s in 3:
 		var there: Vector2 = game.rig.to_px(Arena.slot_pos(1 - side, s))
@@ -84,17 +101,22 @@ func play(numeral: Numeral) -> void:
 	# E a mao, carta por carta.
 	var row := n.row().duplicate()
 	if not row.is_empty():  # sem carta nenhuma, nao ha o que ver
+		_say("vira")
 		gaze.call(_px(row[0]), 0.16)
 		await n.wait(0.17)
 		state["on"] = 1.0
+		_say("varre")
 		var step := 0.075
 		gaze.call(_px(row[-1]), step * row.size())
 		for i in row.size():
 			_behold(row[i], 0.001 + step * i)
 		await n.wait(step * row.size() + 0.10)
 		state["on"] = 0.0
+		if row.size() < 7 and is_instance_valid(_said.get("varre")):  # mao pequena: o olhar para antes do som
+			Tune.fade(_said["varre"])
 	gaze.call(px, 0.14)
 	await n.wait(0.20)
+	_say("fecha")
 	_knob(eye, "rays", 1.0, 0.0, 0.16)
 	_knob(eye, "open", 1.0, 0.0, 0.16, Tween.TRANS_QUAD, Tween.EASE_IN)
 	await n.wait(0.18)

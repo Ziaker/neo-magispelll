@@ -14,6 +14,21 @@ que são os sons de virar, comprar e lançar carta.
                                     combat-win, card-shatter, life-hit, victory, defeat
   gera_magias_besta.py              besta-rasga, besta-cova, besta-corre, besta-sobe, besta-fecha
 
+TIRO DE COBERTURA (31/12/2026): mosqueteiro-tiro.ogg é o mosqueteiro-j.ogg do Magispelll
+original ("Black Powder.wav", Iwan Gabovitch, CC0, opengameart.org/content/gunshots).
+mosqueteiro-quique0 a 3, -fura, -vaga0 e -vaga1.ogg somam uma síntese própria a cortes de
+"ricochet.mp3" e ".22 ricochet.mp3", de cedarstudios (CC0, freesound.org/s/148840 e /s/148827).
+Gerados por prototypes/audio/gera_magias_mosqueteiro.py.
+mosqueteiro-recarga-*.ogg (Recarga Rápida) vêm do monster-mosqueteiro.ogg ("shotguncock.wav", CC0) e
+mosqueteiro-extra-*.ogg (Munição Extra) do numeral-mosqueteiro.ogg ("gunreload1.wav", CC0), os dois do
+Magispelll original; as fontes estão em prototypes/audio/fontes/.
+mosqueteiro-certeiro, -bate e -quina.ogg (Tiro Certeiro) vêm do mesmo 148827.
+mosqueteiro-rajada0 a 2.ogg (Rajada Reveladora) são três disparos com ricochete cortados do
+".22 ricochet.mp3", o mesmo 148827, pelo mesmo gerador.
+
+MAGIAS DO MAGO E DO ANJO (01/01/2027): tudo em assets/sfx/magias/ é síntese própria, sem nenhuma gravação,
+gerado por prototypes/audio/magias_mago_anjo/gera.py.
+
 ---
 
 Os demais arquivos .ogg vêm dos pacotes de áudio da Kenney (https://kenney.nl):

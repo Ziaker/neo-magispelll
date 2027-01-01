@@ -139,7 +139,10 @@ func rough(salt: int) -> RandomNumberGenerator:
 func sound(name: String, pitch := 1.0) -> void:
 	if game.fx.muted:
 		return
-	Fx.load_sound(_voice, name, pitch, -6.0)
+	var it := Fx.voice_of(name, pitch, -6.0)
+	_voice.stream = it[0]
+	_voice.pitch_scale = it[1]
+	_voice.volume_db = it[2]
 	_voice.play()
 
 

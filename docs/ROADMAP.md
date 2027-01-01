@@ -54,7 +54,6 @@ O duelo é a base de qualquer modo novo, e hoje falta a ele quase tudo que cerca
 **Jogar com os outros personagens**
 
 - A tela de escolha de personagem já existe (Cartas na mão), com os quatro podendo ser você, e as magias deles funcionam por toque.
-- O Mago não pode ser oponente: ele não tem modelo nem gestos.
 - Palhaço, Piromante, Druida e Glacial ainda não existem no Neo.
 
 **Controlar a partida**

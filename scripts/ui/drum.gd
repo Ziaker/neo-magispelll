@@ -1,6 +1,6 @@
 class_name Drum
 extends Ricochet
-## Munição Infinita (9, 9, 9), o tambor: cada tiro gira um dente de um tambor de nove câmaras, e as cartas que as magias dele
+## Munição Extra (9, 9, 9), o tambor: cada tiro gira um dente de um tambor de nove câmaras, e as cartas que as magias dele
 ## descartaram nos últimos três turnos saem do Cemitério como cartuchos e o enchem. Três ricochetes devolvem à mão o que o outro
 ## tinha no campo. O tambor corre, trava e rola pela mão, que abre um lugar por carta contada, com o "+N". Nos dois sentidos.
 
@@ -56,16 +56,13 @@ func step() -> void:
 		_load(i)
 	_wheel()
 	if once("corre", 1.56 * pace):
-		fx.sfx("card-flip", 1.8, -6.0)
+		fx.sfx("mosqueteiro-extra-vai0", 1.0, 0.0)
 	if once("trava", 1.99 * pace):
-		fx.sfx("combat-tie", 0.9, -3.0)
-		fx.sfx("card-play", 1.5, -5.0)
+		fx.sfx("mosqueteiro-extra-pousa", 1.0, 0.0)
 		rig.shake(0.06, 0.15)
 		fx.burst(_w3(MID), wide(300.0, NEAR), Kit.hot(side, 0.6), 0.14, false, 14.0, ABOVE - 0.3)
 	if once("lugar", 2.10 * pace):
 		_make_room()
-	if once("pousa", 2.49 * pace):
-		fx.sfx("card-play", 0.8, -4.0)
 	if piece("D")[2] > 1.0:
 		var x := _where().x
 		while open_at.size() < total and (x > _seat_px(open_at.size()).x + 10.0 or piece("D")[2] > 1.97):
@@ -86,8 +83,7 @@ func _bullet(i: int) -> void:
 		var rim_ := MID + (Vector2(-120, -124) if side == 1 else Vector2([-124, -150, 150][i % 3], [120, 84, 84][i % 3]))
 		var out := Vector2(-40.0 if rim_.x < 540.0 else 1120.0, rim_.y + [-60, 40, -150][i % 3])
 		_lines[i] = [_w3(from), _w3(rim_), _w3(out)]
-		fx.sfx("combat-tie", 1.15 + 0.07 * i, -7.0)
-		fx.sfx("card-shatter", 2.0, -17.0)
+		fx.sfx("mosqueteiro-extra-conta%d" % i, 1.0, 0.0)
 		rig.shake(0.02 + 0.003 * i, 0.10)
 		fx.burst(_lines[i][0], wide(90.0, NEAR), Kit.hot(side, 0.8), 0.11, false, 7.0, ABOVE)
 	if not _lines.has(i):
@@ -96,7 +92,6 @@ func _bullet(i: int) -> void:
 	if once("raspa%d" % i, SHOTS[i] * pace + 0.055):
 		fx.burst(_lines[i][1], wide(70.0, NEAR), Kit.hot(side, 0.7), 0.12, false, 7.0, ABOVE)
 		motes(_lines[i][1], 5, 50.0)
-		fx.sfx("combat-tie", 2.1, -13.0)
 		if i in BACK:
 			_send_back(BACK.find(i))
 
@@ -273,7 +268,8 @@ func _seat_px(i: int) -> Vector2:
 func _open_seat() -> void:
 	open_at.append(t)
 	var i := open_at.size() - 1
-	fx.sfx("card-flip", minf(0.95 + 0.07 * i, 1.8), -8.0)
+	if i % 2 == 0:
+		fx.sfx("mosqueteiro-extra-conta%d" % mini(8 + i / 2, 9), 1.0, 0.0)
 	motes(_w3(_seat_px(i)), 4, 45.0 if side == 0 else 27.0)
 
 

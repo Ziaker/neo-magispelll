@@ -52,6 +52,16 @@ func _laps(base: Dictionary) -> Dictionary:
 	return out
 
 
+## O tiro e gravado; cada beirada da mesa sobe um pouco o tom.
+func _own(part: String) -> bool:
+	if part == "tiro":
+		fx.sfx("mosqueteiro-certeiro", 1.0, 0.0)
+	else:
+		var edge := _done.keys().filter(func(k: String) -> bool: return k.begins_with("quina")).size()
+		fx.sfx("mosqueteiro-certeiro-quina", 0.95 + 0.1 * mini(edge, 4), 0.0)
+	return true
+
+
 func gesture() -> void:
 	if side == 1:
 		game.enemy.cast("magic_k")
@@ -109,8 +119,7 @@ func _strike(i: int) -> void:
 	prey.tween_param("flash", 0.9, 0.0, 0.14)
 	_scar.bore(at + prey.global_position - home_prey.origin)
 	rig.shake(0.05, 0.14)
-	fx.sfx("card-shatter", 1.5, -10.0)
-	fx.sfx("combat-tie", 1.5 + 0.2 * mini(i, 4), -6.0)
+	fx.sfx("mosqueteiro-certeiro-bate", 1.0 + 0.1 * mini(i, 4), 0.0)
 	fx.burst(at, wide(95.0 * big, depth(at)), Kit.hot(side, 0.7), 0.13, false, 8.0, ABOVE)
 	motes(at, 8, 70.0 * big, Vector3.UP, ABOVE)
 

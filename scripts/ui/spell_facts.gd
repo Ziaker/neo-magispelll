@@ -13,7 +13,7 @@ const NUMERAL := {
 	"Visão Arcana": "Revela a mão do oponente. No turno seguinte, o que ele comprar também chega revelado.",
 	"Fúria Sanguinária": "O oponente descarta a mão e compra outra. Até o fim do turno seguinte, as numerais acima de 6 dele são descartadas.",
 	"Bênção Eterna": "Seu limite de mão aumenta em 1 até o fim da partida.",
-	"Munição Infinita": "No turno seguinte, seu limite de mão aumenta em 1 por carta que suas magias descartaram nos últimos 3 turnos."}
+	"Munição Extra": "No turno seguinte, seu limite de mão aumenta em 1 por carta que suas magias descartaram nos últimos 3 turnos."}
 const AFTER := "O campo do oponente volta para a mão dele, e o Combate é pulado."
 
 var game: Node3D

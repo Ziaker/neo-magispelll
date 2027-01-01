@@ -1,8 +1,8 @@
 class_name Mage
 extends Node3D
 ## O Mago desenhado, quadro a quadro: o icone parado, a Gargalha e o Susto, aprovados em 25/12/2026. Os quadros vem do Blender
-## (quadros_jogo.py em prototypes/visual_base/tools/mago_volume, e tools/empacota_mago.gd). Ele ainda nao tem corpo para ser
-## oponente, como os outros tres: parado, so o giz treme.
+## (quadros_jogo.py em prototypes/visual_base/tools/mago_volume, e tools/empacota_mago.gd). Na mesa, como oponente,
+## quem o desenha e wizard.gd: aqui, parado, so o giz treme.
 
 const FRAMES := preload("res://assets/models/mago_quadros.res")
 const SIZE := Vector2(640, 628)

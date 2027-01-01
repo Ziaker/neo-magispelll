@@ -47,12 +47,6 @@ func mimic(main: Node3D, who: int, card: Card, from: Card, to: Card, value: int)
 	await _open(main, who, Illusion.PLOTS.data.espelho)
 
 
-## O rosto do Mago como oponente ainda não está no jogo, e o gesto de Coringa da Besta desce à mesa e cobriria a carta que recebe:
-## até lá quem faz o papel dele fica quieto.
-func gesture() -> void:
-	pass
-
-
 # ------------------------------------------------------------------ lugares
 
 ## Pose vista da câmera: centro na tela, distância, tamanho dividido pela distância e giro.

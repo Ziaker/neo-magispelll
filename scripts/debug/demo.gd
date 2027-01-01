@@ -27,8 +27,9 @@ extends CanvasLayer
 ## demo=efeitos modo=numeral       so as duas entradas da Magia Numeral, com o Mago e com a Besta
 ## demo=efeitos modo=golpe         so a aba Golpe, com o Mago, a Besta e o Anjo
 ## demo=efeitos modo=magia         a aba Magia, com os efeitos do Monstro do Mago e do Q da Besta, e a partida que comeca com um deles
+## demo=efeitos modo=som           a aba Som do Mago: os quinze sons, cortados no meio, e a partida que comeca com os escolhidos
 ## demo=efeitos modo=pressa        toques sem esperar nada, Jogar no meio, e a tela de novo depois da partida
-## demo=titulo titulo=0 toque=1    a tela de titulo: titulo fixa o oponente (0 = sorteia) e toque diz qual carta e tocada
+## demo=titulo titulo=0 toque=1    a tela de titulo: titulo fixa o oponente (0 = sorteia, 4 = o Mago) e toque diz qual carta e tocada
 ## demo=palavras json=             os selos das palavras-chave entram, e segurar uma carta explica cada um
 ## demo=palavras modo=glossario    o Glossario abre, oculta as que nao estao a vista, dois selos saem, e ele fecha
 ## demo=palavras modo=golpe        o combate com selos nas duas cartas
@@ -166,10 +167,10 @@ func _process(_delta: float) -> void:
 	finger.queue_redraw()
 
 
-## Com sons=1, cada som sai no log com o instante do video, o tom e o volume.
+## Com sons=1, cada som sai no log com o quadro do video (o mesmo de MARK), o tom e o volume.
 func _log_sound(n: Node) -> void:
 	if n is AudioStreamPlayer:
-		print("SOM %.3f %s %.2f %.1f" % [Engine.get_frames_drawn() / 60.0, n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
+		print("SOM %d %s %.2f %.1f" % [Engine.get_process_frames(), n.stream.resource_path.get_file().get_basename(), n.pitch_scale, n.volume_db])
 
 
 ## Instante do video em que algo comeca, para extrair os quadros depois.
@@ -206,6 +207,8 @@ func wait(t: float) -> void:
 func _until_strategy() -> void:
 	while game.phase != game.Phase.STRATEGY:
 		await get_tree().process_frame
+	if args.has("reage") or args["demo"] == "reacao":  # as regras de hoje nao tem reacao; estas cenas a ligam
+		game.engine.config.reactions = 1
 
 
 # --------------------------------------------------------------------- dedo
@@ -688,7 +691,7 @@ func reacao() -> void:
 	var passes := args.has("passa")
 	var target: Card
 	mark("magia")
-	if game.foe_mago:
+	if game.foe == 0:
 		target = game.hand[2]
 		var magic: CardData = game.engine.state.players[1].hand.filter(func(c): return c.rank == CardData.JACK)[0]
 		game.foe_casts({"type": "magic", "player": 1, "card": magic.id, "target": target.id})
@@ -870,7 +873,7 @@ func rainha_dela() -> void:
 			check()
 			get_tree().quit()
 			return
-		while not game._spell is Redraw:
+		while not (game._spell is Redraw and game._spell._fresh != null):  # o gesto do Mago vem antes
 			await get_tree().process_frame
 		mark("troca" if go[0] == 0 else "troca2")
 		await _redrawn(go[0], go[1], game._spell._fresh, go[2])
@@ -1206,7 +1209,7 @@ func recarga() -> void:
 	get_tree().quit()
 
 
-## A Munição Infinita com a partida andando: do lado dele quem decide usar é a IA; do seu, o toque no botão.
+## A Munição Extra com a partida andando: do lado dele quem decide usar é a IA; do seu, o toque no botão.
 func municao() -> void:
 	await _until_strategy()
 	var from := int(args.get("de", "1"))
@@ -2394,13 +2397,13 @@ func golpe() -> void:
 	get_tree().quit()
 
 
-## Todas as acoes da Besta, uma por vez, com o nome na faixa. Com rival=2, as do Anjo; com rival=3, as do Mosqueteiro.
+## Todas as acoes da Besta, uma por vez, com o nome na faixa. Com rival=2, as do Anjo; com rival=3, as do Mosqueteiro; com voce=1 rival=0, as do Mago.
 func besta() -> void:
 	var who: String = Kit.HEROES[game.foe] + ": "
 	finger.visible = false
 	await _until_strategy()
 	var only: PackedStringArray = args.get("so", "").split("+", false)  # so estes gestos
-	for step in [["idle", "à espreita", 4.0], ["look", "pensando", 4.0], ["react", "susto", 1.9]]:
+	for step in [["idle", "à espreita", 4.0], ["look", "pensando", 4.0], ["react", "susto", 3.0 if game.foe == 0 else 1.9]]:
 		if not only.is_empty() and not step[0] in only:
 			continue
 		mark(step[0])
@@ -2420,12 +2423,15 @@ func besta() -> void:
 		await wait(0.7)
 	var acts := [["attack", "ataca", 1.9], ["damage", "recebe dano", 2.2], ["laugh", "venceu", 3.9], ["hurt", "perdeu", 3.9], ["magic_j", "Recuperação Selvagem", 2.7],
 			["magic_q", "Troca Predatória", 3.8], ["magic_k", "Roubo Brutal", 3.6], ["monster", "Fúria Selvagem", 3.4], ["numeral", "Fúria Sanguinária", 4.8]]
+	if game.foe == 0:
+		acts = [["attack", "ataca", 2.9], ["damage", "recebe dano", 2.9], ["laugh", "venceu", 3.2], ["hurt", "perdeu", 3.9], ["magic_j", "Revelação Forçada", 4.1],
+				["magic_q", "Substituição Arcana", 4.1], ["magic_k", "Destruição de Reforço", 4.1], ["monster", "Ilusão Arcana", 3.6], ["numeral", "Visão Arcana", 3.4]]
 	if game.foe == 2:
 		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.4], ["hurt", "perdeu", 3.4], ["magic_j", "Bênção Divina", 2.8],
 				["magic_q", "Visão Celestial", 2.9], ["magic_k", "Reforço Angelical", 3.2], ["monster", "Proteção Divina", 2.8], ["numeral", "Bênção Eterna", 4.0]]
 	if game.foe == 3:
 		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.3], ["hurt", "perdeu", 3.5], ["magic_j", "Tiro de Cobertura", 2.1],
-				["magic_q", "Rajada Reveladora", 2.4], ["magic_k", "Tiro Certeiro", 2.8], ["monster", "Recarga Rápida", 2.5], ["numeral", "Munição Infinita", 2.9]]
+				["magic_q", "Rajada Reveladora", 2.4], ["magic_k", "Tiro Certeiro", 2.8], ["monster", "Recarga Rápida", 2.5], ["numeral", "Munição Extra", 2.9]]
 	for step in acts:
 		if not only.is_empty() and not step[0] in only:
 			continue
@@ -2465,7 +2471,7 @@ func golpes() -> void:
 	game._real_loss = true
 	var only: PackedStringArray = args.get("so", "").split("+", false)
 	await wait(0.4)
-	for who: int in [game.foe, 0]:
+	for who: int in [game.foe, 0] if game.foe != 0 else [0]:
 		for which: String in Strikes.OWN[who]:
 			if not only.is_empty() and not which in only:
 				continue
@@ -2949,7 +2955,7 @@ func maratona() -> void:
 			worn[5] = randi() % 3
 		var state: MatchState = game.engine.state
 		if args.has("noves"):
-			_nines(1 if args["noves"] == "dele" or game.foe_mago and args["noves"] != "eu" else 0)
+			_nines(1 if args["noves"] == "dele" or game.foe == 0 and args["noves"] != "eu" else 0)
 		await _no_spell()
 		if not game._acting:  # no meio de uma jogada dele as regras ja andaram, e a carta ainda vai sair da mao
 			check()
@@ -3345,6 +3351,9 @@ func efeitos() -> void:
 	if args.get("modo", "") == "descarte":
 		await _gear_toss(g)
 		return
+	if args.get("modo", "") == "som":
+		await _gear_sound(g)
+		return
 	if args.get("modo", "") == "coringa":
 		await _gear_uses(g)
 		return
@@ -3363,7 +3372,7 @@ func efeitos() -> void:
 	await _click(g.tile_px(0))
 	await _shown(g)
 	mark("oponente")
-	await _click(_mid(g._top, g.foes[1]))
+	await _click(_mid(g._top, g.foes[2]))
 	await wait(0.5)
 	await _click(g.tile_px(2))
 	await _shown(g)
@@ -3416,7 +3425,7 @@ func _gear_strike(g: Gear) -> void:
 	await _click(g.tile_px(0))
 	await _shown(g)
 	mark("anjo")
-	await _click(_mid(g._top, g.foes[1]))
+	await _click(_mid(g._top, g.foes[2]))
 	await wait(0.4)
 	for i: int in [1, 2, 0]:
 		await _click(g.tile_px(i))
@@ -3436,7 +3445,7 @@ func _gear_strike(g: Gear) -> void:
 
 ## A aba Magia: so a Besta a tem. Cada efeito se demonstra, outra escolha interrompe o que esta na mesa, e a partida o recebe.
 func _gear_spell(g: Gear) -> void:
-	await _click(_mid(g._top, g.foes[1]))
+	await _click(_mid(g._top, g.foes[2]))
 	await _click(_mid(g._top, g.faces[1]))
 	await wait(0.4)
 	await _click(_mid(g._low, g.tabs[Gear.SPELL]))  # o Anjo nao tem efeito alternativo: a aba nao abre
@@ -3444,7 +3453,7 @@ func _gear_spell(g: Gear) -> void:
 	if g.cat == Gear.SPELL or g.tabs[Gear.SPELL].enabled:
 		push_error("a aba Magia abriu para quem so tem um efeito")
 	await _click(_mid(g._top, g.faces[0]))
-	await _click(_mid(g._top, g.foes[0]))
+	await _click(_mid(g._top, g.foes[1]))
 	await wait(0.4)
 	await _click(_mid(g._low, g.tabs[Gear.SPELL]))
 	await wait(0.5)
@@ -3549,6 +3558,52 @@ func _gear_uses(g: Gear) -> void:
 
 
 ## A aba Descarte: as quatro para o seu e para o do oponente, a troca no meio de uma, e a partida recebe as escolhidas.
+func _gear_sound(g: Gear) -> void:
+	await _click(_mid(g._low, g.tabs[Gear.SOUND]))
+	await wait(0.5)
+	mark("aba")
+	if g.cat != Gear.SOUND or g.tiles.size() != 15 or g._worn[Gear.SOUND].text != "Vidro":
+		push_error("a aba Som nao abriu com o Vidro")
+	for i in 15:  # cada um, na sua magia
+		g._wheel(i)
+		await _click(g.tile_px(i))
+		if i % 2 == 0:  # os outros sao cortados no meio pelo seguinte
+			await _shown(g)
+		else:
+			await wait(0.5)
+		if game.tunes[0][i / 3] != i % 3 or g.tiles.size() != 15 or not g.on(Gear.SOUND, i):
+			push_error("o som nao ficou equipado: %s" % [game.tunes])
+	mark("passeia")
+	await _swipe(g._low.position + Vector2(360, 1740), g._low.position + Vector2(900, 1740))
+	await wait(0.4)
+	if game.tunes[0] != [2, 2, 2, 2, 2]:
+		push_error("o arraste equipou um som: %s" % [game.tunes])
+	await _click(_mid(g._top, g.faces[1]))
+	await wait(0.4)
+	if g.tabs[Gear.SOUND].enabled:
+		push_error("a aba Som abriu para quem nao tem extras")
+	await _click(_mid(g._top, g.foes[2]))  # o Anjo so tem extra no Q
+	await wait(0.4)
+	await _click(_mid(g._low, g.tabs[Gear.SOUND]))
+	await wait(0.4)
+	if g.tiles.size() != 2 or g._worn[Gear.SOUND].text != "Ópera":
+		push_error("a aba Som do Anjo nao abriu com a Ópera")
+	await _click(g.tile_px(1))
+	await _shown(g)
+	mark("anjo")
+	if game.tunes[2] != [0, 1, 0, 0, 0] or g._worn[Gear.SOUND].text != "Asas e coro":
+		push_error("o som do Anjo nao ficou equipado: %s" % [game.tunes])
+	await _click(_mid(g._top, g.go))
+	mark("jogar")
+	await _until_strategy()
+	check()
+	if game.tunes[0] != [2, 2, 2, 2, 2] or game.fx.get_children().any(func(n: Node) -> bool: return n is Tune):
+		push_error("a partida nao recebeu os sons, ou sobrou um tocando")
+	mark("fim")
+	print("CONFERE")
+	get_tree().quit()
+
+
 func _gear_toss(g: Gear) -> void:
 	await _click(_mid(g._low, g.tabs[Gear.TOSS]))
 	await wait(0.5)
@@ -3593,7 +3648,7 @@ func _gear_musketeer(g: Gear) -> void:
 	await _click(_mid(g._low, g.tabs[Gear.STRIKE]))
 	await wait(0.3)
 	mark("escolhe")
-	await _click(_mid(g._top, g.foes[2]))
+	await _click(_mid(g._top, g.foes[3]))
 	await wait(0.6)
 	await _click(_mid(g._top, g.faces[1]))
 	await wait(0.4)
