@@ -4,6 +4,8 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 
 ## Como mostrar o trabalho
 
+- **Som igual nos dois lados se grava uma vez só (31/12/2026):** quando você usa e o oponente usa tocam exatamente o mesmo som, um vídeo basta; gravar os dois é perda de tempo.
+
 - **Vídeo sempre, dos dois lados** (você usa, o oponente usa), com imagens grandes. Aguardar o julgamento dele; nunca dizer que está bom.
 - **Opções de verdade diferentes entre si.** Ele recusa variações da mesma ideia. O padrão tem sido três por escolha, mas quem diz quantas é ele.
 - **Lembrar o que já foi escolhido.** Ao refazer um efeito, dizer em uma linha qual magia é, o que já valia e o que acontece com o anterior.
@@ -25,6 +27,8 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 
 - Nada "pixelizado", com cara de videogame antigo (recusado na Troca Predatória, 29/12/2026): sem onda dente de serra, sem volume em degraus, sem estalos soltos.
 - Nenhum som sobrando depois da última batida, e nenhuma batida muda.
+- **Perto do jogo original (31/12/2026):** os sons do Mosqueteiro ele quer o mais próximos possível dos do original; recusou sínteses que não se pareciam com eles.
+- **Sem som de carta durante a magia (31/12/2026):** os sons normais de carta atrapalham o efeito.
 
 ## O que ele espera de um personagem
 

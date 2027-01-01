@@ -12,6 +12,12 @@ Só card-play.ogg e besta-k.ogg, entre os que o jogo toca hoje, ainda vêm dos p
                                     combat-win, card-shatter, life-hit, victory, defeat
   gera_magias_besta.py              besta-rasga, besta-cova, besta-corre, besta-sobe, besta-fecha
 
+TIRO DE COBERTURA (31/12/2026): mosqueteiro-tiro.ogg é o mosqueteiro-j.ogg do Magispelll
+original ("Black Powder.wav", Iwan Gabovitch, CC0, opengameart.org/content/gunshots).
+mosqueteiro-quique0 a 3, -fura, -vaga0 e -vaga1.ogg somam uma síntese própria a cortes de
+"ricochet.mp3" e ".22 ricochet.mp3", de cedarstudios (CC0, freesound.org/s/148840 e /s/148827).
+Gerados por prototypes/audio/gera_magias_mosqueteiro.py.
+
 ---
 
 Os demais arquivos .ogg vêm dos pacotes de áudio da Kenney (https://kenney.nl):

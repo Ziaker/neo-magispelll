@@ -2275,9 +2275,11 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 		arena.clear_marks()
 	if prey.side == 0:
 		_raised[prey] = true  # ninguem a pega ate o fim
+	fx.no_cards = true  # do anuncio ao fim, so os sons da propria magia
 	var goes := await _announce(magic, prey, engine.events[since].name)
 	_raised.erase(prey)
 	if not goes:
+		fx.no_cards = false
 		return
 	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_discarded")[0]
 	prey.id = int(event.cards[0].id)
@@ -2286,6 +2288,7 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 	_flying += 1
 	_update_ready()
 	await _spell.play(self, magic, prey)
+	fx.no_cards = false
 	_spell = null
 	_flying -= 1
 	_update_ready()

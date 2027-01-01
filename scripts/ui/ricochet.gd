@@ -8,6 +8,8 @@ const PARK := Vector3(-2.97, 0.06, 1.36)   ## onde a vaga espera: ao lado da fil
 const HOLE := Vector3(0.10, -0.08, 0.0)
 const TAIL := 0.075                        ## segundos de rastro forte atras da bala
 const LEAVE := 0.30                        ## a vaga se apaga
+## Que som toca em cada quique: a carta furada, as quinas e as duas metades da vaga.
+const BOUNCES := {"p0": "quique0", "p1": "fura", "p2": "quique1", "p3": "quique2", "p4": "vaga0", "p5": "quique2", "p6": "quique3", "p7": "vaga1"}
 
 var spell: Card
 var prey: Card
@@ -202,8 +204,9 @@ func drop(at: float) -> void:
 
 
 func bang(at: Vector3, aim: Vector3) -> void:
-	fx.sfx("combat-tie", 1.25, -3.0)
-	fx.sfx("card-shatter", 1.9, -13.0)
+	if not _own("tiro"):
+		fx.sfx("combat-tie", 1.25, -3.0)
+		fx.sfx("card-shatter", 1.9, -13.0)
 	rig.shake(0.045, 0.14)
 	var way := (px(aim) - px(at)).normalized()
 	var d := depth(at)
@@ -213,11 +216,20 @@ func bang(at: Vector3, aim: Vector3) -> void:
 			"size": Vector2(wide(7.0, d), 0.05), "front": ABOVE, "floor_y": -9.0})
 
 
+## Os sons proprios sao so do J: as magias que herdam daqui seguem com os delas.
+func _own(part: String) -> bool:
+	if part == "" or get_script() != Ricochet:
+		return false
+	fx.sfx("mosqueteiro-" + part, 1.0, 0.0)
+	return true
+
+
 ## O estalo curto de cada quique.
 func ping(key: String, when: float, at: Vector3, big := 1.0) -> void:
 	if not once(key, when):
 		return
-	fx.sfx("combat-tie", 1.9 + 0.12 * _done.size() / 6.0, -11.0)
+	if not _own(BOUNCES.get(key, "")):
+		fx.sfx("combat-tie", 1.9 + 0.12 * _done.size() / 6.0, -11.0)
 	fx.burst(at, wide(80.0 * big, depth(at)), Kit.hot(side, 0.7), 0.13, false, 7.0, 6.0)
 	motes(at, 7, 60.0 * big, Vector3.UP, 6.0)
 

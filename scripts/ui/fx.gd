@@ -92,6 +92,14 @@ const SOUNDS := {
 	"defeat": preload("res://assets/sfx/defeat.ogg"),
 	"inspect-open": preload("res://assets/sfx/inspect-open.ogg"),
 	"life-hit": preload("res://assets/sfx/life-hit.ogg"),
+	"mosqueteiro-fura": preload("res://assets/sfx/mosqueteiro-fura.ogg"),
+	"mosqueteiro-quique0": preload("res://assets/sfx/mosqueteiro-quique0.ogg"),
+	"mosqueteiro-quique1": preload("res://assets/sfx/mosqueteiro-quique1.ogg"),
+	"mosqueteiro-quique2": preload("res://assets/sfx/mosqueteiro-quique2.ogg"),
+	"mosqueteiro-quique3": preload("res://assets/sfx/mosqueteiro-quique3.ogg"),
+	"mosqueteiro-tiro": preload("res://assets/sfx/mosqueteiro-tiro.ogg"),
+	"mosqueteiro-vaga0": preload("res://assets/sfx/mosqueteiro-vaga0.ogg"),
+	"mosqueteiro-vaga1": preload("res://assets/sfx/mosqueteiro-vaga1.ogg"),
 	"pair-snap": preload("res://assets/sfx/pair-snap.ogg"),
 	"phase-change": preload("res://assets/sfx/phase-change.ogg"),
 	"reaction-alert": preload("res://assets/sfx/reaction-alert.ogg"),
@@ -109,6 +117,7 @@ const SCRATCH := preload("res://assets/cards/scratch.png")
 var rig: Rig
 var rng := RandomNumberGenerator.new()
 var muted := OS.has_feature("web")  ## o navegador so libera o som no primeiro toque: ate la, nada de acumular
+var no_cards := false            ## durante uma magia com som proprio, a carta nao faz som
 var _focus := ColorRect.new()
 var _invert := ColorRect.new()
 var _slow: Tween
@@ -177,7 +186,7 @@ func wait(t: float) -> void:
 
 
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
-	if muted:
+	if muted or (no_cards and name in ["card-play", "card-flip"]):
 		return
 	var p := AudioStreamPlayer.new()
 	p.bus = Prefs.BUS
