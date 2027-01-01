@@ -84,8 +84,11 @@ void fragment() {
 		float fast = floor(mod(TIME, 60.0) * 14.0);
 		float k = min(VIEWPORT_SIZE.x / 1080.0, VIEWPORT_SIZE.y / 1920.0);
 		vec2 p = UV * vec2(1.0, 1.43);
-		float lines = max(hatch(p, 0.80, 0.045, 2.4, 9.0, 3.0 + fast, fast, k), hatch(p, -0.70, 0.050, 2.2, 9.0, 7.0 + fast, fast, k));
 		float reach = 0.19 * glow * mix(1.0, 0.40, step(UV.x, 0.46) * step(UV.y, 0.52));
+		float lines = 0.0;
+		if (flash > 0.0 || edge < 0.19 * glow + 0.02) {   // com folga: no miolo da carta os riscos nunca chegam
+			lines = max(hatch(p, 0.80, 0.045, 2.4, 9.0, 3.0 + fast, fast, k), hatch(p, -0.70, 0.050, 2.2, 9.0, 7.0 + fast, fast, k));
+		}
 		float on = max(step(edge + vnoise(UV * 9.0 + fast) * 0.09, reach), step(vnoise(UV * 7.0 + fast), flash));
 		col = mix(col, mix(hot, vec3(1.0), 0.3 + 0.5 * flash), lines * on);
 		col = mix(col, vec3(1.0), max(mark, side) * flash);

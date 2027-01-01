@@ -4,7 +4,7 @@ shader_type spatial;
 //
 // Duas malhas usam este material: a lisa (CUSTOM0.w = 0) e a quebrada, com um caco por celula:
 // CUSTOM0 = centro x, centro z, sorteio, 1; UV2 = 0 na rachadura e 1 no centro, altura do triangulo.
-render_mode cull_disabled, unshaded, shadows_disabled;
+render_mode cull_back, unshaded, shadows_disabled;
 
 #include "res://shaders/chalk.gdshaderinc"
 
@@ -111,7 +111,10 @@ void fragment() {
 	float inside = 1.0 - smoothstep(-0.02, 0.02, max(e.x, e.y));
 	float shade = hatch(tp, 0.80, 0.105, 1.15, 17.0, 1.0, b, k);
 	float rim = min(half_size.x - abs(tp.x), half_size.y - abs(tp.y));
-	shade = max(shade, hatch(tp, -0.75, 0.125, 1.1, 17.0, 4.0, b, k) * smoothstep(0.55, 0.25, rim + (vnoise(tp * 2.0) - 0.5) * 0.4));
+	float near_rim = smoothstep(0.55, 0.25, rim + (vnoise(tp * 2.0) - 0.5) * 0.4);
+	if (near_rim > 0.0) {   // no miolo da mesa a segunda hachura nao existe
+		shade = max(shade, hatch(tp, -0.75, 0.125, 1.1, 17.0, 4.0, b, k) * near_rim);
+	}
 	shade *= 1.0 - inside;
 
 	// Giz apagado pela passagem das cartas. Volta aos pedacos, como quem redesenha.
@@ -133,17 +136,23 @@ void fragment() {
 	// Slot aceso.
 	int slot = int(clamp(round(tp.x / slot_x), -1.0, 1.0)) + 1 + (tp.y < 0.0 ? 3 : 0);
 	float lit = step(0.75, mark[slot]) * inside * (0.65 + 0.35 * sin(TIME * 7.0));
+	float crest = clamp(heave * 6.0, 0.0, 1.0);
+	float blast = shard.z > 0.5 ? clamp(exp(-hit_time * 13.0) * clamp(1.0 - length(tp) / reach_of(hit_power), 0.0, 1.0) * 1.8, 0.0, 1.0) : 0.0;
 	float cross_hatch = 0.0;
-	if (busy) {
+	if (busy && max(max(lit, crest), blast) > 0.008) {   // so onde ela vai aparecer
 		cross_hatch = max(hatch(tp, 0.80, 0.085, 1.7, 13.0, 8.0, b, k), hatch(tp, -0.75, 0.085, 1.7, 13.0, 9.0, b, k));
 	}
 
 	// Dois tracos sobrepostos para cada linha do desenho.
 	float line = 0.0;
-	for (int i = 0; i < 2; i++) {
-		float f = float(i) * 13.0;
-		vec2 j = vec2(vnoise(tp * 2.7 + f + b * 1.7), vnoise(tp * 2.7 + f + 40.0 + b * 1.3)) - 0.5;
-		line = max(line, drawing(tp + j * 0.060, k));
+	vec2 side = abs(vec2(tp.x - clamp(round(tp.x / slot_x), -1.0, 1.0) * slot_x, abs(tp.y) - row_z)) - slot_half;
+	float off = min(min(rim - 0.17, abs(tp.y) - 0.045), abs(max(side.x, side.y)));   // distancia ate o traco mais perto
+	if (off < 0.10) {
+		for (int i = 0; i < 2; i++) {
+			float f = float(i) * 13.0;
+			vec2 j = vec2(vnoise(tp * 2.7 + f + b * 1.7), vnoise(tp * 2.7 + f + 40.0 + b * 1.3)) - 0.5;
+			line = max(line, drawing(tp + j * 0.060, k));
+		}
 	}
 
 	vec3 col = paper.rgb;
@@ -153,7 +162,7 @@ void fragment() {
 	col = mix(col, mix(ink, vec3(1.0), 0.45), ridge);
 
 	// Crista da onda: o giz fica denso e claro onde a mesa sobe.
-	col = mix(col, mix(ink, vec3(1.0), 0.40), clamp(heave * 6.0, 0.0, 1.0) * max(cross_hatch, shade));
+	col = mix(col, mix(ink, vec3(1.0), 0.40), crest * max(cross_hatch, shade));
 
 	// Golpe: as rachaduras correm do centro para fora e depois sao redesenhadas.
 	if (shard.z > 0.5) {
@@ -164,7 +173,6 @@ void fragment() {
 		float shown = step(r, min(hit_time * 34.0, reach)) * step(hit_time, heal + vnoise(tp * 3.0) * 0.35);
 		float gap = shard.x * shard.y + (vnoise(tp * 11.0) - 0.5) * 0.012;
 		float crack = stroke(gap, mix(1.5, 5.5, hit_power * near) * k) * shown;
-		float blast = clamp(exp(-hit_time * 13.0) * near * 1.8, 0.0, 1.0);
 		col = mix(col, mix(ink, vec3(1.0), 0.55), crack);
 		col = mix(col, mix(ink, vec3(1.0), 0.55), cross_hatch * blast);
 	}

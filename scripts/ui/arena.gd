@@ -35,6 +35,7 @@ var _waves := PackedVector4Array()
 var _wave_pace := PackedFloat32Array()
 var _next_wave := 0
 var _hit_time := 99.0
+var _healed := 2.0           ## quando o ultimo caco ja pousou e a ultima rachadura ja se apagou
 
 
 func _ready() -> void:
@@ -216,6 +217,8 @@ static func reach(power: float) -> float:
 ## O golpe cai no centro. power de 0 a 1: so marca, racha ou arrebenta a mesa inteira.
 func smash(power: float) -> void:
 	_hit_time = 0.0
+	# as mesmas contas do shader: o voo com o quique e a onda ate a ponta, ou o risco que se apaga
+	_healed = maxf(HALF.length() * 0.026 + lerpf(0.30, 1.05, power) * 1.08 * 1.30, lerpf(0.60, 1.50, power) + 0.35) + 0.05
 	_mat.set_shader_parameter("hit_time", 0.0)
 	_mat.set_shader_parameter("hit_power", power)
 	_whole.visible = false
@@ -245,6 +248,6 @@ func _process(delta: float) -> void:
 	if _broken.visible:
 		_hit_time += delta
 		_mat.set_shader_parameter("hit_time", _hit_time)
-		if _hit_time > 2.0:
+		if _hit_time > _healed:
 			_broken.visible = false
 			_whole.visible = true

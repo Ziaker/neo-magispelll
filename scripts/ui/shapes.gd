@@ -56,7 +56,7 @@ static func _table_vertex(st: SurfaceTool, p: Vector2, y: float) -> void:
 static func _table_wall(st: SurfaceTool, a: Vector2, b: Vector2, thick: float) -> void:
 	var out := (b - a).orthogonal().normalized()
 	st.set_normal(Vector3(out.x, 0, out.y))
-	for v in [[a, 0.0], [b, 0.0], [b, -thick], [a, 0.0], [b, -thick], [a, -thick]]:
+	for v in [[a, 0.0], [b, -thick], [b, 0.0], [a, 0.0], [a, -thick], [b, -thick]]:
 		_table_vertex(st, v[0], v[1])
 
 
@@ -87,7 +87,7 @@ static func table_broken(half: Vector2, thick: float) -> ArrayMesh:
 			var p: Vector2 = Vector2.from_angle(TAU * (i + rng.randf_range(-0.32, 0.32)) / ring[1]) * ring[0] * rng.randf_range(0.88, 1.12)
 			if absf(p.x) < half.x and absf(p.y) < half.y:
 				seeds.append(p)
-	var st := _table_tool()
+	var cells := []
 	for i in seeds.size():
 		var cell := PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
 		for j in seeds.size():
@@ -96,20 +96,29 @@ static func table_broken(half: Vector2, thick: float) -> ArrayMesh:
 		var c := Vector2.ZERO
 		for p in cell:
 			c += p / cell.size()
-		st.set_custom(0, Color(c.x, c.y, rng.randf(), 1.0))
-		for k in cell.size():
-			var a := cell[k]
-			var b := cell[(k + 1) % cell.size()]
-			if a.distance_to(b) < 0.001:
-				continue
-			var tall := absf((c - a).dot((b - a).orthogonal().normalized()))
-			for face in 2:
-				st.set_normal(Vector3.UP if face == 0 else Vector3.DOWN)
-				for v in [[c, 1.0], [a, 0.0], [b, 0.0]]:
+		cells.append([cell, c, rng.randf()])
+	# Os tampos primeiro, e os de ca antes dos de la: o que fica escondido atras deles a placa de video nem calcula.
+	cells.sort_custom(func(a: Array, b: Array) -> bool: return a[1].y > b[1].y)
+	var st := _table_tool()
+	for part in 3:   # tampo, parede e fundo
+		for one: Array in cells:
+			var cell: PackedVector2Array = one[0]
+			var c: Vector2 = one[1]
+			st.set_custom(0, Color(c.x, c.y, one[2], 1.0))
+			for k in cell.size():
+				var a := cell[k]
+				var b := cell[(k + 1) % cell.size()]
+				if a.distance_to(b) < 0.001:
+					continue
+				if part == 1:
+					st.set_uv2(Vector2.ONE)
+					_table_wall(st, a, b, thick)
+					continue
+				var tall := absf((c - a).dot((b - a).orthogonal().normalized()))
+				st.set_normal(Vector3.UP if part == 0 else Vector3.DOWN)
+				for v in [[c, 1.0], [a, 0.0], [b, 0.0]] if part == 0 else [[c, 1.0], [b, 0.0], [a, 0.0]]:
 					st.set_uv2(Vector2(v[1], tall))
-					_table_vertex(st, v[0], 0.0 if face == 0 else -thick)
-			st.set_uv2(Vector2.ONE)
-			_table_wall(st, a, b, thick)
+					_table_vertex(st, v[0], 0.0 if part == 0 else -thick)
 	return st.commit()
 
 
