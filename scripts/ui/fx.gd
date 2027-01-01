@@ -71,7 +71,13 @@ const SOUNDS := {
 	"besta-unha1": preload("res://assets/sfx/besta-unha1.ogg"),
 	"besta-volta0": preload("res://assets/sfx/besta-volta0.ogg"),
 	"besta-volta1": preload("res://assets/sfx/besta-volta1.ogg"),
-	"strike-thud": preload("res://assets/sfx/card-play.ogg"),
+	"card-apex": preload("res://assets/sfx/card-apex.ogg"),
+	"card-land-heavy": preload("res://assets/sfx/card-land-heavy.ogg"),
+	"card-land-light": preload("res://assets/sfx/card-land-light.ogg"),
+	"card-pat": preload("res://assets/sfx/card-pat.ogg"),
+	"card-pick": preload("res://assets/sfx/card-pick.ogg"),
+	"card-play": preload("res://assets/sfx/card-play.ogg"),
+	"card-return": preload("res://assets/sfx/card-return.ogg"),
 	"card-shatter": preload("res://assets/sfx/card-shatter.ogg"),
 	"combat-anticipate": preload("res://assets/sfx/combat-anticipate.ogg"),
 	"combat-clash": preload("res://assets/sfx/combat-clash.ogg"),
@@ -134,13 +140,18 @@ const SOUNDS := {
 	"ui-wheel-tick": preload("res://assets/sfx/ui-wheel-tick.ogg"),
 	"victory": preload("res://assets/sfx/victory.ogg"),
 }
-## Carta nao faz som, nem na mao, nem na mesa, nem nos menus (pedido do criador, 01/01/2027): eram mais da metade dos sons da partida.
-const CARDS := ["card-pick", "card-flip", "card-deal", "card-throw", "card-apex", "card-land-light", "card-land-heavy", "card-pat", "card-return", "card-play"]
+## Virar, comprar e lancar carta: gravacoes de uma carta pousando, sorteadas sem repetir a anterior. O numero e o ganho de cada um.
+const TAKES := {"card-flip": 5.8, "card-deal": 3.6, "card-throw": 6.0}
+const PLACES := [preload("res://assets/sfx/card-place0.ogg"), preload("res://assets/sfx/card-place1.ogg"),
+		preload("res://assets/sfx/card-place2.ogg"), preload("res://assets/sfx/card-place3.ogg")]
+const LEAN := 0.25                ## quanto do tom pedido elas seguem: esticada demais, a gravacao soa falsa
+static var _last_place := 0
 const SCRATCH := preload("res://assets/cards/scratch.png")
 
 var rig: Rig
 var rng := RandomNumberGenerator.new()
 var muted := OS.has_feature("web")  ## o navegador so libera o som no primeiro toque: ate la, nada de acumular
+var no_cards := false            ## durante uma magia com som proprio, a carta nao faz som
 var only := ""                   ## preenchido: so tocam os sons com este comeco, o anuncio e o selo
 var _focus := ColorRect.new()
 var _invert := ColorRect.new()
@@ -242,12 +253,20 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t, false).timeout
 
 
+## O som pedido: a gravacao, o tom e o volume.
+static func voice_of(name: String, pitch: float, db: float) -> Array:
+	if not name in TAKES:
+		return [SOUNDS[name], pitch, db]
+	_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
+	return [PLACES[_last_place], 1.0 + (pitch - 1.0) * LEAN, db + TAKES[name]]
+
+
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
-	if muted or name in CARDS:
+	if muted or (no_cards and name in ["card-play", "card-flip"]):
 		return
 	if only != "" and not (name.begins_with(only) or name in ["spell-announce", "seal-stamp"]):
 		return
-	play(SOUNDS[name], pitch, db)
+	play.callv(voice_of(name, pitch, db))
 
 
 func play(stream: AudioStream, pitch := 1.0, db := 0.0, from := 0.0) -> AudioStreamPlayer:

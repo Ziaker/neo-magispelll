@@ -2316,9 +2316,11 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 		arena.clear_marks()
 	if prey.side == 0:
 		_raised[prey] = true  # ninguem a pega ate o fim
+	fx.no_cards = true  # do anuncio ao fim, so os sons da propria magia
 	var goes := await _announce(magic, prey, engine.events[since].name)
 	_raised.erase(prey)
 	if not goes:
+		fx.no_cards = false
 		return
 	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_discarded")[0]
 	prey.id = int(event.cards[0].id)
@@ -2327,6 +2329,7 @@ func _cover(action: Dictionary, magic: Card, prey: Card) -> void:
 	_flying += 1
 	_update_ready()
 	await _spell.play(self, magic, prey)
+	fx.no_cards = false
 	_spell = null
 	_flying -= 1
 	_update_ready()
@@ -2379,6 +2382,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 			_raised[c] = true
 	var lying := marks.filter(func(c: Card) -> bool: return c.is_in_group("field"))
 	var first: Card = lying[0] if not lying.is_empty() else null if marks.is_empty() else marks[0]
+	fx.no_cards = true
 	var goes := await _announce(magic, first, engine.events[since].name, marks.duplicate())
 	for c in marks:
 		c.param("prey", Color(0, 0, 0, 0))
@@ -2389,6 +2393,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 	for c in spent:
 		_raised.erase(c)
 	if not goes:
+		fx.no_cards = false
 		return
 	for event: Dictionary in engine.events.slice(since):
 		if event.type in ["cards_discarded", "cards_revealed"]:
@@ -2402,6 +2407,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 	var volley := Volley.new()
 	_spell = volley
 	await volley.fire(self, magic, spent, marks)
+	fx.no_cards = false
 	for c in marks:
 		_raised.erase(c)
 	_spell = null
@@ -2455,7 +2461,9 @@ func _snipe(action: Dictionary, magic: Card) -> void:
 	var since := engine.events.size()
 	if not _begin(action, magic):
 		return
+	fx.no_cards = true
 	if not await _announce(magic, prey, engine.events[since].name):
+		fx.no_cards = false
 		return
 	var spent: Array = engine.state.players[magic.side].spell_discards
 	_flying += 1
@@ -2463,6 +2471,7 @@ func _snipe(action: Dictionary, magic: Card) -> void:
 	var shot := Sniper.new()
 	_spell = shot
 	await shot.snipe(self, magic, prey, spent[0] + spent[1])
+	fx.no_cards = false
 	_spell = null
 	_flying -= 1
 	_update_ready()
@@ -2626,17 +2635,20 @@ func _foe_gesture(side: int, clip: String, lead := 0.0) -> void:
 ## O som proprio da magia, no estilo que o dono dela equipou. Do anuncio ao fim, as cartas nao fazem som.
 func _tune(side: int, kind: int) -> Tune:
 	var it := Tune.of(fx, role(side), kind, tunes[role(side)][kind])
+	fx.no_cards = it != null
 	return it
 
 
 ## Ela foi anulada.
 func _untune(tune: Tune) -> void:
+	fx.no_cards = false
 	if tune != null:
 		tune.queue_free()
 
 
 ## O efeito comeca: so se ouvem os sons dele. Quem espera o efeito devolve os outros.
 func _sing(tune: Tune, skip: Array = []) -> void:
+	fx.no_cards = false
 	if tune != null:
 		fx.only = "magia"
 		tune.start(skip)

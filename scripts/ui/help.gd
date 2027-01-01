@@ -137,11 +137,12 @@ func rough(salt: int) -> RandomNumberGenerator:
 
 ## Na pausa os sons do jogo estao parados: estes tocam daqui.
 func sound(name: String, pitch := 1.0) -> void:
-	if game.fx.muted or name in Fx.CARDS:
+	if game.fx.muted:
 		return
-	_voice.stream = Fx.SOUNDS[name]
-	_voice.pitch_scale = pitch
-	_voice.volume_db = -6.0
+	var it := Fx.voice_of(name, pitch, -6.0)
+	_voice.stream = it[0]
+	_voice.pitch_scale = it[1]
+	_voice.volume_db = it[2]
 	_voice.play()
 
 
