@@ -1,0 +1,4 @@
+.godot/
+tex/*.png
+*.import
+*.uid
