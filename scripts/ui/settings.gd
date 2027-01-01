@@ -155,7 +155,7 @@ func _on_chosen(key: String, v: Variant) -> void:
 	if key == "volume":
 		if absf(float(v) - _heard) > 0.12:
 			_heard = v
-			game.fx.sfx("card-play")
+			game.fx.sfx("ui-tap", 1.0, -4.0)
 	else:
 		game.fx.sfx("card-flip", 1.2, -8.0)
 	_arrange()

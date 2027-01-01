@@ -5,9 +5,9 @@ extends Strikes
 ##   corrente  duas balas presas por uma corrente dao a volta no alvo, apertam e a corrente arrebenta
 ##   picote    a carga fura o contorno de uma carta em volta do alvo, e ela tomba na mesa
 
-const BEATS := {"chumbo": [[[0.70, "card-play", 0.7, -6.0]], [[0.72, "card-play", 0.7, -5.0], [0.94, "card-play", 0.95, -10.0]]],
+const BEATS := {"chumbo": [[[0.70, "strike-thud", 0.7, -6.0]], [[0.72, "strike-thud", 0.7, -5.0], [0.94, "strike-thud", 0.95, -10.0]]],
 		"corrente": [[[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]], [[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]]],
-		"picote": [[[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.6, -2.0]], [[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.7, -3.0]]]}  ## os outros sons, por lado de quem apanha
+		"picote": [[[0.28, "card-flip", 0.8, -4.0], [0.60, "strike-thud", 0.6, -2.0]], [[0.28, "card-flip", 0.8, -4.0], [0.60, "strike-thud", 0.7, -3.0]]]}  ## os outros sons, por lado de quem apanha
 const COLS := 4                        ## furos do picote em cada lado da carta
 const ROWS := 6
 const TALL := 1.4                      ## altura da carta, em larguras
@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 	while running and not _beats.is_empty() and _t >= _beats[0][0]:
 		var beat: Array = _beats.pop_front()
 		fx.sfx(beat[1], beat[2], beat[3])
-		if strike == "picote" and beat[1] == "card-play":
+		if strike == "picote" and beat[1] == "strike-thud":
 			arena.wave(_flat().origin, 0.05)
 
 
