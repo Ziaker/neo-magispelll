@@ -2341,6 +2341,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 			_raised[c] = true
 	var lying := marks.filter(func(c: Card) -> bool: return c.is_in_group("field"))
 	var first: Card = lying[0] if not lying.is_empty() else null if marks.is_empty() else marks[0]
+	fx.no_cards = true
 	var goes := await _announce(magic, first, engine.events[since].name, marks.duplicate())
 	for c in marks:
 		c.param("prey", Color(0, 0, 0, 0))
@@ -2351,6 +2352,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 	for c in spent:
 		_raised.erase(c)
 	if not goes:
+		fx.no_cards = false
 		return
 	for event: Dictionary in engine.events.slice(since):
 		if event.type in ["cards_discarded", "cards_revealed"]:
@@ -2364,6 +2366,7 @@ func _burst(action: Dictionary, magic: Card, spent: Array[Card], marks: Array[Ca
 	var volley := Volley.new()
 	_spell = volley
 	await volley.fire(self, magic, spent, marks)
+	fx.no_cards = false
 	for c in marks:
 		_raised.erase(c)
 	_spell = null

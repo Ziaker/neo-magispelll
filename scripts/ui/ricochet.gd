@@ -204,9 +204,7 @@ func drop(at: float) -> void:
 
 
 func bang(at: Vector3, aim: Vector3) -> void:
-	if not _own("tiro"):
-		fx.sfx("combat-tie", 1.25, -3.0)
-		fx.sfx("card-shatter", 1.9, -13.0)
+	bang_sound()
 	rig.shake(0.045, 0.14)
 	var way := (px(aim) - px(at)).normalized()
 	var d := depth(at)
@@ -214,6 +212,13 @@ func bang(at: Vector3, aim: Vector3) -> void:
 	var fwd := rig.goal.basis.x * way.x - rig.goal.basis.y * way.y
 	fx.sparks(9, Kit.hot(side, 0.6), {"from": at, "radius": wide(8.0, d), "aim": fwd, "spread": 0.45, "speed": wide(900.0, d), "gravity": 0.0, "life": 0.28,
 			"size": Vector2(wide(7.0, d), 0.05), "front": ABOVE, "floor_y": -9.0})
+
+
+## O estampido. A Rajada troca o dela.
+func bang_sound() -> void:
+	if not _own("tiro"):
+		fx.sfx("combat-tie", 1.25, -3.0)
+		fx.sfx("card-shatter", 1.9, -13.0)
 
 
 ## Os sons proprios sao so do J: as magias que herdam daqui seguem com os delas.

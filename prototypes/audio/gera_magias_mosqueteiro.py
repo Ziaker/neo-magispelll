@@ -5,6 +5,9 @@
   síntese que imita o ricochete do original (fontes/sintese-*.wav, sem amostra dele) com, mais baixo (0,35), um
   ricochete gravado de cedarstudios (CC0, freesound.org/s/148840 e /s/148827, versão pública em MP3).
 
+  Rajada Reveladora (Q), "Disparo gravado", aprovado em 31/12/2026: cada bala é um disparo com ricochete do
+  148827, como foi gravado ao ar livre.
+
 python gera_magias_mosqueteiro.py   ->  assets/sfx/mosqueteiro-<momento>.ogg
 """
 import subprocess
@@ -43,6 +46,18 @@ def real(x, near):
     return y
 
 
+def volley(rec, near):
+    """Um disparo inteiro, com o ricochete: 0,55 s a partir do estampido ao longe."""
+    a = int((near - .03) * SR)
+    low = np.abs(rec[a:a + int(.12 * SR)]).max(1)
+    a += int(np.argmax(low > .25 * low.max())) - int(.003 * SR)
+    y = rec[a:a + int(.55 * SR)].copy()
+    y[:96] *= np.linspace(0, 1, 96)[:, None]
+    k = int(.2 * SR)
+    y[-k:] *= (.5 + .5 * np.cos(np.linspace(0, np.pi, k)))[:, None]
+    return y
+
+
 def loud(x): return x / np.sqrt((x[:int(.15 * SR)] ** 2).mean())
 
 
@@ -51,6 +66,10 @@ def main():
     out = Path(__file__).parents[2] / "assets" / "sfx"
     shot = load(src / "mosqueteiro-j.ogg")
     sf.write(out / "mosqueteiro-tiro.ogg", shot * .84 / np.abs(shot).max(), SR)
+    take = load(src / "148827.mp3")
+    for i, near in enumerate([0.335, 1.86, 2.94]):
+        y = volley(take, near)
+        sf.write(out / f"mosqueteiro-rajada{i}.ogg", y * .84 / np.abs(y).max(), SR)
     for name, (rec, near) in CUTS.items():
         r, s = real(load(src / f"{rec}.mp3"), near), load(src / f"sintese-{name}.wav")
         k = max(len(r), len(s))

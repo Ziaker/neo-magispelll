@@ -229,10 +229,15 @@ func _fly(c: Card, a: Transform3D, b: Transform3D, u: float, high: float, turn: 
 	c.global_transform = Transform3D(Basis(q) * Basis(Vector3.BACK, deg_to_rad(turn)) * Basis.from_scale(Vector3.ONE * maxf(big, 0.01)), a.origin.lerp(b.origin, u) + up)
 
 
-## O estalo por cima da carta que leva o tiro.
+## Cada bala e um disparo com ricochete gravado: um som so para o tiro e para a carta.
+func bang_sound() -> void:
+	var shots := _done.keys().filter(func(k: String) -> bool: return k.begins_with("tiro")).size()
+	fx.sfx("mosqueteiro-rajada%d" % (shots - 1), 1.0, 0.0)
+
+
+## O clarao por cima da carta que leva o tiro.
 func ping(key: String, when: float, at: Vector3, big := 1.0) -> void:
 	if not once(key, when):
 		return
-	fx.sfx("combat-tie", 1.9 + 0.12 * _done.size() / 6.0, -11.0)
 	fx.burst(at, wide(80.0 * big, depth(at)), Kit.hot(side, 0.7), 0.13, false, 7.0, ABOVE)
 	motes(at, 7, 60.0 * big, Vector3.UP, ABOVE)
