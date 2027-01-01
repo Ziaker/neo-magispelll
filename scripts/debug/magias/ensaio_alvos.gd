@@ -1,5 +1,5 @@
 extends Node
-## Os alvos da magia levantada, para comparar: demo=alvos destaque=0 (so o contorno), 1 (chegam perto) ou 2 (e o resto escurece).
+## Os alvos da magia levantada chegam perto e o resto escurece: demo=alvos.
 ## O J do Mago e levantado e desistido; depois o Q escolhe a numeral e o slot.
 
 func run(d: Demo) -> void:

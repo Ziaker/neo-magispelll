@@ -1,7 +1,7 @@
 class_name Reach
 extends RefCounted
 ## As cartas que a magia levantada pode mirar saem do lugar e chegam perto de quem joga, alem do contorno que ja acendia.
-## Com "hush", o resto das cartas e a mesa escurecem enquanto a escolha dura.
+## O resto das cartas e a mesa escurecem enquanto a escolha dura.
 
 const TIME := 0.18
 const LEAN := 0.34              ## na mesa ela se ergue pela borda de la, virada para voce
@@ -9,8 +9,6 @@ const FOE_GROW := 0.42          ## quanto cresce a carta da mao do oponente
 const FOE_DOWN := 52.0          ## e quanto desce para o meio da tela, em pixels
 
 var game: Node3D
-var on := true
-var hush := false
 var fan := 0.0                  ## o leque do oponente se alarga para as que cresceram
 var _near := {}                 ## carta -> de 0 a 1
 var _lit_here := {}             ## as que so se acendem por aqui
@@ -38,7 +36,7 @@ func near(c: Card) -> float:
 
 
 func step(delta: float) -> void:
-	var now := targets() if on else []
+	var now := targets()
 	for c: Card in now:
 		if not _near.has(c):
 			_near[c] = 0.0
@@ -72,7 +70,7 @@ func _lift(c: Card, v: float) -> void:
 
 
 func _shade(delta: float, now: Array) -> void:
-	var goal := 1.0 if hush and not now.is_empty() else 0.0
+	var goal := 1.0 if not now.is_empty() else 0.0
 	if _dark == goal and goal == 0.0:
 		return
 	_dark = move_toward(_dark, goal, delta / TIME)

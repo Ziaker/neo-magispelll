@@ -221,8 +221,6 @@ func _ready() -> void:
 		for k: String in FOR_CLASS:
 			set(k, FOR_CLASS[k])
 	view = int(args.get("view", view)) as View
-	reach.on = args.get("destaque", "1") != "0"   # so para comparar
-	reach.hush = args.get("destaque", "1") == "2"
 	var against_mage: bool = args.get("foe", "") == "mago"   # nos roteiros: voce e o "rival", contra o Mago
 	foe = 0 if against_mage else int(args.get("rival", foe))
 	me = clampi(int(args.get("rival" if against_mage else "voce", 1 if against_mage else me)), 0, Kit.HEROES.size() - 1)
