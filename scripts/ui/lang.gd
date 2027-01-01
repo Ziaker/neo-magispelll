@@ -18,7 +18,7 @@ const EN := {
 	"Bênção Divina": "Divine Blessing", "Visão Celestial": "Celestial Vision", "Reforço Angelical": "Angelic Support",
 	"Proteção Divina": "Divine Protection", "Bênção Eterna": "Eternal Blessing",
 	"Tiro de Cobertura": "Covering Fire", "Rajada Reveladora": "Revealing Volley", "Tiro Certeiro": "Sure Shot",
-	"Recarga Rápida": "Quick Reload", "Munição Infinita": "Infinite Ammo", "Magia Numeral": "Numeral Spell",
+	"Recarga Rápida": "Quick Reload", "Munição Extra": "Extra Ammo", "Magia Numeral": "Numeral Spell",
 	# o que cada magia faz
 	"Escolha um slot do oponente que ainda não lutou.": "Choose an opponent's slot that hasn't fought yet.",
 	"O reforço dele é destruído.": "Its support is destroyed.",

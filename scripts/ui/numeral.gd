@@ -168,8 +168,10 @@ func give_up() -> void:
 
 ## A animacao inteira. "cards" sao as tres que estao na mao de quem ativa.
 func play(who: int, cards: Array[Card], title: String, said: Array = []) -> void:
+	_hear(title)
 	await _enter(who, cards)
 	await effect(title, said)
+	game.fx.only = ""
 
 
 ## So a entrada, para a tela de efeitos: as cartas dela nao sao da partida.
@@ -220,12 +222,13 @@ func effect(title: String, said: Array = []) -> void:
 	cry.title = Lang.say(title)
 	game.add_child(cry)
 	game.fx.sfx("phase-change", 1.1 if side == 0 else 0.8, -8.0)
+	_extra("sobe")
 	cry.go("ink", 1.0, 0.60, Tween.TRANS_LINEAR)
 	await wait(0.22)
 	if side == 1:
 		game.enemy.cast("numeral")
 	await wait(0.40)
-	var scene: Node = {"Visão Arcana": Vision, "Bênção Eterna": Sun, "Munição Infinita": Drum, "Fúria Sanguinária": Saw}[title].new()
+	var scene: Node = {"Visão Arcana": Vision, "Bênção Eterna": Sun, "Munição Extra": Drum, "Fúria Sanguinária": Saw}[title].new()
 	if scene is Drum:
 		await scene.count(self)
 	elif scene is Saw:
@@ -258,7 +261,24 @@ func only_effect(who: int, cards: Array[Card], title: String) -> void:
 	for c in nines:
 		c.param("pale", 1.0)
 	_view = game.rig.goal
+	_hear(title)
 	await effect(title)
+	game.fx.only = ""
+
+
+## Munição Extra tem os proprios sons; durante ela, os das cartas e do golpe calam.
+func _hear(title: String) -> void:
+	if title != "Munição Extra":
+		return
+	game.fx.only = "mosqueteiro-extra"
+	for i in 3:
+		get_tree().create_timer([0.13, 0.33, 0.53][i], false).timeout.connect(game.fx.sfx.bind("mosqueteiro-extra-vai%d" % i, 1.0, 0.0))
+
+
+## So toca durante a Munição Extra.
+func _extra(name: String) -> void:
+	if game.fx.only == "mosqueteiro-extra":
+		game.fx.sfx("mosqueteiro-extra-" + name, 1.0, 0.0)
 
 
 func wait(t: float) -> void:
@@ -494,6 +514,7 @@ func _blow() -> void:
 	fx.sfx("card-play", 0.50, 2.0)
 	fx.sfx("card-shatter", 0.62, -4.0)
 	fx.sfx("besta-k", 0.80, -5.0)
+	_extra("bate")
 	fx.slow(0.10, 0.09, 0.14)
 	game.enemy.react()
 

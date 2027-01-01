@@ -22,6 +22,10 @@ var _off := false                      ## a municao ja foi usada, ou o turno aca
 var _size := {}                        ## quanto do cartucho cada carta ja tem
 
 
+## Os seis estalos das capsulas, em segundos, no ritmo do oponente (pace 1.0).
+const CLICKS := [0.53, 0.77, 0.97, 1.17, 1.33, 1.53]
+
+
 func reload(main: Node3D, monster: Card) -> void:
 	joker = monster
 	_engine = main.engine
@@ -52,8 +56,10 @@ func step() -> void:
 	joker.param("glow", 0.5 * smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(1.4 * pace, 1.8 * pace, t)))
 	for i in 3:
 		if once("soco%d" % i, [0.51, 0.765, 0.93][i] * pace):
-			fx.sfx("card-play", 1.15 + 0.12 * i, -5.0)
 			motes(joker.global_position, 5, 55.0, Vector3.UP, 6.0)
+	for i in CLICKS.size():
+		if once("conta%d" % i, CLICKS[i] * pace):
+			fx.sfx("mosqueteiro-recarga-conta%d" % i, 1.0, 0.0)
 	if _roads.is_empty():
 		_pave()
 	for i in row.size():
@@ -66,8 +72,7 @@ func step() -> void:
 	for i in 3:
 		_shell_flies(i)
 	if once("trava", LOCK * pace):
-		fx.sfx("card-flip", 1.4, -3.0)
-		fx.sfx("combat-tie", 1.7, -8.0)
+		fx.sfx("mosqueteiro-recarga-bate", 1.0, 0.0)
 	if once("solta", _plan.fim - 0.03):
 		joker.body.scale = Vector3.ONE
 		joker.param("glow", 0.0)
@@ -95,7 +100,6 @@ func _shell_flies(i: int) -> void:
 	for q in [1, 2, 3]:
 		if v[3] > 0.0 and v[2] >= q - 0.02 and once("quica%d%d" % [i, q], 0.0):
 			var at := spot(line[q], NEAR)
-			fx.sfx("combat-tie", 2.0 + 0.15 * q + 0.1 * i, -10.0)
 			fx.burst(at, wide(60.0 if q < 3 else 53.0 if side == 0 else 85.0, NEAR), Kit.hot(side, 0.7), 0.12, false, 7.0, ABOVE)
 			motes(at, 5, 45.0, Vector3.UP, ABOVE)
 	var here := _path(line, v[2])

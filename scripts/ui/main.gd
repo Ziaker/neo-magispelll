@@ -2170,13 +2170,17 @@ func _reload(action: Dictionary, joker: Card) -> void:
 		return
 	joker.pick_up()
 	_count(joker).settle(false)
+	fx.only = "mosqueteiro-recarga"  # do anuncio ao fim, so os sons da propria magia
+	get_tree().create_timer(0.8, false).timeout.connect(fx.sfx.bind("mosqueteiro-recarga-abre", 1.0, 0.0))
 	await _announce(joker, null, "Recarga Rápida")
 	_flying += 1
 	_update_ready()
 	var shells := Reload.new()
 	_spell = shells  # o anuncio se apaga sozinho enquanto o Coringa volta
 	await _go_home(joker)
+	fx.sfx("mosqueteiro-recarga-vai0", 1.0, 0.0)
 	await shells.reload(self, joker)
+	fx.only = ""
 	_spell = null
 	_flying -= 1
 	_update_ready()

@@ -30,7 +30,7 @@ var vision_until := 0
 var spell_discards: Array[int] = [0, 0, 0]
 ## Mosqueteiro: next J or Q takes its cards from the opponent's hand.
 var redirect_discard := false
-## Munição Infinita: hand limit bonus waiting for the next turn.
+## Munição Extra: hand limit bonus waiting for the next turn.
 var next_hand_bonus := 0
 ## Hand limit bonus of the current turn.
 var hand_bonus := 0

@@ -11,6 +11,10 @@
   Tiro Certeiro (K), "Disparo gravado, longo", aprovado em 31/12/2026: um disparo inteiro com o eco e dois
   ricochetes do 148827, como foram gravados.
 
+  Recarga Rápida (Monstro) e Munição Extra (Magia Numeral), "Som do jogo original", aprovado em 31/12/2026:
+  o monster-mosqueteiro.ogg ("shotguncock.wav") e o numeral-mosqueteiro.ogg ("gunreload1.wav") do Magispelll
+  original (CC0), cortados e afinados para cada momento, com o volume da mistura que o criador ouviu.
+
 python gera_magias_mosqueteiro.py   ->  assets/sfx/mosqueteiro-<momento>.ogg
 """
 import subprocess
@@ -74,6 +78,54 @@ def long_shot(rec):
 def loud(x): return x / np.sqrt((x[:int(.15 * SR)] ** 2).mean())
 
 
+def original(path, beats):
+    """Os pedaços do som original para cada batida, no volume que a mistura inteira tinha no vídeo aprovado."""
+    def env(x, a, r):
+        x = x.copy()
+        a, r = min(int(a * SR), len(x)), min(int(r * SR), len(x))
+        x[:a] *= np.linspace(0, 1, a)[:, None]
+        x[len(x) - r:] *= (.5 + .5 * np.cos(np.linspace(0, np.pi, r)))[:, None]
+        return x
+    o = load(path)
+    o = env(o * .9 / np.abs(o).max(), .002, .08)
+    o = o[max(0, np.flatnonzero(np.abs(o).max(1) > .08)[0] - 100):]
+    speed = lambda k: signal.resample_poly(o, 100, int(round(100 * k)), axis=0)
+    cut = lambda x, d, r=None: env(x[:int(d * SR)], .003, r or d * .6)
+    low = lambda x: signal.sosfilt(signal.butter(4, 2600, "low", fs=SR, output="sos"), x, axis=0)
+    roles = {"abre": lambda i: .5 * cut(speed(.82), .45),
+             "vai": lambda i: .28 * cut(low(speed(.7 + .05 * (i % 3))), .4),
+             "bate": lambda i: cut(o, min(len(o) / SR, 1.2), .5),
+             "conta": lambda i: .45 * cut(speed(2 ** (min(i, 9) / 12)), .16),
+             "pousa": lambda i: .6 * cut(speed(.68), .35),
+             "sobe": lambda i: .5 * env(speed(.9)[:int(.6 * SR)][::-1], .05, .04)}
+    seen, parts = {}, []
+    for item in beats.split():
+        frame, role = item.split(":")
+        i = seen[role] = seen.get(role, -1) + 1
+        parts.append((int(frame), role, i, roles[role](i)))
+    start = parts[0][0]
+    bus = np.zeros((max(int((f - start) / 30 * SR) + len(x) for f, _, _, x in parts), 2))
+    for f, _, _, x in parts:
+        at = int((f - start) / 30 * SR)
+        bus[at:at + len(x)] += x
+    w = SR // 10
+    scale = .22 / max(np.sqrt((bus[j:j + w] ** 2).mean()) for j in range(0, len(bus) - w, w // 2))
+    out = {}
+    for _, role, i, x in parts:
+        y = x * scale
+        over = np.abs(y) > .6  # teto macio, só nos picos
+        y[over] = np.sign(y[over]) * (.6 + .3 * np.tanh((np.abs(y[over]) - .6) / .3))
+        out[role if role in ("abre", "bate", "sobe", "pousa") else f"{role}{i}"] = y
+    return out
+
+
+ORIGINAL = {
+    "recarga": ("monster-mosqueteiro", "104:abre 126:vai 142:conta 149:conta 155:conta 161:conta 166:conta 172:conta 176:bate"),
+    "extra": ("numeral-mosqueteiro", "150:vai 156:vai 162:vai 175:bate 185:sobe 207:conta 214:conta 220:conta 226:conta "
+              "230:conta 235:conta 239:conta 244:conta 252:vai 265:pousa 288:conta 292:conta 298:conta"),
+}
+
+
 def main():
     src = Path(__file__).parent / "fontes"
     out = Path(__file__).parents[2] / "assets" / "sfx"
@@ -85,6 +137,10 @@ def main():
         sf.write(out / f"mosqueteiro-rajada{i}.ogg", y * .84 / np.abs(y).max(), SR)
     for name, y, peak in [("certeiro", long_shot(take), .84), ("certeiro-bate", real(take, 3.05), .6), ("certeiro-quina", real(take, 5.37), .3)]:
         sf.write(out / f"mosqueteiro-{name}.ogg", y * peak / np.abs(y).max(), SR)
+    for spell, (rec, beats) in ORIGINAL.items():
+        for name, y in original(src / f"{rec}.ogg", beats).items():
+            if name not in ("vai3", "conta10", "conta11", "conta12"):  # repetem vai0 e conta9
+                sf.write(out / f"mosqueteiro-{spell}-{name}.ogg", y, SR)
     for name, (rec, near) in CUTS.items():
         r, s = real(load(src / f"{rec}.mp3"), near), load(src / f"sintese-{name}.wav")
         k = max(len(r), len(s))

@@ -1205,7 +1205,7 @@ func recarga() -> void:
 	get_tree().quit()
 
 
-## A Munição Infinita com a partida andando: do lado dele quem decide usar é a IA; do seu, o toque no botão.
+## A Munição Extra com a partida andando: do lado dele quem decide usar é a IA; do seu, o toque no botão.
 func municao() -> void:
 	await _until_strategy()
 	var from := int(args.get("de", "1"))
@@ -2424,7 +2424,7 @@ func besta() -> void:
 				["magic_q", "Visão Celestial", 2.9], ["magic_k", "Reforço Angelical", 3.2], ["monster", "Proteção Divina", 2.8], ["numeral", "Bênção Eterna", 4.0]]
 	if game.foe == 3:
 		acts = [["attack", "ataca", 1.9], ["damage", "recebe dano", 1.8], ["laugh", "venceu", 3.3], ["hurt", "perdeu", 3.5], ["magic_j", "Tiro de Cobertura", 2.1],
-				["magic_q", "Rajada Reveladora", 2.4], ["magic_k", "Tiro Certeiro", 2.8], ["monster", "Recarga Rápida", 2.5], ["numeral", "Munição Infinita", 2.9]]
+				["magic_q", "Rajada Reveladora", 2.4], ["magic_k", "Tiro Certeiro", 2.8], ["monster", "Recarga Rápida", 2.5], ["numeral", "Munição Extra", 2.9]]
 	for step in acts:
 		if not only.is_empty() and not step[0] in only:
 			continue
