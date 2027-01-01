@@ -65,7 +65,8 @@ func _digit(n: int) -> MeshInstance3D:
 
 
 func _build() -> void:
-	card.body.add_child(self)
+	if get_parent() == null:
+		card.body.add_child(self)
 	position.z = 0.026
 	match kind:
 		NUMBER:
@@ -189,3 +190,13 @@ func spend(total: int) -> void:
 func leave(after := 0.0) -> void:
 	await get_tree().create_timer(after, false).timeout
 	settle(false)
+
+
+## De volta a mao ele recomeca com os usos cheios. Espera a contagem velha sumir da zona.
+func refill(total: int, after: float) -> void:
+	shown = total
+	await get_tree().create_timer(after, false).timeout
+	for m in _parts:
+		_drop(m)
+	_parts.clear()
+	_build()

@@ -527,6 +527,7 @@ func _do_numeral(p: int) -> void:
 		returned.append_array(slot.clear())
 	var spent := _release_monster(opponent(p))
 	if foe.monster != null:
+		foe.monster.monster_uses = 0  # back in the hand it is a fresh joker (creator, 2027-01-01)
 		returned.append(foe.monster)
 		foe.monster = null
 	foe.hand.append_array(returned)

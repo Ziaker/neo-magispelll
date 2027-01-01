@@ -22,7 +22,7 @@ var locked := false
 ## Combat markers in the order they were applied: {source, mode: "mul"|"add", amount}.
 var modifiers: Array[Dictionary] = []
 var monster_used := false
-## Never resets: a joker that spent its uses is dead for the whole match.
+## Refilled only when a Magia Numeral sends the joker back to the hand; one that spent its 3 uses is dead for the whole match.
 var monster_uses := 0
 
 

@@ -402,6 +402,51 @@ func test_numeral_common_rules() -> void:
 	ok(act(e, 0, "numeral") == "" and e.state.players[1].hand.is_empty(), "ace counts; spent monster is discarded")
 
 
+## A joker that a Magia Numeral sends back to the hand is fresh again, for either player, and the AI plays it again.
+func test_joker_returns_fresh() -> void:
+	for side in 2:
+		for used in [1, 2]:
+			var caster := {"hand": ["9", "9", "9"]}
+			var owner := {"hand": [], "monster": used, "field": [{"main": "6"}]}
+			var who := ["mago", "anjo"] if side == 0 else ["anjo", "mago"]
+			var e := setup(who[0], who[1], {"phase": "strategy", "players": [caster, owner] if side == 0 else [owner, caster]}, {"numerals_only": true})
+			var foe := 1 - side
+			var ps := e.state.players[foe]
+			var joker := ps.monster
+			joker.monster_used = true
+			ok(act(e, side, "numeral") == "", "the Magia Numeral casts", [side, used])
+			ok(joker in ps.hand and joker.monster_uses == 0 and not joker.monster_used, "the joker is back with every use", [side, used])
+			var ai := AiPlayer.new(e, foe)
+			for turn in 8:  # the AI places it and spends its uses again
+				if joker.monster_uses > 0:
+					break
+				for i in 60:
+					if e.state.phase == Phase.STRATEGY:
+						break
+					for p in 2:
+						act(e, p, "ready")
+				if ps.monster == null and not joker in ps.hand:
+					break
+				var numeral := CardData.new()
+				numeral.id = 900 + turn
+				numeral.rank = 8
+				numeral.suit = 0
+				ps.hand.append(numeral)
+				for i in 30:
+					var go := ai.decide()
+					if go.is_empty() or go.type == "ready":
+						break
+					e.apply(go)
+				for p in 2:
+					act(e, p, "ready")
+				for i in 20:
+					if e.state.phase != Phase.COMBAT:
+						break
+					for p in 2:
+						act(e, p, "ready")
+			ok(joker.monster_uses > 0, "the AI places the returned joker and uses it", [side, used])
+
+
 func test_monster_uses() -> void:
 	var e := setup("besta", "mago", {"phase": "strategy", "players": [
 		{"hand": ["JOKER"], "monster": 2, "field": [{"main": "6", "horizontals": ["5"]}]}, {"field": [{"main": "10"}]}]})
