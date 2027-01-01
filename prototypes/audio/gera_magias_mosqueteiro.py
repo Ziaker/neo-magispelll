@@ -8,6 +8,9 @@
   Rajada Reveladora (Q), "Disparo gravado", aprovado em 31/12/2026: cada bala é um disparo com ricochete do
   148827, como foi gravado ao ar livre.
 
+  Tiro Certeiro (K), "Disparo gravado, longo", aprovado em 31/12/2026: um disparo inteiro com o eco e dois
+  ricochetes do 148827, como foram gravados.
+
 python gera_magias_mosqueteiro.py   ->  assets/sfx/mosqueteiro-<momento>.ogg
 """
 import subprocess
@@ -58,6 +61,16 @@ def volley(rec, near):
     return y
 
 
+def long_shot(rec):
+    """1,2 s a partir do disparo dos 4 s, com o eco sumindo na última metade de segundo."""
+    a = int(4.05 * SR) - int(.14 * SR)
+    y = rec[a:a + int(1.2 * SR)].copy()
+    y[:96] *= np.linspace(0, 1, 96)[:, None]
+    k = int(.5 * SR)
+    y[-k:] *= (.5 + .5 * np.cos(np.linspace(0, np.pi, k)))[:, None]
+    return y
+
+
 def loud(x): return x / np.sqrt((x[:int(.15 * SR)] ** 2).mean())
 
 
@@ -70,6 +83,8 @@ def main():
     for i, near in enumerate([0.335, 1.86, 2.94]):
         y = volley(take, near)
         sf.write(out / f"mosqueteiro-rajada{i}.ogg", y * .84 / np.abs(y).max(), SR)
+    for name, y, peak in [("certeiro", long_shot(take), .84), ("certeiro-bate", real(take, 3.05), .6), ("certeiro-quina", real(take, 5.37), .3)]:
+        sf.write(out / f"mosqueteiro-{name}.ogg", y * peak / np.abs(y).max(), SR)
     for name, (rec, near) in CUTS.items():
         r, s = real(load(src / f"{rec}.mp3"), near), load(src / f"sintese-{name}.wav")
         k = max(len(r), len(s))

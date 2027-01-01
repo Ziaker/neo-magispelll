@@ -2420,7 +2420,9 @@ func _snipe(action: Dictionary, magic: Card) -> void:
 	var since := engine.events.size()
 	if not _begin(action, magic):
 		return
+	fx.no_cards = true
 	if not await _announce(magic, prey, engine.events[since].name):
+		fx.no_cards = false
 		return
 	var spent: Array = engine.state.players[magic.side].spell_discards
 	_flying += 1
@@ -2428,6 +2430,7 @@ func _snipe(action: Dictionary, magic: Card) -> void:
 	var shot := Sniper.new()
 	_spell = shot
 	await shot.snipe(self, magic, prey, spent[0] + spent[1])
+	fx.no_cards = false
 	_spell = null
 	_flying -= 1
 	_update_ready()
