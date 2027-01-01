@@ -132,7 +132,7 @@ const EN := {
 	"Monstro": "Monster", "Numeral": "Numeral", "Vidro": "Glass", "Pedra rúnica": "Rune stone", "Sussurro": "Whisper",
 	"Tinta": "Ink", "Giz e apagador": "Chalk and eraser", "Arco": "Bow", "Enxame": "Swarm", "Pavio e pólvora": "Fuse and powder",
 	"Cordas de arco": "Bowstrings", "Caixinha de música": "Music box", "Violão": "Guitar", "Pálpebra": "Eyelid",
-	"Taça tibetana": "Singing bowl", "Astrolábio": "Astrolabe",
+	"Ópera": "Opera", "Asas e coro": "Wings and choir", "Taça tibetana": "Singing bowl", "Astrolábio": "Astrolabe",
 	"Bolinha": "Paper ball", "Aviãozinho": "Paper plane", "Apagador": "Eraser", "Arremesso": "Toss",
 	"Número": "Number", "Fichas": "Chips", "Vela": "Candle", "Cisão": "Cleave", "Rugido": "Roar",
 	"Garra": "Claw", "Auréola": "Halo", "Coluna de luz": "Pillar of light", "Penas": "Feathers", "Círculo arcano": "Arcane circle",

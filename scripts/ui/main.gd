@@ -1723,7 +1723,11 @@ func _grant(action: Dictionary, magic: Card) -> void:
 		return
 	_flying += 1
 	_update_ready()
-	_sing(tune)
+	if tune != null and magic.rank == 10 and magic.side == 0:
+		tune.at = tune.at.merged(Portals.MINE, true)
+		_sing(tune, ["ampara"])
+	else:
+		_sing(tune)
 	if magic.rank == 10:
 		var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "ace_fetched")[0]
 		_spell = Portals.new()
@@ -1857,7 +1861,11 @@ func foe_sees(action: Dictionary) -> void:
 ## O Q do Anjo nos dois sentidos: anuncio com a carta escolhida como alvo e, se ninguem o anular, o Facho.
 func _see(action: Dictionary, magic: Card, prey: Card) -> void:
 	var since := engine.events.size()
-	if not _begin(action, magic) or not await _announce(magic, prey, engine.events[since].name):
+	if not _begin(action, magic):
+		return
+	var tune := _tune(magic.side, Tune.Q)
+	if not await _announce(magic, prey, engine.events[since].name):
+		_untune(tune)
 		return
 	var event: Dictionary = engine.events.slice(since).filter(func(e): return e.type == "cards_revealed")[0]
 	prey.id = int(event.cards[0].id)
@@ -1866,7 +1874,9 @@ func _see(action: Dictionary, magic: Card, prey: Card) -> void:
 	_flying += 1
 	_update_ready()
 	_spell = Beam.new()
+	_sing(tune, [] if event.locked else ["aperta", "fecha", "selo"])  # sem tranca, nao ha aureolas
 	await _spell.play(self, magic, prey, event.locked)
+	fx.only = ""
 	_raised.erase(prey)
 	_spell = null
 	_flying -= 1
@@ -2157,13 +2167,16 @@ func _shield(action: Dictionary, joker: Card) -> void:
 	if kept != null:
 		chain.append(kept)
 		_raised[kept] = true  # o selo so aparece quando o efeito acabar
+	var tune := _tune(who, Tune.MONSTER)
 	await _announce(joker, null, "Proteção Divina", [], chain)
 	_flying += 1
 	_update_ready()
 	var crest := Crest.new()
 	_spell = crest  # o anuncio se apaga sozinho enquanto o Coringa volta
 	await _go_home(joker)
+	_sing(tune)
 	await crest.play(self, who, int(action.slot), joker)
+	fx.only = ""
 	_raised.erase(kept)
 	_spell = null
 	_flying -= 1

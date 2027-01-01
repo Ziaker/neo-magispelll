@@ -407,23 +407,13 @@ func _faz_monstro() -> bool:
 		await demo.wait(0.7)
 	_antes = _campo_ids(A)
 	var acao := {"type": "monster", "player": A, "slot": 1}
-	var since: int = game.engine.events.size()
-	var erro: String = game.engine.apply(acao)
-	if erro != "":
-		push_error("jogada recusada (%s): %s" % [erro, acao])
-		return false
-	var novos: Array = game.engine.events.slice(since)
-	if _evento(novos, "slot_protected").is_empty():
+	if A == 1:  # pelo mesmo caminho da partida
+		await game.foe_shields(acao)
+	else:
+		await game._shield(acao, _carta_monstro)
+	if not game.engine.is_protected(A, 1):
 		push_error("o Monstro do Anjo nao protegeu o slot")
 		return false
-	var anuncio = load(PASTA + "anuncio.gd").new()
-	var alvos: Array[Card] = [game.field[A][1]]
-	await anuncio.monstro(game, _carta_monstro, "Proteção Divina", alvos)
-	await anuncio.volta(game, _carta_monstro, alvos[0])
-	demo.mark("efeito")
-	var brasao := Crest.new()
-	await _toca(brasao, brasao.play.bind(game, A, 1, _carta_monstro))
-	game._raised.erase(alvos[0])
 	return true
 
 

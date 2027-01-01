@@ -15,7 +15,11 @@ const OWN := [[["mago-j", [["Vidro", "vidro"], ["Pedra rúnica", "pedra"], ["Sus
 		["mago-monstro", [["Marionete", "madeira"], ["Caixinha de música", "caixinha"], ["Violão", "violao"]]],
 		["mago-numeral", [["Pálpebra", "palpebra"], ["Taça tibetana", "taca"], ["Astrolábio", "astrolabio"]]]],
 	[[], [], [], [], []],
-	[[], [], ["anjo-k", [["Asas de pássaro", "asas"]]], [], ["anjo-numeral", [["Coro de vozes", "coro"]]]],
+	[["anjo-j", [["Ópera", "opera"]]],
+		["anjo-q", [["Ópera", "opera"], ["Asas e coro", "asas"]]],
+		["anjo-k", [["Asas de pássaro", "asas"]]],
+		["anjo-monstro", [["Sinos de igreja", "sinos"]]],
+		["anjo-numeral", [["Coro de vozes", "coro"]]]],
 	[[], [], [], [], []]]
 
 var fx: Fx
@@ -46,6 +50,9 @@ static func of(out: Fx, hero: int, kind: int, style: int) -> Tune:
 func start(skip: Array = []) -> void:
 	_left = at.keys().filter(func(n: String) -> bool: return not n in skip)
 	_left.sort_custom(func(a: String, b: String) -> bool: return at[a] < at[b])
+	while not _left.is_empty() and at[_left[0]] < 0.0:  # o crescendo vinha de antes do efeito: entra ja no meio dele
+		say(_left[0], -at[_left[0]])
+		_left.pop_front()
 	set_process(true)
 
 
@@ -57,8 +64,8 @@ func _process(delta: float) -> void:
 		queue_free()
 
 
-func say(name: String) -> AudioStreamPlayer:
-	var p := fx.play(_sounds[name], 1.0, 0.0)
+func say(name: String, from := 0.0) -> AudioStreamPlayer:
+	var p := fx.play(_sounds[name], 1.0, 0.0, from)
 	if p != null:
 		_playing.append(p)
 	return p

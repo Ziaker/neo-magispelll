@@ -4,6 +4,7 @@ extends AngelFx
 ## o devolve acima da mão de quem usou, e ele desce como pluma. No Anjo quem devolve a carta é a auréola dele, no gesto.
 
 const LAID := 0.60                     ## o J reaparece no Cemitério
+const MINE := {"desce": 1.20, "guarda": 1.61}  ## no seu lado o Ás desce direto para a sua mão, sem as asas: os sons próprios acompanham
 const TALL := 1.43 * Arena.PILE        ## altura da carta no monte
 
 var _spell: Card

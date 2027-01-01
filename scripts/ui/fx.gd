@@ -225,7 +225,7 @@ func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
 	play(SOUNDS[name], pitch, db)
 
 
-func play(stream: AudioStream, pitch := 1.0, db := 0.0) -> AudioStreamPlayer:
+func play(stream: AudioStream, pitch := 1.0, db := 0.0, from := 0.0) -> AudioStreamPlayer:
 	if muted:
 		return null
 	var p := AudioStreamPlayer.new()
@@ -234,7 +234,7 @@ func play(stream: AudioStream, pitch := 1.0, db := 0.0) -> AudioStreamPlayer:
 	p.pitch_scale = pitch
 	p.volume_db = db
 	add_child(p)
-	p.play()
+	p.play(from)
 	p.finished.connect(p.queue_free)
 	return p
 

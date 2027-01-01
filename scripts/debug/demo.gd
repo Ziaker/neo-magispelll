@@ -3571,6 +3571,17 @@ func _gear_sound(g: Gear) -> void:
 	await wait(0.4)
 	if g.tabs[Gear.SOUND].enabled:
 		push_error("a aba Som abriu para quem nao tem extras")
+	await _click(_mid(g._top, g.foes[1]))  # o Anjo so tem extra no Q
+	await wait(0.4)
+	await _click(_mid(g._low, g.tabs[Gear.SOUND]))
+	await wait(0.4)
+	if g.tiles.size() != 2 or g._worn[Gear.SOUND].text != "Ópera":
+		push_error("a aba Som do Anjo nao abriu com a Ópera")
+	await _click(g.tile_px(1))
+	await _shown(g)
+	mark("anjo")
+	if game.tunes[2] != [0, 1, 0, 0, 0] or g._worn[Gear.SOUND].text != "Asas e coro":
+		push_error("o som do Anjo nao ficou equipado: %s" % [game.tunes])
 	await _click(_mid(g._top, g.go))
 	mark("jogar")
 	await _until_strategy()

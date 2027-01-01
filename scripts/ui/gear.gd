@@ -281,6 +281,9 @@ func worn(c: int) -> int:
 		for i in all.size():
 			if all[i][1] == _kind and on(c, i):
 				return i
+		for i in all.size():  # este personagem nao tem extras daquela magia
+			if on(c, i):
+				return i
 		return 0
 	if c == SPELL and _rages and _who() == 1:
 		return _split() + _mine()[RAGE]
