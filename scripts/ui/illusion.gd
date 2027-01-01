@@ -46,11 +46,6 @@ func step() -> void:
 	act()
 
 
-## O rosto do Mago como oponente ainda não está no jogo: quem faz o papel dele fica quieto.
-func gesture() -> void:
-	pass
-
-
 func dock(from: Array, u: float, at: float) -> void:
 	if _done.has("bate_coringa"):
 		return

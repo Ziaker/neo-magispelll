@@ -61,7 +61,7 @@ func run(d: Demo) -> void:
 			await get_tree().process_frame
 		await d.wait(0.4)
 	if d.args.has("outro"):
-		await d._click(d._mid(gear._top, gear.foes[int(d.args["outro"]) - 1]))
+		await d._click(d._mid(gear._top, gear.foes[int(d.args["outro"])]))
 		await d.wait(0.5)
 	await d.wait(0.5)
 	d.mark("jogar")
@@ -100,7 +100,7 @@ func _table(win: int) -> void:
 		demo._to_grave([1, 2, 4, 6, 7, 1, 2, 4, 6, 7, 1, 2][i], i % 2)
 	for side in 2:
 		for s in 3:
-			demo._seat(([9, 8, 9] if side == win else [3, 4, 5])[s], side, s, false)
+			demo._seat(([9, 8, 9] if side == win else [3, 4, 5])[s], side, s, side == 1 and s == 0 and state.players[1].character == "mago")  # a Ilusao so copia carta revelada
 	demo._seat(3, 0, 2, false, true)
 	state.players[1 - win].lives = 1
 	game.lives[1 - win] = 1

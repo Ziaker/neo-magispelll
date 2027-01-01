@@ -65,11 +65,6 @@ func who(slot: int) -> int:
 	return Figure.DRAW if slot >= draw else slot
 
 
-## O Mago ainda nao tem corpo nem gestos para sentar do outro lado: entra aqui quando tiver.
-static func can_face(them: int) -> bool:
-	return them != 0
-
-
 func _ready() -> void:
 	game.ui.visible = false
 	game.stand.visible = false
@@ -161,7 +156,7 @@ func _open() -> void:
 		_sink = 1.0
 		var before := [game.me, draw if game.lots else game.foe]
 		for i: int in [draw + 1] + range(total + 1):
-			if not i in before and (i >= draw or can_face(i)):
+			if not i in before:
 				_deal(i)
 		you = before[0]
 		foe = before[1]
@@ -420,10 +415,6 @@ func choose(i: int) -> void:
 		_deal(draw + 1)
 		_at += 1.0               # o "?" do comeco entra sem empurrar as outras, e a mao corre ate ele
 		_goal = 0.0
-		if hand.has(0) and not can_face(0):
-			hand.erase(0)
-			cards[0].visible = false
-			_at -= 1.0
 		game.fx.sfx("card-flip", 1.2, -9.0)
 		_question("Contra quem?")
 		_await(1)
@@ -581,6 +572,7 @@ func leave() -> void:
 	_fade(b_back, 0.0, 0.2)
 	figures[who(foe)].act("laugh")
 	game.sit_down(who(you), who(foe))
+	cards[foe].param("ink", _ink(who(foe)))  # a mesa pinta todas as cartas com a sua cor
 	await game.fx.wait(0.9)
 	for them: int in [who(you), who(foe)]:
 		figures[them].appear(false, 0.25)

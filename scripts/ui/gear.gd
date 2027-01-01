@@ -174,7 +174,6 @@ func setup(main: Node3D, leaves := "Jogar") -> Gear:
 	_leaves = leaves
 	game = main
 	layer = 2
-	hero = 1 if game.foe_mago else 0
 	return self
 
 
@@ -190,7 +189,7 @@ func _ready() -> void:
 	_rim.draw.connect(_draw_rim)
 	_word(_top, "Contra", Vector2(170, 70), 76, Kit.CREAM)
 	_word(_top, "Efeitos", Vector2(170, 182), 76, Kit.CREAM)
-	var names := Kit.HEROES.slice(1)
+	var names := Kit.HEROES.duplicate()
 	var wide := names.map(func(t: String) -> float: return Kit.FONT.get_string_size(Lang.say(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x + 44.0)
 	var spare: float = (670.0 - 14.0 * (names.size() - 1) - wide.reduce(func(sum: float, w: float) -> float: return sum + w)) / names.size()
 	var x := 370.0
@@ -199,10 +198,10 @@ func _ready() -> void:
 		var drawn := _plate(_top, "Aleatório", Rect2(370, 28, 690, 84), 42, Kit.CREAM)
 		drawn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in names.size():  # cada nome na sua largura, e a fila inteira sempre no mesmo espaco
-		foes.append(_plate(_top, names[i], Rect2(x, 28, wide[i] + spare, 84), 42, Kit.TONES[i + 1][1]))
-		foes[i].pressed.connect(func() -> void: switch_foe(i + 1))
-		foes[i].chosen = i + 1 == game.foe
-		foes[i].enabled = game.foe_mago or i + 1 != game.me  # ninguem enfrenta a si mesmo
+		foes.append(_plate(_top, names[i], Rect2(x, 28, wide[i] + spare, 84), 42, Kit.TONES[i][1]))
+		foes[i].pressed.connect(func() -> void: switch_foe(i))
+		foes[i].chosen = i == game.foe
+		foes[i].enabled = i != game.me  # ninguem enfrenta a si mesmo
 		x += wide[i] + spare + 14.0
 	for i in 2:
 		faces.append(_plate(_top, Kit.HEROES[_seated(i)], Rect2(560 + 250 * i, 140, 230, 84), 42, Kit.ACCENT[i]))
@@ -262,7 +261,7 @@ func _who() -> int:
 
 
 func _seated(i: int) -> int:
-	return game.foe if i == 1 else 0 if game.foe_mago else game.me
+	return game.foe if i == 1 else game.me
 
 
 func _mine() -> Array:
@@ -494,14 +493,14 @@ func switch_hero(who: int) -> void:
 
 ## Outro oponente: a mesa, as cartas e a aba dele mudam de nome e de cor na hora.
 func switch_foe(who: int) -> void:
-	if _leaving or who == game.foe or not foes[who - 1].enabled:
+	if _leaving or who == game.foe or not foes[who].enabled:
 		return
 	_cut()
 	game.hush()
 	game.meet(who)
 	game._save()
 	for i in foes.size():
-		foes[i].chosen = i + 1 == who
+		foes[i].chosen = i == who
 	faces[1].text = Kit.HEROES[who]
 	faces[1].color = Kit.ACCENT[1]
 	_turn_table(hero)
@@ -719,8 +718,7 @@ func leave() -> void:
 	while showing:
 		await get_tree().process_frame
 	_clear_stage()
-	var back := 1 if game.foe_mago else 0
-	if hero != back:
+	if hero != 0:
 		create_tween().tween_method(_turn_table, float(hero), 0.0, 0.25)
 	await game.fx.wait(0.30)
 	game.draw_lots()

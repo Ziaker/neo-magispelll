@@ -531,7 +531,8 @@ func _blow() -> void:
 	if tune != null and tune.at.has("clarao"):
 		tune.say("clarao")
 	fx.slow(0.10, 0.09, 0.14)
-	game.enemy.react()
+	if side == 0 or not game.enemy is Wizard:  # o Susto dele e longo, e o gesto da propria magia o cortaria no meio
+		game.enemy.react()
 
 
 # --------------------------------------------------------------- pecas dos efeitos

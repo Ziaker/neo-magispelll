@@ -141,7 +141,6 @@ var chosen_extra := false        ## a tocada foi o reforco
 var chosen_card: Card            ## e qual deles, quando ha mais de um no slot
 var swapping := -1               ## slot que espera a carta da mao que vai tomar o lugar
 var grave: Array[Card] = []
-var foe_mago := false            ## teste: o oponente joga com as magias do Mago, e voce com as da Besta
 var asks := false                ## sair da Estrategia com magia ou Monstro por usar pede um segundo toque; os roteiros nao perguntam
 var sure := false                ## o Pronto espera esse segundo toque
 var _opened := 0.0               ## quando os botoes da carta tocada se abriram
@@ -221,14 +220,13 @@ func _ready() -> void:
 		for k: String in FOR_CLASS:
 			set(k, FOR_CLASS[k])
 	view = int(args.get("view", view)) as View
-	foe_mago = args.get("foe", "") == "mago"
-	foe = int(args.get("rival", 1 if foe_mago else foe))
-	me = foe if foe_mago else clampi(int(args.get("voce", me)), 0, Kit.HEROES.size() - 1)
-	if not foe_mago:
-		if me == foe:  # os dois precisam ser diferentes
-			foe = 2 if me == 1 else 1
-		Kit.sit(0, me)
-	if args.has("voce"):
+	var against_mage: bool = args.get("foe", "") == "mago"   # nos roteiros: voce e o "rival", contra o Mago
+	foe = 0 if against_mage else int(args.get("rival", foe))
+	me = clampi(int(args.get("rival" if against_mage else "voce", 1 if against_mage else me)), 0, Kit.HEROES.size() - 1)
+	if me == foe:  # os dois precisam ser diferentes
+		foe = 2 if me == 1 else 1
+	Kit.sit(0, me)
+	if args.has("voce") or against_mage:
 		_saves = false  # e so debug: nao mexe nas opcoes nem nas estatisticas do jogador
 	Kit.face(foe)
 	reactions = int(args.get("reactions", reactions))
@@ -240,7 +238,7 @@ func _ready() -> void:
 	font = int(args.get("fonte", font))
 	numeral.entrance = entrance
 	_dresses = args.get("onde", args.get("demo", "efeitos")) in ["efeitos", "titulo", "escolha", "config"]
-	_chooses = args.get("onde", args.get("demo", "escolha")) == "escolha" and not foe_mago and not args.has("voce")
+	_chooses = args.get("onde", args.get("demo", "escolha")) == "escolha" and not against_mage and not args.has("voce")
 	_ends = args.get("demo", "fim") == "fim"
 	if font > 0:
 		Kit.use_font(font)
@@ -318,7 +316,7 @@ func _ready() -> void:
 	if teach != null:
 		add_child(teach)
 		teach.done.connect(start_over.bind(false))
-	if not foe_mago and range(2).any(func(p: int) -> bool: return engine.state.players[p].character != Characters.IDS[role(p)]):  # escolhidos agora
+	if range(2).any(func(p: int) -> bool: return engine.state.players[p].character != Characters.IDS[role(p)]):  # escolhidos agora
 		_new_match()
 		_sync()
 	playing = true
@@ -684,12 +682,12 @@ func deal_from(k: int) -> Transform3D:
 
 func _new_match() -> void:
 	var config := MatchConfig.new()
-	config.characters.assign(["besta", "mago"] if foe_mago else [Characters.IDS[me], Characters.IDS[foe]])
+	config.characters.assign([Characters.IDS[me], Characters.IDS[foe]])
 	config.numerals_only = true  # so as magias e Magias Numerais que ja tem visual
 	config.reactions = reactions
 	engine = MatchEngine.new(config)
 	graveyard.follow(engine)
-	if _saves and not foe_mago:  # nem os roteiros nem o teste foe=mago contam
+	if _saves:  # os roteiros nao contam
 		stats.follow(engine)
 	# Quem ainda nao tem a sua Magia Numeral desenhada nao guarda cartas para ela.
 	ai = AiPlayer.new(engine, 1, {} if engine.rules_of(1).drawn_numeral else {"numeral_reserve_at": 99})
@@ -721,7 +719,7 @@ func _dress() -> void:
 
 ## Quem joga daquele lado, na ordem de Kit.HEROES.
 func role(side: int) -> int:
-	return me if side == 0 else 0 if foe_mago else foe
+	return me if side == 0 else foe
 
 
 ## O que a tela de escolha decidiu. "them" negativo = aleatorio: ate o sorteio o outro lado fica sem nome e na cor do giz.
@@ -743,7 +741,7 @@ func sit_down(who: int, them: int) -> void:
 
 
 func _rivals() -> Array:
-	return range(Kit.HEROES.size()).filter(func(i: int) -> bool: return Choose.can_face(i) and i != me)
+	return range(Kit.HEROES.size()).filter(func(i: int) -> bool: return i != me)
 
 
 ## O aleatorio, na hora de a partida comecar.
@@ -770,7 +768,7 @@ func be(who: int) -> void:
 
 ## Poe do outro lado da mesa quem voce vai enfrentar.
 func _seat_foe() -> void:
-	enemy = [null, Beast, Angel, Musketeer][foe].new()
+	enemy = [Wizard, Beast, Angel, Musketeer][foe].new()
 	stand.add_child(enemy)
 	enemy.setup(rig)
 	wound.enemy = enemy
@@ -781,8 +779,6 @@ func meet(who: int) -> void:
 	if who == foe:
 		return
 	foe = who
-	if foe_mago:
-		me = who
 	Kit.face(who)
 	enemy.queue_free()
 	_seat_foe()
@@ -1694,9 +1690,10 @@ func _break(action: Dictionary, magic: Card) -> void:
 		for i in burst.mates.size():
 			burst.mates[i].become(event.cards[i + 1].label)
 		extra[own][slot] = null
-	_spell = Swarm.new()
 	_flying += 1
 	_update_ready()
+	_spell = Swarm.new()
+	await _foe_gesture(magic.side, "magic_k", 0.32)   # a primeira estrela sai do canhao junto com o primeiro missil
 	_sing(tune, [] if burst != null else ["pedacos"])
 	await _spell.play(self, magic, burst, field[own][slot])
 	fx.only = ""
@@ -2271,6 +2268,7 @@ func _mimic(action: Dictionary, joker: Card) -> void:
 	_flying += 1
 	_update_ready()
 	_spell = trick
+	await _foe_gesture(who, "monster")
 	_sing(tune)
 	await trick.mimic(self, who, joker, source, target, int(event.value))
 	fx.only = ""
@@ -2533,6 +2531,7 @@ func _redraw(action: Dictionary, magic: Card, numeral: Card) -> void:
 	_flying += 1
 	_update_ready()
 	_spell = Redraw.new()
+	await _foe_gesture(magic.side, "magic_q", 0.70)   # a carta mergulha no caldeirao quando os desenhos se apagam
 	_sing(tune)
 	await _spell.play(self, magic, numeral, old, own, slot)
 	fx.only = ""
@@ -2612,6 +2611,15 @@ func foe_casts(action: Dictionary) -> void:
 	_raised[prey] = true  # ninguem a pega ate as runas acabarem
 	await _runes(magic, prey, prey.revealed, tune)
 	_raised.erase(prey)
+
+
+## O gesto do Mago do outro lado da mesa; "lead" e quanto ele comeca antes do efeito.
+func _foe_gesture(side: int, clip: String, lead := 0.0) -> void:
+	if side == 0:
+		return
+	enemy.cast(clip)
+	if lead > 0.0:
+		await fx.wait(lead)
 
 
 ## O som proprio da magia, no estilo que o dono dela equipou. Do anuncio ao fim, as cartas nao fazem som.
@@ -2708,6 +2716,7 @@ func _runes(magic: Card, prey: Card, burns: bool, tune: Tune) -> void:
 	_sync()
 	_flying += 1
 	_update_ready()
+	await _foe_gesture(magic.side, "magic_j")
 	_sing(tune, ["revela", "volta", "pousa"] if burns else [])  # a que queima nao se mostra nem volta
 	await _spell.play(self, magic, prey, burns)
 	fx.only = ""

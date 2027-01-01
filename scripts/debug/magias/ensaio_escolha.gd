@@ -1,6 +1,6 @@
 extends Node
 ## A tela de escolha, tocada como um jogador faria, ate a partida, e no fim confere se as escolhas chegaram a ela.
-## demo=escolha voce1=3 rival1=2   quem e voce (0 a 3) e o oponente (1 a 3, ou 4 = o "?"), na ordem de Kit.HEROES
+## demo=escolha voce1=3 rival1=2   quem e voce (0 a 3) e o oponente (0 a 3, ou 4 = o "?"), na ordem de Kit.HEROES
 ## antes=2,1                       abre com esta ultima escolha (o segundo 4 = "?"), e Voltar a desfaz; antes=2,1 fica=1 so toca em Jogar
 ## abertura=1                      comeca no titulo
 ## de_novo=1                       a partida acaba, e a tela abre outra vez, com a ultima escolha, para Besta contra Mosqueteiro
@@ -81,7 +81,7 @@ func whole(me: int, foe: int, a: Dictionary) -> void:
 	await demo.wait(1.2)
 	var got := range(2).map(func(p: int) -> String: return game.engine.state.players[p].character)
 	print("PARTIDA ", got)
-	if got[0] != Characters.IDS[me] or got[1] == got[0] or got[1] == "mago" or (foe < 4 and got[1] != Characters.IDS[foe]):
+	if got[0] != Characters.IDS[me] or got[1] == got[0] or (foe < 4 and got[1] != Characters.IDS[foe]):
 		push_error("a partida nao recebeu a escolha: %s" % [got])
 	if Kit.NAMES != [Kit.HEROES[me].to_upper(), Kit.HEROES[game.foe].to_upper()] or not game.ui.visible or not game.stand.visible or not game.arena._piles.size() == 4:
 		push_error("a mesa nao voltou: %s" % [Kit.NAMES])
