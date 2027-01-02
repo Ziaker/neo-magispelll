@@ -50,3 +50,4 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 ## Motion Lens (só no PC)
 
 - Ele mede e prepara; não aprova. Não mudar limiar em silêncio. Alerta dele no Giro não é pendência.
+- **Exagero e squash & stretch não são erro (02/01/2027):** ele os quer. Declarar no contrato do Motion Lens (janela `stretch`) em vez de tratar o alerta como defeito ou suavizar o gesto.
