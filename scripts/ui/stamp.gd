@@ -80,7 +80,7 @@ func _put(c: Card, xf: Transform3D) -> void:
 func _turn_up(u: float) -> void:
 	if _once("vira", 0.0):
 		_ref.conceal(false)
-		_game.fx.sfx("card-flip", 0.9, -8.0)
+		_game.fx.sfx("card-flip", 1.0, 0.0)
 		var over: Card = _game.extra[0][_slot] if _slot >= 0 else null
 		if over != null:
 			over.hop(1.7, 0.36)  # o reforco sai do caminho
@@ -130,7 +130,7 @@ func _move() -> void:
 			_hit()
 	elif _t < SHOW:
 		if _once("puxa", PEEL):
-			game.fx.sfx("card-flip", 0.8, -4.0)
+			game.fx.sfx("card-return", 1.0, 0.0)
 			_ref.tween_param("flash", 0.7, 0.0, 0.25)
 		var u := smoothstep(PEEL, SHOW, _t)
 		_ace.param("bend", 0.26 * sin(PI * u))
@@ -163,7 +163,7 @@ func _hit() -> void:
 	_ace.squash(1.12, 1.08, 0.16)
 	_ref.param("glow", 0.7)
 	_game.rig.shake(0.10, 0.22)
-	fx.sfx("card-play", 0.75, -3.0)
+	fx.sfx("card-land-heavy", 1.0, 0.0)
 	fx.sparks(70, Kit.hot(_ace.side, 0.5), {"from": at, "radius": 0.40 * unit, "aim": Vector3.UP if flat_on else _game.rig.goal.basis.z,
 			"spread": 1.0, "speed": 4.5 * unit, "gravity": 5.0, "life": 0.5, "size": Vector2(0.025 * unit, 0.07), "front": 2.0, "floor_y": -9.0})
 	fx.ring(at, 1.45 * unit, Kit.hot(_ace.side, 0.4), 0.30, flat_on, 0.3, 0.95, {"width": 0.07 * unit, "front": 1.7})

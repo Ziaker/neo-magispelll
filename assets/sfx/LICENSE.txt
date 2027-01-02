@@ -1,8 +1,12 @@
+SONS DAS CARTAS (02/01/2027): card-deal, -flip, -throw, -land-light, -land-heavy, -discard e -return, com número no fim,
+são cortes de gravações reais, todas CC0, de https://freesound.org/s/NUMERO, feitos por prototypes/audio/prepara_cartas.py:
+  deal 817575 a 817579 e land-light 817540 a 817544 (SilverDubloons) · flip 196575 (trundlefly) · throw 108394 (filmfan87)
+  land-heavy 466789 (HogantheLogan) · discard 336353 (khiser83) · return 423769 (SomeoneCool15)
+Substituem os demais card-* citados abaixo, que saíram do jogo (30/12/2026: card-place0 a 3, da Kenney); card-play e card-shatter continuam.
+
 SONS PRÓPRIOS DO NEO (29/12/2026): os arquivos abaixo são gerados por código em
 prototypes/audio/ e substituem os de mesmo nome citados mais adiante neste arquivo.
-Entre os que o jogo toca hoje, vêm dos pacotes card-play.ogg, besta-k.ogg e card-place0 a 3.ogg
-(30/12/2026: Casino Audio, card-place-1 a 4.ogg, preparados por prepara_cartas_reais.py),
-que são os sons de virar, comprar e lançar carta.
+Entre os que o jogo toca hoje, vêm dos pacotes card-play.ogg e besta-k.ogg.
 
   gera_cartas_papel_giz.py          card-pick, card-apex,
                                     card-land-light, card-land-heavy, card-pat, card-return

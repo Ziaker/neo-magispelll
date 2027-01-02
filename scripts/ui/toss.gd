@@ -73,8 +73,6 @@ func perch(i: int) -> Transform3D:
 func rise(i: int, _at := Vector3.ZERO) -> void:
 	var c := old[i]
 	var u := piece_at("U", t - gap * i)
-	if once("sobe%d" % i, gap * i + 0.02):
-		fx.sfx("card-flip", 0.95 + 0.06 * i, -8.0)
 	c.front = ABOVE - 4.0 + 0.05 * i
 	leap(c, _froms[c], perch(i), u[2], 0.0, u[5], u[3])
 

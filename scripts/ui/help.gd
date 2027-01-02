@@ -155,7 +155,6 @@ func _enter() -> void:
 	Engine.time_scale = 1.0
 	_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false
-	sound("card-flip", 0.9)
 	await _dim(1.0)
 	for n: Node in game.find_children("*", "CanvasLayer", true, false):
 		if n != _layer and not n is Demo and n.visible:
@@ -176,7 +175,6 @@ func leave() -> void:
 	open = false
 	if field != null:
 		field.release_focus()
-	sound("card-flip", 1.1)
 	while seen > 0.0:
 		await get_tree().process_frame
 	await _dim(1.0)

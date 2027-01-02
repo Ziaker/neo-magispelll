@@ -203,7 +203,6 @@ func unfold() -> void:
 	open = true
 	catcher.visible = true
 	_cover(true)
-	game.fx.sfx("card-flip", 0.9)
 
 
 ## Troca a ordem: cada pilha desliza inteira para o lugar novo.
@@ -214,7 +213,6 @@ func _reorder() -> void:
 	was_spot = spot.duplicate()
 	spot = _ranking()
 	turned = 0.0
-	game.fx.sfx("card-flip", 1.0)
 
 
 ## Pilha -> lugar. As pilhas ja nascem com a mais nova primeiro; por valor, vai do 2 ao As e o Coringa fecha.
@@ -239,7 +237,6 @@ func _shut() -> void:
 		return
 	open = false
 	speed = 0.0
-	game.fx.sfx("card-flip", 1.1)
 
 
 ## Sem espera nem som: o jogo precisa da tela agora.

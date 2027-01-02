@@ -96,7 +96,6 @@ func _scene(text: String) -> void:
 	await touched
 	waits = false
 	circles = []
-	game.fx.sfx("card-flip", 1.1, -10.0)
 
 
 ## O titulo de cada parte, como num filme.

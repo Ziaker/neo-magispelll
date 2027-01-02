@@ -134,7 +134,6 @@ func show_board(on: bool) -> void:
 				_cards[side][key] = c
 	open = on
 	_guard.visible = on
-	game.fx.sfx("card-play" if on else "card-flip", 0.9, -8.0)
 
 
 ## O quadro some de uma vez, sem a animacao: a pausa para o tempo antes de ela acabar.
@@ -157,7 +156,6 @@ func _on_guard(e: InputEvent) -> void:
 		for i in 5:
 			if Rect2(_place(side, i) - Vector2(103, 125), Vector2(206, 330)).has_point(e.position):
 				pick = [side, SpellFacts.KEYS[i]]
-				game.fx.sfx("card-flip", 1.3, -11.0)
 				return
 	show_board(false)
 

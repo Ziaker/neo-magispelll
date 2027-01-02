@@ -16,6 +16,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Limpar depois da decisão:** a página do protótipo é apagada sem esperar pedido. Vídeos e páginas nunca vão para o GitHub. Fonte que serve (`.blend`, gerador) fica em `prototypes/`.
 - **Entrega de som já aprovado não precisa de vídeo nem de página (01/01/2027):** é só entregar. Som novo para ele escolher vai em vídeo, na conversa.
 - Respostas curtas, sem jargão.
+- **Sem cópia separada do projeto (02/01/2027):** no PC, trabalhar direto na pasta dele, sem worktree.
 - **Ele fala com uma conversa só (28/12/2026).** Nas outras sessões ele apenas assiste aos vídeos e escolhe o visual. Instruir, testar, responder e juntar é trabalho da conversa principal; decisão que só ele pode tomar é levada a ela, uma por vez.
 
 ## O que ele espera de um efeito
@@ -33,6 +34,7 @@ Resumo do que ele já disse nas conversas, para as sessões que começam sem mem
 - **Um som para cada acontecimento (31/12/2026):** assistir à animação quadro a quadro antes de criar; cada coisa que acontece na tela tem o seu som, nunca o mesmo repetido ou só mais agudo. Ele recusou uma entrega feita por "papéis" genéricos (abre, vai, bate).
 - **Perto do jogo original (31/12/2026):** os sons do Mosqueteiro ele quer o mais próximos possível dos do original; recusou sínteses que não se pareciam com eles.
 - **Som do Anjo (01/01/2027):** sinos, ópera e coisas ligadas a anjos.
+- **Som de carta só quando uma carta se mexe (02/01/2027):** cada ação com o seu, de gravação real; nada em menus e opções; mudo o que se repete demais, como pegar e arrumar a mão. "Tudo o mesmo" irrita.
 - **Sem som de carta durante a magia (31/12/2026):** os sons normais de carta atrapalham o efeito.
 
 ## O que ele espera de um personagem

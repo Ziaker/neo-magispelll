@@ -197,13 +197,11 @@ func tapped(at: Vector2) -> void:
 		which = best
 		speed = 0.0
 		back.text = "Outras regras"
-		sound("card-flip", 0.95)
 
 
 func _close() -> void:
 	which = -1
 	back.text = "Voltar"
-	sound("card-flip", 1.05)
 
 
 ## Com uma carta aberta, o botao de baixo devolve so ela.

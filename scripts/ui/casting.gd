@@ -63,7 +63,6 @@ func _peek() -> void:
 	eye.awake = not book.visible
 	eye.queue_redraw()
 	game.enemy.appear(eye.awake)
-	game.fx.sfx("card-flip", 1.2, -12.0)
 
 
 ## A hora desta magia nas regras e na tela.
@@ -221,7 +220,6 @@ func _raise(c: Card) -> void:
 	game.selected = c
 	card = c
 	_step = 0
-	game.fx.sfx("card-flip", 1.2, -12.0)
 	_refresh()
 	var says: String = {"bq": "Escolha o slot", "bk": "Escolha a sua carta e a dele", "ak": "Arraste a carta para a mesa",
 			"mq": "Marque as que ele descarta" if _robs() else "Marque as suas e as dele"}[k]
@@ -487,7 +485,6 @@ func _take(c: Card) -> void:
 		taken.erase(c.id)
 	elif taken.size() < 2:
 		taken.append(c.id)
-	game.fx.sfx("card-flip", 1.3, -12.0)
 	book.chosen = taken
 	book.title.text = _title()
 
@@ -506,7 +503,6 @@ func _pick_rob(c: Card) -> void:
 		row.append(c)
 		if c.side == 1:
 			_aim_at(c, true)
-	game.fx.sfx("card-flip", 1.3, -12.0)
 	if mine.size() == 1 and theirs.size() == 1:
 		_fire({"slot": game.field[0].find(mine[0]), "target_slot": game.field[1].find(theirs[0])})
 		return
@@ -552,7 +548,6 @@ func _pick_shot(c: Card) -> void:
 	else:
 		game._say("Primeiro uma carta para descartar", -1, 1.4, LOW)
 		return
-	game.fx.sfx("card-flip", 1.3, -12.0)
 
 
 func _why(c: Card) -> String:

@@ -48,6 +48,7 @@ var toss_by := 0                 ## o descarte da Compra: 0 = tocar e confirmar,
 var draw_by := 0                 ## e a compra: 0 = automatica, 1 = manual, no baralho
 var auto_sort := true            ## a mao se arruma sozinha; falso = a ordem e a do jogador
 var by_hand := true              ## a Compra espera por voce; nos roteiros antigos ela se resolve sozinha
+var _dealt := -1                  ## o quadro do ultimo som de compra
 var marked: Array[Card] = []     ## as escolhidas para o descarte
 var _saves := true               ## nos roteiros de teste ninguem mexe nas opcoes do jogador
 var stats := MatchStats.new()    ## vitorias e derrotas no aparelho
@@ -972,7 +973,6 @@ func _mark(c: Card) -> void:
 	else:
 		marked.append(c)
 		c.tween_param("glow", 0.0, 0.55, 0.12)
-	fx.sfx("card-pick", 1.15 if c in marked else 0.98, -8.0)
 	_update_ready()
 
 
@@ -1167,8 +1167,15 @@ func deal(mine: int, foes: int, quick := false) -> float:
 			_deal_step(c, i)
 	ties.order_deal()
 	if last > 0.0:
-		fx.sfx("card-deal", 1.0, -6.0)
+		_deal_sound()
 	return last
+
+
+## Os dois compram juntos: um som so.
+func _deal_sound() -> void:
+	if _dealt != Engine.get_process_frames():
+		_dealt = Engine.get_process_frames()
+		fx.sfx("card-deal", 1.0, 0.0)
 
 
 func _deal_step(c: Card, i: int) -> void:
@@ -1193,7 +1200,7 @@ func _deal_mine(c: Card, d: Dictionary, t: float, goal: Transform3D) -> Transfor
 		var q := smoothstep(0.0, 0.50, t)
 		if t > 0.16 and not d.heard:
 			d.heard = true
-			fx.sfx("card-flip", 1.05, -8.0)
+			fx.sfx("card-flip", 1.0, 0.0)
 		c.param("bend", 0.14 * sin(PI * q))
 		return _bow(_seen(d.from), _seen(goal), Vector2(60, -300), Vector2(-60, -330), q, smoothstep(0.08, 0.40, t))
 	var k: float = d.o - (d.n - 1) * 0.5
@@ -1212,7 +1219,8 @@ func _deal_mine(c: Card, d: Dictionary, t: float, goal: Transform3D) -> Transfor
 		var flip := smoothstep(0.0, 0.26, t - DEAL_PACK - 0.07 - 0.04 * d.o)
 		if flip > 0.0 and not d.heard:
 			d.heard = true
-			fx.sfx("card-flip", 0.95 + 0.04 * d.o, -8.0)
+			if d.o == 0:  # o leque vira num gesto so: um som, e nao um por carta
+				fx.sfx("card-flip", 1.0, 0.0)
 		c.param("bend", 0.10 * sin(PI * flip))
 		return _bow(pack, open, Vector2(k * step * 0.33, 0), Vector2(-k * step * 0.33, 0), smoothstep(0.0, 0.30, t - DEAL_PACK), flip)
 	var u := smoothstep(0.0, 0.42, t - drop)
@@ -1267,7 +1275,7 @@ func _fill(cards: Array, quiet := false) -> void:
 			uses[c] = Uses.new().setup(c, fx, Uses.NUMBER, card.monster_uses)
 		hand.append(c)
 	if not quiet:
-		fx.sfx("card-deal", 1.02, -7.0)
+		_deal_sound()
 
 
 ## A tela nao sabe que cartas a Besta tem.
@@ -2014,7 +2022,6 @@ func _touch_joker(p: Vector2) -> bool:
 			return true
 		summon = monsters[0]
 		summon.pick_up()
-		fx.sfx("card-pick", 1.1, -7.0)
 		_light()
 		var said: Array = {"mago": ["Escolha a carta copiada", "Nada para copiar agora"], "besta": ["Escolha a sua carta", "Nada para dobrar agora"],
 				"anjo": ["Escolha o slot", "Nada para proteger agora"]}[who]
@@ -2248,7 +2255,7 @@ func at_home(joker: Card, fade := false, quiet := false) -> void:
 	if fade:
 		joker.tween_param("glow", 0.35, 0.0, 0.3)
 	if not quiet:
-		fx.sfx("card-play", 0.8, -4.0)
+		fx.sfx("card-land-light", 1.0, 0.0)
 
 
 ## A Ilusao Arcana do oponente. Se as cartas mudaram enquanto ele esperava, ele pensa de novo.
@@ -2911,7 +2918,6 @@ func _press(p: Vector2) -> void:
 		return
 	if absf(p.x - vs.x * 0.5) < (430.0 if foe_open > 0.0 else 190.0) and absf(_ref(p.y) - FOE_Y) < 90.0:
 		foe_open = FOE_OPEN
-		fx.sfx("card-pick", 1.12, -8.0)
 	if casting.press(p):
 		return
 	if selected == null and marked.is_empty() and graveyard.touches(p) and _hand_at(p) == null and may_read():
@@ -3204,7 +3210,6 @@ func _open_choice(s: int, sideways: bool, c: Card = null) -> void:
 	b_back.visible = true
 	b_swap.visible = both
 	arena.mark(0, s, 1.0)
-	fx.sfx("card-pick", 1.06, -8.0)
 
 
 ## Fecha os botoes; a troca que ja comecou continua a espera da carta.
@@ -3299,7 +3304,7 @@ func _to_hand(c: Card) -> void:
 	c.position *= near
 	c.scale *= near
 	_coming_back.append(c)
-	fx.sfx("card-return", 1.0, -6.0)
+	fx.sfx("card-return", 1.0, 0.0)
 
 
 ## Lanca a carta de onde ela esta ate o slot. "style" = versao de lancar e versao de chegar; "shot" = ela leva um tiro

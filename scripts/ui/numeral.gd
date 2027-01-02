@@ -106,7 +106,6 @@ func _show(ids: Array) -> void:
 		nines.sort_custom(func(a: Card, b: Card) -> bool: return ids.find(a.id) < ids.find(b.id))
 		for i in nines.size():
 			frames.append(Scrawl.new().wrap(nines[i], i))
-		game.fx.sfx("card-flip", 1.5, -13.0)
 	if not again:
 		_to(1.0 if on else 0.0, 0.75 if on else 0.18)
 
@@ -153,7 +152,6 @@ func press() -> void:
 	busy = true
 	side = 0
 	on = false
-	game.fx.sfx("card-play", 0.8, -8.0)
 	hit = 1.0
 	var tw := create_tween()
 	tw.tween_property(self, "hit", 0.0, 0.26).set_trans(Tween.TRANS_SINE)
@@ -338,10 +336,10 @@ func _guillotine() -> void:
 			[0.77, 0.35, over + Vector3(0, 0.46, 0.30), 1.24, 0.0, 0.36, 0.0], [0.84, 0.0, over + Vector3(0, 0.50, 0.34), 1.25, 0.0, 0.40, 0.0],
 			[0.97, 1.6, _to_slot[i].origin, _to_slot[i].basis.get_scale().x, 0.0, 0.0, 1.0]])
 		keys.append(k)
-		cues.append([0.09 + l, func() -> void: _flick(0.95 + 0.14 * i)])
+		cues.append([0.09 + l, func() -> void: _flick()])
 		cues.append([0.31 + l, func() -> void:
 			game.fx.burst(nines[i].global_position + _view.basis.z * -0.1, 1.15, Kit.hot(side, 0.35), 0.18, false, 13.0)
-			game.fx.sfx("card-play", 0.95 + 0.12 * i, -9.0)
+			game.fx.sfx("card-land-light", 1.0, -3.0)
 			game.rig.shake(0.05, 0.12)])
 	cues.append([0.84, func() -> void: _trails()])
 	await _run(keys, 0.97, cues)
@@ -378,11 +376,11 @@ func _under() -> void:
 			tall *= 1.0 - smoothstep(0.88, 0.96, t)
 			game.arena._waves[i] = Vector4(_to_slot[i].origin.x, z, 0.0, tall)
 			game.arena._wave_pace[i] = 0.0
-	var cues := [[0.10, func() -> void: _flick(0.9)], [0.20, _let_go],
+	var cues := [[0.10, func() -> void: _flick()], [0.20, _let_go],
 		[0.32, func() -> void:
 			for i in 3:
 				_spill(Vector3(_to_slot[i].origin.x, 0.05, dive - 0.15), 26, 3.2)
-			game.fx.sfx("card-play", 0.7, -5.0)
+			game.fx.sfx("card-land-heavy", 1.0, -3.0)
 			game.rig.shake(0.08, 0.16)],
 		[0.66, func() -> void: game.rig.shake(0.10, 0.34)],
 		[0.89, func() -> void:
@@ -478,8 +476,8 @@ static func _track(keys: Array, t: float) -> Array:
 	return out
 
 
-func _flick(pitch: float) -> void:
-	game.fx.sfx("card-flip", pitch, -6.0)
+func _flick() -> void:
+	game.fx.sfx("card-throw", 1.0, -2.0)
 
 
 func _spill(at: Vector3, count: int, speed: float) -> void:
@@ -505,7 +503,6 @@ func _let_go() -> void:
 		c.tween_param("rim", 0.3, 1.0, 0.12)
 		c.spot = Arena.slot_pos(side, i)
 	game._sync()
-	game.fx.sfx("card-flip", 0.7, -3.0)
 
 
 ## Um golpe so, com o centro no meio das tres: mais forte que o de qualquer carta sozinha.
@@ -524,7 +521,7 @@ func _blow() -> void:
 	game.throws._chips(side, 150, 0.15, {"from": mid, "radius": 1.9, "aim": Vector3.UP, "spread": 0.34, "speed": 8.6, "gravity": 14.0, "life": 0.80, "size": Vector2(0.046, 0.085)})
 	game.throws._chips(side, 150, 0.45, {"from": mid, "radius": 1.7, "aim": Vector3.UP * 0.25, "spread": 1.0, "flat_disc": 1.0, "speed": 8.0, "gravity": 7.0, "life": 0.55, "size": Vector2(0.036, 0.07)})
 	game.rig.shake(0.36, 0.55)
-	fx.sfx("card-play", 0.50, 2.0)
+	fx.sfx("card-land-heavy", 0.85, 4.0)
 	fx.sfx("card-shatter", 0.62, -4.0)
 	fx.sfx("besta-k", 0.80, -5.0)
 	_extra("bate")
@@ -599,7 +596,7 @@ func fly_home(c: Card, delay: float, time: float, high: float, flips: int) -> vo
 	game._sync()
 	c.front = 90.0
 	c.param("rim", 0.3)
-	game.fx.sfx("card-flip", randf_range(0.85, 1.1), -9.0)
+	game.fx.sfx("card-return", 1.0, -2.0)
 	var p0 := c.global_position
 	var q0 := c.global_transform.basis.get_rotation_quaternion()
 	var s0 := c.global_transform.basis.get_scale().x
@@ -647,4 +644,4 @@ func bury(quiet := false) -> void:
 		game.field[side][i] = null
 		_bury(nines[i])
 	if not quiet:
-		game.fx.sfx("card-play", 1.0, -10.0)
+		game.fx.sfx("card-discard", 1.0, 0.0)

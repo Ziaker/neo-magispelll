@@ -3,10 +3,9 @@ extends RefCounted
 ## O nome de cada clipe do jogo na Lista de sons (sound_list.gd), por assunto. Os sons das magias do Mago e do Anjo saem sozinhos de
 ## Tune.OWN. Um teste confere que nenhum clipe fica de fora.
 
-const CARDS := [["Cartas", [["card-pick", "Escolher carta"], ["card-flip", "Virar carta e abrir telas"], ["card-deal", "Comprar cartas"], ["card-throw", "Lançar carta"],
-			["card-apex", "Girar no ar"], ["card-land-light", "Pouso leve"], ["card-land-heavy", "Pouso forte"], ["card-pat", "Tapinha na carta"],
-			["card-return", "Voltar para a mão"], ["card-play", "Batida de carta"], ["card-shatter", "Carta se quebra"]]],
-		["Gravações de virar, comprar e lançar", [["card-place0", "Gravação 1"], ["card-place1", "Gravação 2"], ["card-place2", "Gravação 3"], ["card-place3", "Gravação 4"]]]]
+const CARDS := [["Cartas", [["card-deal", "Comprar cartas"], ["card-flip", "Virar carta"], ["card-throw", "Lançar carta"], ["card-land-light", "Pouso leve"],
+			["card-land-heavy", "Pouso forte"], ["card-discard", "Descartar carta"], ["card-return", "Voltar para a mão"], ["card-play", "Batida de carta"],
+			["card-shatter", "Carta se quebra"]]]]
 const FIGHT := [["Luta", [["pair-snap", "Reforço encaixa"], ["combat-anticipate", "Preparo do golpe"], ["combat-clash", "Choque das cartas"], ["combat-tie", "Empate"],
 			["combat-win-light", "Batida fraca"], ["combat-win-mid", "Batida média"], ["combat-win-heavy", "Batida forte"], ["combat-win", "Batida com brilho"],
 			["life-hit", "Perder vida"], ["besta-k", "Pancada"]]],
@@ -51,13 +50,22 @@ const WORDS := {"abre": "Abre", "acende": "Acende", "agarra": "Agarra", "amassa"
 ## As secoes de uma aba: [titulo, [[clipe, nome], ...]].
 static func of(tab: int) -> Array:
 	match tab:
-		0: return _said(CARDS)
+		0: return _said(CARDS) + [_takes()]
 		1: return _said(FIGHT)
 		2: return _said(SCREEN)
 		3: return _tuned(0)
 		4: return _parts(BEAST)
 		5: return _tuned(2)
 	return _parts(MUSKETEER)
+
+
+## Cada gravacao das acoes com a carta, para ouvir e desligar uma a uma.
+static func _takes() -> Array:
+	var out := []
+	for row: Array in CARDS[0][1]:
+		for i in Fx.TAKES.get(row[0], []).size():
+			out.append([row[0] + str(i), "%s %d" % [Lang.say(row[1]), i + 1]])
+	return [Lang.say("Gravações das cartas"), out]
 
 
 static func _said(rows: Array) -> Array:

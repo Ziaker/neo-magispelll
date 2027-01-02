@@ -292,11 +292,11 @@ func _draw(xf: Transform3D, line: PackedVector2Array, w: float, facing: bool, fa
 
 func _beats() -> void:
 	if once("ergue", 0.32):
-		fx.sfx("card-flip", 0.7, -5.0)
+		fx.sfx("card-flip", 1.0, 3.0)
 	if once("reflete", 0.80):
 		fx.sfx("combat-tie", 1.4, -12.0)
 	if once("gira", 0.98):
-		fx.sfx("card-flip", 1.1, -5.0)
+		fx.sfx("card-flip", 1.0, 3.0)
 	if once("deita", REST):
 		fx.sfx("card-play", 0.8, -3.0)
 		fx.ring(target.global_position + Vector3.UP * 0.02, 1.25, Kit.hot(side, 0.35), 0.32, true, 0.5, 0.95, {"width": 0.05})

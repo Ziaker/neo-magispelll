@@ -237,6 +237,6 @@ func _lay(c: Card) -> void:
 	game.grave.append(c)
 	c.lie_down(height)
 	c.tween_param("reveal", 0.0, 1.0, 0.35)
-	game.fx.sfx("card-play", 0.9, -6.0)
+	game.fx.sfx("card-discard", 1.0, 0.0)
 	game.fx.sparks(30, Kit.hot(c.side, 0.3), {"from": Arena.GRAVE, "radius": 0.45, "aim": Vector3.UP, "spread": 0.9, "speed": 2.6,
 			"gravity": 7.0, "life": 0.4, "size": Vector2(0.02, 0.07)})

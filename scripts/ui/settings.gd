@@ -58,8 +58,7 @@ func _ready() -> void:
 			open = true
 			section = 0
 			_slide = 0.0
-			_arrange()
-			game.fx.sfx("card-flip"))
+			_arrange())
 	gear.draw.connect(func() -> void: chalk_sign(gear, "roda", gear.size * 0.5, 62, Kit.CREAM, _beat))
 	add_child(gear)
 	_catcher.gui_input.connect(_touch)
@@ -159,9 +158,7 @@ func _on_chosen(key: String, v: Variant) -> void:
 	if key == "volume":
 		if absf(float(v) - _heard) > 0.12:
 			_heard = v
-			game.fx.sfx("card-play")
-	else:
-		game.fx.sfx("card-flip", 1.2, -8.0)
+			game.fx.sfx("ui-wheel-tick")
 	_arrange()
 	_shown(key)
 
@@ -170,7 +167,6 @@ func _on_chosen(key: String, v: Variant) -> void:
 func _leave(which: int) -> void:
 	set_process(false)
 	_catcher.gui_input.disconnect(_touch)
-	game.fx.sfx("card-flip")
 	var dark := ColorRect.new()
 	dark.color = Color(Lesson.DARK, 0.0)
 	dark.size = vs
@@ -193,7 +189,6 @@ func _hear() -> void:
 
 ## Estilos de efeito: a Roda abre por cima e volta para ca.
 func _dress() -> void:
-	game.fx.sfx("card-flip")
 	dressing = Gear.new().setup(game, "Voltar")
 	title.lend(true)
 	visible = false
@@ -273,7 +268,6 @@ func _touch(e: InputEvent) -> void:
 	for i in TABS:
 		if _tab(i).has_point(e.position - _panel.position) and i != section:
 			section = i
-			game.fx.sfx("card-flip", 1.0, -10.0)
 			_arrange()
 
 

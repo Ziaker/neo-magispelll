@@ -314,7 +314,7 @@ func lay(c: Card, quiet := false) -> void:
 	game._held.erase(c)
 	c.tween_param("reveal", 0.0, 1.0, 0.35)
 	if not quiet:
-		fx.sfx("card-play", 0.9, -8.0)
+		fx.sfx("card-discard", 1.0, 0.0)
 
 
 ## Poucas lascas, pequenas.

@@ -372,7 +372,7 @@ func lay_grave(card: CardData, side: int) -> Card:
 func _carry(cards: Array[Card]) -> void:
 	var n := cards.size()
 	var gap := minf(0.06, 0.60 / n)
-	game.fx.sfx("card-play", 0.9, -8.0)
+	game.fx.sfx("card-return", 1.0, 0.0)
 	for i in n:
 		var c: Card = cards[n - 1 - i]
 		c.pick_up()
@@ -393,8 +393,6 @@ func _carry(cards: Array[Card]) -> void:
 		tw.tween_callback(func() -> void:
 			if match_ == _engine:
 				_coming = maxi(0, _coming - 1)
-			if i % 3 == 0:
-				game.fx.sfx("card-flip", 1.1 + 0.03 * i, -13.0)
 			c.queue_free())
 	await game.fx.wait(gap * n + 0.70)
 
@@ -474,7 +472,6 @@ func lean() -> void:
 	game._close_choice()
 	var b := Basis(Vector3.RIGHT, -deg_to_rad(TIP))
 	game.rig.move(Transform3D(b, b * -game.rig.at(Vector2(540, 845), NEAR)), 0.42)
-	game.fx.sfx("card-play", 0.6, -10.0)
 
 
 func sit_back() -> void:

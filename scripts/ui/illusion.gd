@@ -80,7 +80,7 @@ func lands(c: Card, home: Transform3D, when: float) -> void:
 		rig.shake(0.04, 0.14)
 		fx.sfx("card-shatter", 1.2, -10.0)
 	else:
-		fx.sfx("card-play", 1.0, -6.0)
+		fx.sfx("card-land-light", 1.0, 0.0)
 
 
 # --------------------------------------------------------------- o número no verso

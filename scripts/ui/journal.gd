@@ -173,13 +173,11 @@ func _open() -> void:
 	_arrange(0.0)
 	_refresh()
 	catcher.visible = true
-	game.fx.sfx("card-flip", 0.9)
 
 
 func _shut() -> void:
 	if open:
 		open = false
-		game.fx.sfx("card-flip", 1.1)
 
 
 ## Sem espera nem som: o jogo precisa da tela agora.

@@ -41,7 +41,6 @@ var _eye := Transform3D()     ## e a camera, com o tremor daquele instante
 var _was := {}                ## o que foi escondido, para devolver igual
 var _base := {}               ## altura da mao e das placas de baixo, sem a descida da pausa
 var _put := {}                ## e a que a pausa pos: diferente dela, foi o jogo que mexeu (a tela mudou de tamanho)
-var _heard := {}
 var _voice := AudioStreamPlayer.new()
 var _s := 0.0                 ## 1 = opcoes abertas
 var _layer := CanvasLayer.new()
@@ -125,13 +124,8 @@ func stop(at_once := false) -> void:
 		_hold()
 	if not open:
 		open = true
-		_heard.clear()
-		if not at_once:
-			_sound("card-play", 0.8)
 	if at_once:
 		u = 1.0
-		for i in 2:
-			_heard["barra%d" % i] = true
 	_pose()
 
 
@@ -143,7 +137,6 @@ func resume() -> void:
 	if setup_open:
 		_close_setup()
 	open = false
-	_sound("card-play", 1.1)
 
 
 func _held() -> bool:
@@ -234,20 +227,13 @@ func _dress() -> void:
 func _sound(name: String, pitch := 1.0) -> void:
 	if game.fx.muted or name in Prefs.hushed:
 		return
-	var it := Fx.voice_of(name, pitch, -10.0 if name.begins_with("card") else -4.0)   # os da interface, na altura em que o jogo os toca
+	var it := Fx.voice_of(name, pitch, -4.0)   # os da interface, na altura em que o jogo os toca
 	if it.is_empty():
 		return
 	_voice.stream = it[0]
 	_voice.pitch_scale = it[1]
 	_voice.volume_db = it[2]
 	_voice.play()
-
-
-func _once(key: String, at: float) -> bool:
-	if u < at or _heard.has(key) or not open:
-		return false
-	_heard[key] = true
-	return true
 
 
 func _process(_delta: float) -> void:
@@ -312,7 +298,6 @@ func _choose(i: int) -> void:
 	spots[i][1].hit = 1.0
 	if i == asking:
 		gone = 0.30
-		_sound("card-play", 0.7)
 		return
 	_ask(i if i in [AGAIN, LEAVE] else -1)
 	if i == GO:
@@ -578,8 +563,6 @@ func _pose() -> void:
 		_cracks[i].visible = fall >= 1.0
 		if fall >= 1.0 and open:
 			jolt += 0.05 * exp(-(u - 0.42 - 0.20 * i) * 22.0)
-		if _once("barra%d" % i, 0.42 + 0.20 * i):
-			_sound("card-play", 0.55 + 0.05 * i)
 	# No golpe a camera esta perto da mesa: ela recua ate o lugar de sempre, e volta ao continuar.
 	var eye := view if rig.here.is_equal_approx(view) else rig.here.interpolate_with(view, _ease(_part(u, 0.0, 0.40)))
 	rig.global_transform = eye * Transform3D(Basis(), Vector3(0, jolt if Prefs.shake else 0.0, 0))

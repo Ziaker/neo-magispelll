@@ -415,19 +415,41 @@ func test_sound_list() -> void:
 				ok(Fx.sample(row[0])[0] is AudioStream, "the clip plays", row[0])
 				ok(Lang.EN.has(row[1]) or Lang.EN.has(row[1].left(row[1].rfind(" "))), "the clip has a translated name", row)
 	var all: Array = Fx.SOUNDS.keys() + Fx.TAKES.keys()
-	for i in Fx.PLACES.size():
-		all.append("card-place%d" % i)
+	for name: String in Fx.TAKES:
+		for i in Fx.TAKES[name].size():
+			all.append(name + str(i))
 	for spell: String in Tune.TIMES.data:
 		for style: String in Tune.TIMES.data[spell]:
 			for part: String in Tune.TIMES.data[spell][style]:
 				all.append("%s-%s-%s" % [spell, style, part])
 	ok(all.all(func(c: String) -> bool: return count.get(c, 0) == 1) and count.size() == all.size(), "every clip is listed once", [all.size(), count.size()])
-	Prefs.hushed = ["card-place0", "card-place2", "card-place3"]
+	for name: String in Fx.TAKES:
+		var last: Variant = null
+		var heard := {}
+		for i in 60:
+			var now: AudioStream = Fx.voice_of(name, 1.0, 0.0)[0]
+			ok(now != last, "the same recording never plays twice in a row", name)
+			last = now
+			heard[now] = true
+		ok(heard.size() == Fx.TAKES[name].size(), "every recording plays", name)
+	Prefs.hushed = ["card-flip0", "card-flip2", "card-flip3"]
 	for i in 12:
-		ok(Fx.voice_of("card-flip", 1.0, 0.0)[0] == Fx.PLACES[1], "only the recording left on plays")
-	Prefs.hushed = ["card-place0", "card-place1", "card-place2", "card-place3"]
+		ok(Fx.voice_of("card-flip", 1.0, 0.0)[0] == Fx.TAKES["card-flip"][1], "only the recording left on plays")
+	Prefs.hushed = ["card-flip0", "card-flip1", "card-flip2", "card-flip3"]
 	ok(Fx.voice_of("card-flip", 1.0, 0.0).is_empty(), "no recording left: silence")
+	ok(not Fx.voice_of("card-deal", 1.0, 0.0).is_empty(), "the other actions still play")
 	Prefs.hushed = []
+
+
+## Every sound asked for by name exists: a wrong one would only break when played.
+func test_sound_names_exist() -> void:
+	var call := RegEx.create_from_string("(?:sfx|_sound|sound|sfx\\.bind)\\(([^\\n]*)")
+	var text := RegEx.create_from_string("\"((?:card|combat|ui|besta|mosqueteiro)-[a-z0-9-]*[a-z0-9])\"")
+	for file in DirAccess.get_files_at("res://scripts/ui"):
+		if file.ends_with(".gd"):
+			for line in call.search_all(FileAccess.get_file_as_string("res://scripts/ui/" + file)):
+				for name in text.search_all(line.get_string(1)):
+					ok(name.get_string(1) in Fx.SOUNDS or name.get_string(1) in Fx.TAKES, "the sound exists", [file, name.get_string(1)])
 
 
 ## A joker that a Magia Numeral sends back to the hand is fresh again, for either player, and the AI plays it again.

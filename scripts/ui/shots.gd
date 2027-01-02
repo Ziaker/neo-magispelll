@@ -7,7 +7,7 @@ extends Strikes
 
 const BEATS := {"chumbo": [[[0.70, "card-play", 0.7, -6.0]], [[0.72, "card-play", 0.7, -5.0], [0.94, "card-play", 0.95, -10.0]]],
 		"corrente": [[[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]], [[0.44, "combat-tie", 1.7, -4.0], [0.64, "card-shatter", 1.5, -8.0]]],
-		"picote": [[[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.6, -2.0]], [[0.28, "card-flip", 0.8, -4.0], [0.60, "card-play", 0.7, -3.0]]]}  ## os outros sons, por lado de quem apanha
+		"picote": [[[0.28, "card-flip", 1.0, 4.0], [0.60, "card-play", 0.6, -2.0]], [[0.28, "card-flip", 1.0, 4.0], [0.60, "card-play", 0.7, -3.0]]]}  ## os outros sons, por lado de quem apanha
 const COLS := 4                        ## furos do picote em cada lado da carta
 const ROWS := 6
 const TALL := 1.4                      ## altura da carta, em larguras

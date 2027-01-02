@@ -104,7 +104,7 @@ func _bring_forward(parts: Array, front: float) -> void:
 func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 	var tallies: Array[Tally] = []
 	var boosted := false
-	fx.sfx("card-flip", 1.0, -3.0)
+	fx.sfx("card-flip", 1.0, 2.0)
 	for side in 2:
 		var sx := -1.0 if side == 0 else 1.0
 		_bring_forward(_pair(cards, extras, side), RIVAL)
@@ -157,7 +157,6 @@ func _rise(cards: Array, extras: Array, totals: Array) -> Array[Tally]:
 			tallies[side].show_value(totals[side])
 			cards[side].squash(1.12, 1.12)
 			cards[side].tween_param("flash", 0.9, 0.0, 0.18)
-		fx.sfx("card-play", 0.8, -1.0)
 		await fx.wait(0.20)
 	return tallies
 

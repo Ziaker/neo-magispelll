@@ -51,7 +51,6 @@ func act() -> void:
 		box(here, deep, size, e[5] + (8.0 if e[2] <= 1.0 else 90.0 * smoothstep(1.0, 1.9, e[2])), smoothstep(1.2, 2.0, e[2]))
 	if once("passa", 0.28):
 		fx.sfx("card-play", 0.7, -6.0)
-		fx.sfx("card-flip", 0.6, -6.0)
 	for k in 2:
 		var when: float = [0.97, 1.11][k]
 		if once("bate%d" % k, when):

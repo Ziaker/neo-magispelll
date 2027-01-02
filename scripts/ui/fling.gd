@@ -35,8 +35,6 @@ func one(i: int, c: Card, u: float) -> void:
 	leap(c, from, pile(), far, high, v[5] * way * (0.4 if near else 1.0), v[3], flip)
 	c.param("bend", 0.13 * sin(PI * k) * (1.0 if side == 0 else 0.4))
 	c.front = ABOVE - 4.0 + 0.05 * i if k < 0.9 else 5.0 + 0.1 * i
-	if once("joga%d" % i, gap * i + 0.08):
-		fx.sfx("card-flip", 1.05 + 0.06 * i, -7.0)
 	if u >= 0.44:
 		c.param("bend", 0.0)
 		settle(c)

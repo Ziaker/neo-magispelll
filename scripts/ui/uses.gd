@@ -127,7 +127,6 @@ func _pay(total: int) -> void:
 			_slide(tw, old, 0.0, -1.25, Tween.TRANS_QUAD, Tween.EASE_IN, 0.20)
 			_slide(tw, next, 1.25, 0.0, Tween.TRANS_BACK, Tween.EASE_OUT, 0.34).set_delay(0.12)
 			tw.tween_callback(func() -> void: _drop(old)).set_delay(0.24)
-			_fx.sfx("card-flip", 1.5, -9.0)
 		CHIPS:
 			var chip: MeshInstance3D = _parts.pop_back()
 			var from := chip.position
@@ -136,7 +135,6 @@ func _pay(total: int) -> void:
 				chip.rotation = Vector3(PI * 0.5 + TAU * u, 0.0, 0.0)
 				chip.material_override.set_shader_parameter("gone", smoothstep(0.55, 1.0, u)), 0.0, 1.0, 0.55)
 			tw.tween_callback(func() -> void: _drop(chip)).set_delay(0.56)
-			_fx.sfx("card-play", 2.0, -8.0)
 		CANDLE:
 			tw.tween_method(_wax, WAX[total - 1], WAX[total], 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 			var fire := _parts[2].material_override
@@ -168,7 +166,6 @@ func arrive() -> void:
 			var tw := create_tween()
 			tw.tween_interval(0.12 + 0.11 * i)
 			tw.tween_property(_parts[i], "position:z", home.z, 0.16).from(home.z + 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_callback(_fx.sfx.bind("card-play", 2.0 + 0.15 * i, -12.0))
 	settle(true)
 
 

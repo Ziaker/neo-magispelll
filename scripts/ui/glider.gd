@@ -38,9 +38,8 @@ func one(i: int, c: Card, u: float) -> void:
 		var left := 1.0 - clampf(p[2], 0.0, 1.0)
 		folded(_sheets[c].mesh, d[0] * minf(left * 2.0, 1.0), d[1] * minf(left * 1.5, 1.0), d[2] * left)
 		c.param("crease", smoothstep(0.0, 0.25, d[0]) * smoothstep(0.0, 0.3, left))
-	for k in 3:
-		if once("dobra%d%d" % [i, k], gap * i + [0.25, 0.34, 0.46][k]):
-			fx.sfx("card-flip", 1.35 + 0.12 * k, -10.0)
+	if once("dobra%d" % i, gap * i + 0.25):
+		fx.sfx("card-flip", 1.0, 0.0)
 	rise(i)
 	if u < 0.40:
 		return
@@ -59,10 +58,9 @@ func one(i: int, c: Card, u: float) -> void:
 	var set_ := Transform3D(Basis(pose.basis.get_rotation_quaternion().slerp(open.basis.get_rotation_quaternion(), smoothstep(0.0, 0.75, p[2]))).scaled(Vector3.ONE * lerpf(size, Arena.PILE, p[2])), pose.origin.lerp(open.origin + Vector3.UP * p[1], smoothstep(0.0, 0.5, p[2])))
 	c.global_transform = Transform3D(Basis(stand.basis.get_rotation_quaternion().slerp(set_.basis.get_rotation_quaternion(), turned)).scaled(Vector3.ONE * lerpf(stand.basis.get_scale().x, set_.basis.get_scale().x, turned)), stand.origin.lerp(set_.origin, turned))
 	if once("voa%d" % i, gap * i + 0.66):
-		fx.sfx("card-play", 1.4 + 0.05 * i, -7.0)
+		fx.sfx("card-throw", 1.0, -2.0)
 	c.front = ABOVE - 4.0 + 0.05 * i if far < 0.96 else 5.0 + 0.1 * i
 	if once("pousa%d" % i, gap * i + 1.52):
-		fx.sfx("card-play", 0.95, -7.0)
 		motes(open.origin, 4, 80.0, Vector3.UP, 6.0)
 	spikes(open.origin, 70.0, u - 1.52, 6, 30 + i, 6.0)
 	if u >= 1.80:

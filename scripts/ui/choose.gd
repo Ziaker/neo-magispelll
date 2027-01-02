@@ -147,7 +147,7 @@ func _open() -> void:
 		for i in total:
 			_deal(i)
 			if i < 5:
-				game.fx.sfx("card-flip", 1.0 + 0.08 * i, -10.0)
+				game.fx.sfx("card-deal", 1.0, -3.0)
 				await game.fx.wait(0.09)
 		_question("Quem é você?")
 		_await(0)
@@ -378,7 +378,6 @@ func _drop() -> void:
 		return
 	_grab = -1.0
 	_goal = clampf(roundf(_at + _speed * 0.28), 0.0, _end())
-	game.fx.sfx("card-flip", 1.3, -14.0)
 
 
 ## A casa que espera a proxima carta fica mais forte.
@@ -415,7 +414,7 @@ func choose(i: int) -> void:
 		_deal(draw + 1)
 		_at += 1.0               # o "?" do comeco entra sem empurrar as outras, e a mao corre ate ele
 		_goal = 0.0
-		game.fx.sfx("card-flip", 1.2, -9.0)
+		game.fx.sfx("card-deal", 1.0, 0.0)
 		_question("Contra quem?")
 		_await(1)
 	else:
@@ -454,7 +453,7 @@ func _stand(side: int, i: int) -> void:
 func back() -> void:
 	_busy = true
 	b_back.pop()
-	game.fx.sfx("card-flip", 0.9, -8.0)
+	game.fx.sfx("card-return", 1.0, 0.0)
 	var side := 1 if foe >= 0 else 0
 	var i := foe if side == 1 else you
 	figures[who(i)].appear(false, 0.18)
@@ -567,7 +566,6 @@ func card_px(slot: int) -> Vector2:
 func leave() -> void:
 	_gone = true
 	b_go.pop()
-	game.fx.sfx("card-play", 0.9, -5.0)
 	_fade(b_go, 0.0, 0.25)
 	_fade(b_back, 0.0, 0.2)
 	figures[who(foe)].act("laugh")

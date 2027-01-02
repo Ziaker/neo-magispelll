@@ -2366,6 +2366,72 @@ func _watch(rows: Dictionary, what: String) -> void:
 		await get_tree().process_frame
 
 
+## Cada acao com a carta uma vez, para ouvir os sons: comprar e virar, pousar leve, voltar, pousar forte, menus, combate, descarte e compra.
+func cartas() -> void:
+	while game._deals.is_empty():
+		await get_tree().process_frame
+	mark("compra")
+	await _until_strategy()
+	refill(game, [2, 6, 9, 5, 4, 1, 7, 3])
+	await wait(0.6)
+	mark("lanca_leve")
+	await _drag(2, 0)
+	await wait(1.2)
+	mark("lanca_outra")
+	await _drag(1, 1)
+	await wait(1.2)
+	game._open_choice(1, false)
+	await wait(0.4)
+	mark("volta")
+	game.b_back.press()
+	await wait(1.2)
+	mark("lanca_forte")
+	await _drag(9, 1)
+	await wait(1.4)
+	mark("dela")
+	await foe_plays(6, 1)
+	await wait(0.8)
+	mark("lanca_7")
+	await _drag(7, 2)
+	await wait(1.2)
+	mark("torre")
+	game._try_place(game.hand.filter(func(c: Card) -> bool: return c.rank == 6)[0], 0)
+	await wait(1.4)
+	mark("menu")
+	game.journal._open()
+	await wait(1.0)
+	game.journal._shut()
+	await wait(0.8)
+	game.by_hand = true  # a proxima Compra espera por voce
+	mark("combate")
+	_to_combat(0)
+	for s in 3:
+		while game.phase not in [game.Phase.PICK, game.Phase.DRAW]:
+			await get_tree().process_frame
+		if game.phase == game.Phase.DRAW:
+			break
+		for c in 2:
+			await get_tree().process_frame
+		if game.field[0][s] != null:
+			await _tap(_slot_point(s))
+			await wait(0.3)
+			while game.phase == game.Phase.BUSY:
+				await get_tree().process_frame
+	while game.phase != game.Phase.DRAW:
+		await get_tree().process_frame
+	await wait(0.8)
+	mark("marca")
+	for c: Card in game.hand.slice(0, 2):
+		await _tap(game.rig.unproject_position(c.global_transform * Vector3(-0.28, 0.35, 0)))
+		await wait(0.1)
+	await wait(0.3)
+	mark("descarte")
+	await _push(game.b_toss)
+	await wait(4.0)
+	mark("fim")
+	get_tree().quit()
+
+
 func volta() -> void:
 	await _until_strategy()
 	refill(game, [2, 6, 9, 5, 4, 1, 7, 3])

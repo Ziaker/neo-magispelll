@@ -222,7 +222,6 @@ func touch(p: Vector2) -> bool:
 	if wheel_on() and p.distance_to(wheel()) < 78.0 and _show > 0.5 and not game.numeral.busy and not game._spell is Voice:
 		_mine = true
 		set_auto(true)
-		game.fx.sfx("card-flip", 1.2, -10.0)
 		return true
 	_pressing = true
 	return false
@@ -281,7 +280,6 @@ func _ask(delta: float) -> void:
 		game._drop_tail()
 		game.arena.clear_marks()
 		c.forget()
-		game.fx.sfx("card-flip", 1.3, -11.0)
 		return
 	var off: Vector2 = game.drag_pos - game.press_pos
 	var c := asked
@@ -306,7 +304,6 @@ func _grab(c: Card) -> void:
 	_finger = game.drag_pos
 	grabbed = c
 	game._held[c] = true
-	game.fx.sfx("card-flip", 1.25, -11.0)
 
 
 func _carry(delta: float) -> void:

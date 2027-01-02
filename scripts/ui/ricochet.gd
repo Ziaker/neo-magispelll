@@ -200,7 +200,7 @@ func drop(at: float) -> void:
 	prey.lie_down(prey.global_position.y)
 	game._held.erase(prey)
 	game.rounds[side].take()
-	fx.sfx("card-play", 0.9, -7.0)
+	fx.sfx("card-discard", 1.0, 0.0)
 
 
 func bang(at: Vector3, aim: Vector3) -> void:

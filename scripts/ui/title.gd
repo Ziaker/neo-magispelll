@@ -182,7 +182,7 @@ func _process(delta: float) -> void:
 		cards[i].visible = t > DEAL + i * 0.16
 		cards[i].global_transform = game.rig.goal * _in_hand(i)
 		if _once("carta%d" % i, DEAL + i * 0.16):
-			game.fx.sfx("card-flip", 1.0 + 0.1 * i, -9.0)
+			game.fx.sfx("card-deal", 1.0, -2.0)
 	foe.look(Vector2(sin(t * 0.8) * 0.4, 0.2))
 
 

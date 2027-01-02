@@ -37,14 +37,12 @@ func lesson() -> void:
 			await game.fx.wait(0.4)
 			await touched
 			closed = false
-			game.fx.sfx("card-flip", 0.95)
 			await game.fx.wait(0.5)
 			var won: bool = await [_buy, _build, _battle][i].call()
 			rest()
 			stamp = "Conseguiu!" if won else "Quase!"
 			stamp_at = now
 			stage.emit("certo%d" % (i + 1) if won else "errado%d" % (i + 1))
-			game.fx.sfx("card-play" if won else "card-flip", 1.0 if won else 0.6)
 			await game.fx.wait(1.5)
 			closed = true
 			if won:          # a folha que cai ja e a do proximo

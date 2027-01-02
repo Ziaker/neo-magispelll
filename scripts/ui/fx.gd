@@ -71,13 +71,7 @@ const SOUNDS := {
 	"besta-unha1": preload("res://assets/sfx/besta-unha1.ogg"),
 	"besta-volta0": preload("res://assets/sfx/besta-volta0.ogg"),
 	"besta-volta1": preload("res://assets/sfx/besta-volta1.ogg"),
-	"card-apex": preload("res://assets/sfx/card-apex.ogg"),
-	"card-land-heavy": preload("res://assets/sfx/card-land-heavy.ogg"),
-	"card-land-light": preload("res://assets/sfx/card-land-light.ogg"),
-	"card-pat": preload("res://assets/sfx/card-pat.ogg"),
-	"card-pick": preload("res://assets/sfx/card-pick.ogg"),
 	"card-play": preload("res://assets/sfx/card-play.ogg"),
-	"card-return": preload("res://assets/sfx/card-return.ogg"),
 	"card-shatter": preload("res://assets/sfx/card-shatter.ogg"),
 	"combat-anticipate": preload("res://assets/sfx/combat-anticipate.ogg"),
 	"combat-clash": preload("res://assets/sfx/combat-clash.ogg"),
@@ -140,12 +134,17 @@ const SOUNDS := {
 	"ui-wheel-tick": preload("res://assets/sfx/ui-wheel-tick.ogg"),
 	"victory": preload("res://assets/sfx/victory.ogg"),
 }
-## Virar, comprar e lancar carta: gravacoes de uma carta pousando, sorteadas sem repetir a anterior. O numero e o ganho de cada um.
-const TAKES := {"card-flip": 5.8, "card-deal": 3.6, "card-throw": 6.0}
-const PLACES := [preload("res://assets/sfx/card-place0.ogg"), preload("res://assets/sfx/card-place1.ogg"),
-		preload("res://assets/sfx/card-place2.ogg"), preload("res://assets/sfx/card-place3.ogg")]
-const LEAN := 0.25                ## quanto do tom pedido elas seguem: esticada demais, a gravacao soa falsa
-static var _last_place := 0
+## Cada acao com a carta tem as suas gravacoes, sorteadas sem repetir a anterior.
+const TAKES := {
+	"card-deal": [preload("res://assets/sfx/card-deal0.ogg"), preload("res://assets/sfx/card-deal1.ogg"), preload("res://assets/sfx/card-deal2.ogg"), preload("res://assets/sfx/card-deal3.ogg"), preload("res://assets/sfx/card-deal4.ogg")],
+	"card-discard": [preload("res://assets/sfx/card-discard0.ogg"), preload("res://assets/sfx/card-discard1.ogg"), preload("res://assets/sfx/card-discard2.ogg"), preload("res://assets/sfx/card-discard3.ogg")],
+	"card-flip": [preload("res://assets/sfx/card-flip0.ogg"), preload("res://assets/sfx/card-flip1.ogg"), preload("res://assets/sfx/card-flip2.ogg"), preload("res://assets/sfx/card-flip3.ogg")],
+	"card-land-heavy": [preload("res://assets/sfx/card-land-heavy0.ogg"), preload("res://assets/sfx/card-land-heavy1.ogg"), preload("res://assets/sfx/card-land-heavy2.ogg")],
+	"card-land-light": [preload("res://assets/sfx/card-land-light0.ogg"), preload("res://assets/sfx/card-land-light1.ogg"), preload("res://assets/sfx/card-land-light2.ogg"), preload("res://assets/sfx/card-land-light3.ogg"), preload("res://assets/sfx/card-land-light4.ogg")],
+	"card-return": [preload("res://assets/sfx/card-return0.ogg"), preload("res://assets/sfx/card-return1.ogg"), preload("res://assets/sfx/card-return2.ogg"), preload("res://assets/sfx/card-return3.ogg")],
+	"card-throw": [preload("res://assets/sfx/card-throw0.ogg"), preload("res://assets/sfx/card-throw1.ogg"), preload("res://assets/sfx/card-throw2.ogg"), preload("res://assets/sfx/card-throw3.ogg")],
+}
+static var _took := {}            ## acao -> a ultima gravacao que tocou
 const SCRATCH := preload("res://assets/cards/scratch.png")
 
 var rig: Rig
@@ -257,29 +256,28 @@ func wait(t: float) -> void:
 static func voice_of(name: String, pitch: float, db: float) -> Array:
 	if not name in TAKES:
 		return [SOUNDS[name], pitch, db]
-	var left := range(PLACES.size()).filter(func(i: int) -> bool: return not "card-place%d" % i in Prefs.hushed)
+	var left := range(TAKES[name].size()).filter(func(i: int) -> bool: return not name + str(i) in Prefs.hushed)  # as que o jogador deixou ligadas
+	if left.size() > 1:
+		left.erase(_took.get(name, -1))
 	if left.is_empty():
 		return []
-	if left.size() == PLACES.size():
-		_last_place = (_last_place + randi_range(1, PLACES.size() - 1)) % PLACES.size()
-	else:   # so entre as que o jogador deixou ligadas
-		_last_place = left.filter(func(i: int) -> bool: return i != _last_place or left.size() == 1).pick_random()
-	return [PLACES[_last_place], 1.0 + (pitch - 1.0) * LEAN, db + TAKES[name]]
+	_took[name] = left.pick_random()
+	return [TAKES[name][_took[name]], pitch * randf_range(0.97, 1.03), db]
 
 
 ## Um clipe da Lista de sons, para ouvir ali: a gravacao e o volume.
 static func sample(clip: String) -> Array:
 	if clip in TAKES:
-		return [PLACES.pick_random(), TAKES[clip] - 6.0]
-	if clip.begins_with("card-place"):
-		return [PLACES[int(clip.right(1))], 0.0]
+		return [TAKES[clip].pick_random(), 0.0]
+	if clip.left(-1) in TAKES:
+		return [TAKES[clip.left(-1)][int(clip.right(1))], 0.0]
 	if clip in SOUNDS:
 		return [SOUNDS[clip], 0.0 if clip.begins_with("besta") or clip.begins_with("mosqueteiro") else -4.0]
 	return [load("res://assets/sfx/magias/%s.ogg" % clip), 0.0]
 
 
 func sfx(name: String, pitch := 1.0, db := -6.0) -> void:
-	if muted or name in Prefs.hushed or (no_cards and name in ["card-play", "card-flip"]):
+	if muted or name in Prefs.hushed or (no_cards and (name in TAKES or name == "card-play")):
 		return
 	if only != "" and not (name.begins_with(only) or name in ["spell-announce", "seal-stamp"]):
 		return

@@ -313,7 +313,6 @@ func _bring(c: Card) -> void:
 func _close() -> void:
 	var c := _open
 	_busy = true
-	_game.fx.sfx("card-flip", 1.0, -9.0)
 	for n in _notes:
 		n.create_tween().tween_property(n, "modulate:a", 0.0, 0.10)
 	_dim(1.0, 0.0, 0.26)

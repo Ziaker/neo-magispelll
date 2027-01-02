@@ -49,9 +49,8 @@ func one(i: int, c: Card, u: float) -> void:
 	if far > 0.04 and far < 0.98:
 		streaks(spot(px(c.global_position) - (px(c.global_position) - px(before)) * 5.0, depth(before)), c.global_position, card_w(c) * 0.24, 4, 9.0, 0.9 * sin(PI * far), 60 + i, ABOVE - 5.0)
 	if once("arremessa%d" % i, gap * i + 0.60):
-		fx.sfx("card-play", 1.25 + 0.05 * i, -6.0)
+		fx.sfx("card-throw", 1.0, -2.0)
 	if once("bate%d" % i, gap * i + 0.96):
-		fx.sfx("card-play", 0.85 + 0.05 * i, -5.0)
 		motes(to.origin, 5, 90.0, Vector3.UP, 6.0)
 		rig.shake(0.018, 0.08)
 	spikes(to.origin, 80.0, u - 0.96, 6, 20 + i, 6.0)
@@ -59,7 +58,6 @@ func one(i: int, c: Card, u: float) -> void:
 	if u >= 1.28:
 		c.body.scale = Vector3.ONE
 		settle(c)
-		fx.sfx("card-flip", 1.2, -12.0)
 
 
 ## Largura da carta na tela agora.

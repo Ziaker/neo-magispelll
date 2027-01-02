@@ -63,7 +63,6 @@ func leave() -> void:
 func swiped(way: int) -> void:
 	_meet(at + way)
 	figures[at].act("laugh")
-	sound("card-flip", 1.0)
 
 
 func _home(k: int) -> Vector2:
@@ -75,7 +74,6 @@ func tapped(p: Vector2) -> void:
 	if p.y > vs.y - 560.0:
 		var k := clampi(roundi((p.x - vs.x * 0.5) / 190.0) + 2, 0, 4)
 		card = -1 if card == k else k
-		sound("card-flip", 1.0 + 0.05 * k)
 	elif p.y < 940.0 and (p.x < 200.0 or p.x > vs.x - 200.0):
 		swiped(-1 if p.x < 200.0 else 1)
 

@@ -158,7 +158,6 @@ func announce(who: int, magic: Card, name_: String, text: Array) -> void:
 
 
 func _hit(k: float) -> void:
-	game.fx.sfx("card-play", 0.7, -5.0)
 	spell.tween_param("glow", 0.0, 0.35, 0.10)
 	game.fx.sparks(int(22 * k), Kit.hot(side, 0.5), {"from": spell.global_position, "radius": 0.45 * spell.scale.x, "aim": game.rig.goal.basis.z, "spread": 1.0,
 			"speed": 5.0 * spell.scale.x, "gravity": 3.0 * spell.scale.x, "life": 0.5, "size": Vector2(0.03 * spell.scale.x, 0.07), "front": 99.0, "floor_y": -99.0})
@@ -184,7 +183,6 @@ func pick(c: Card) -> void:
 		c.create_tween().tween_property(c.body, "scale", Vector3.ONE * 1.35, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	hinted = 0.0
 	go("aim", 1.0, 0.28)
-	game.fx.sfx("card-flip", 1.4, -8.0)
 	await wait(0.50)
 
 
@@ -386,7 +384,7 @@ func _slice() -> void:
 	var c2 := hit - way * 330.0
 	var turns := TAU * 2.5 * s
 	tails(true)
-	game.fx.sfx("card-flip", 0.8, -4.0)
+	game.fx.sfx("card-throw", 1.0, 0.0)
 	await over(0.56, func(u: float):
 		var k := throw(u, 2.2)
 		var near := smoothstep(0.0, 0.5, u)
