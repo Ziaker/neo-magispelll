@@ -69,6 +69,87 @@ def contorno():
     return np.c_[p[:, 0], -p[:, 1]] * K
 
 
+# ---------- nariz com volume ----------
+def perfil(n=46):
+    """A cenoura girada em volta do eixo: (raio, y) do meio da base ate a ponta, com a quina e a ponta arredondadas para o traco dar a volta nelas."""
+    c = cenoura()
+    lado = c[13:27]                                                                  # da quina direita da base ate a ponta
+    y = np.linspace(-.40 + .012, PONTA - .020, n)
+    r = np.interp(y, lado[:, 1], lado[:, 0])
+    w, a = .225, np.radians((25, 48, 68, 84))
+    return np.vstack([[(w * k, -.40) for k in (.0001, .35, .7, .93)], [(w * .985, -.40 + .003)], np.c_[r, y], np.c_[r[-1] * np.cos(a), y[-1] + r[-1] * np.sin(a)], [(.0001, y[-1] + r[-1])]])
+
+
+def torneado(volta=44, murcha=0.0):
+    """Malha do cone: vertices no desenho (x, y, perto) e faces. murcha: o miolo, esta distancia para dentro do contorno."""
+    p = perfil()
+    if murcha:
+        k = p[:, 0] > murcha * 1.15
+        p = np.vstack([[(.0001, -.40 + murcha)], np.c_[p[k, 0] - murcha, np.maximum(p[k, 1], -.40 + murcha)], [(.0001, p[k, 1].max() + .02)]])
+    a = np.arange(volta) * math.tau / volta
+    v = np.array([(r * math.sin(t), y, r * math.cos(t)) for r, y in p for t in a])
+    f = [((i + 1) * volta + j, (i + 1) * volta + (j + 1) % volta, i * volta + (j + 1) % volta, i * volta + j) for i in range(len(p) - 1) for j in range(volta)]
+    return v, f
+
+
+def casca():
+    """O cone inchado pela normal. Com Costas, ficam so as faces viradas para longe de quem ve: atras do miolo escuro, o que sobra em volta e o contorno de giz, de qualquer angulo."""
+    g = bpy.data.node_groups.new("Casca", "GeometryNodeTree")
+    s = g.interface
+    for d in ("INPUT", "OUTPUT"):
+        s.new_socket("Geometry", in_out=d, socket_type="NodeSocketGeometry")
+    for n in ("Incha", "Varia", "Costas", "Semente"):
+        s.new_socket(n, in_out="INPUT", socket_type="NodeSocketFloat")
+    N, L = g.nodes, g.links
+    e, o = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+    I = {k.name: k for k in e.outputs}
+
+    def conta(op, a, b):
+        n = N.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def vet(op, a, b=None, k=None):
+        n = N.new("ShaderNodeVectorMath")
+        n.operation = op
+        L.new(a, n.inputs[0])
+        if isinstance(b, tuple):
+            n.inputs[1].default_value = b
+        elif b is not None:
+            L.new(b, n.inputs[1])
+        if k is not None:
+            L.new(k, n.inputs["Scale"])
+        return n.outputs[0]
+    tempo, rest, ru, nor, pos = (N.new(t) for t in ("GeometryNodeInputSceneTime", "GeometryNodeInputNamedAttribute", "ShaderNodeTexNoise", "GeometryNodeInputNormal", "GeometryNodeInputPosition"))
+    rest.data_type = "FLOAT_VECTOR"
+    rest.inputs["Name"].default_value = "rest"
+    ru.noise_dimensions = "4D"
+    L.new(rest.outputs[0], ru.inputs["Vector"])
+    ru.inputs["Scale"].default_value, ru.inputs["Detail"].default_value = 6.5, 1.0
+    quadro = conta("MODULO", conta("FLOOR", conta("MULTIPLY", tempo.outputs["Seconds"], 7.0), 0), 3.0)                # o mesmo tremor de 7 por segundo do giz
+    L.new(conta("ADD", conta("MULTIPLY", quadro, 13.7), I["Semente"]), ru.inputs["W"])
+    quanto = conta("ADD", I["Incha"], conta("MULTIPLY", conta("SUBTRACT", ru.outputs[0], .5), I["Varia"]))
+    q = vet("ADD", pos.outputs[0], vet("SCALE", nor.outputs[0], k=quanto))
+    sp = N.new("GeometryNodeSetPosition")
+    L.new(e.outputs[0], sp.inputs["Geometry"])
+    L.new(q, sp.inputs["Position"])
+    ve = N.new("ShaderNodeVectorMath")
+    ve.operation = "DOT_PRODUCT"
+    L.new(vet("SUBTRACT", pos.outputs[0], (0.0, -DIST, 0.0)), ve.inputs[0])
+    L.new(nor.outputs[0], ve.inputs[1])
+    tira = N.new("GeometryNodeDeleteGeometry")
+    tira.domain = "FACE"
+    L.new(sp.outputs[0], tira.inputs["Geometry"])
+    L.new(conta("MULTIPLY", I["Costas"], conta("LESS_THAN", ve.outputs["Value"], 0.0)), tira.inputs["Selection"])
+    L.new(tira.outputs[0], o.inputs[0])
+    return g
+
+
 # ---------- esqueleto ----------
 def esqueleto(col):
     arm = bpy.data.objects.new("Glacial", bpy.data.armatures.new("Glacial"))
@@ -162,17 +243,24 @@ def monta():
                 v = dr.variables.new()
                 v.name, v.targets[0].id, v.targets[0].data_path = "v", arm, 'pose.bones["%s"]["%s"]' % (o, k)
                 dr.expression = "v"
-    # cenoura: contorno e riscado que dobram com os tres ossos
+    # cenoura: cone com volume, que dobra com os tres ossos
     def pesos(p):
         y = np.clip((p[:, 1] - CASA["Nariz"][1]) / (PONTA - CASA["Nariz"][1]), 0, 1) * 3
         a, b = np.clip((y - .7) / .6, 0, 1), np.clip((y - 1.7) / .6, 0, 1)
         a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
         return {"Nariz1": 1 - a, "Nariz2": a - b, "Nariz3": b}
+    volume = lambda p: np.c_[p[:, 0] * K, -p[:, 2] * K, -p[:, 1] * K]                # (x, y, perto) do desenho para a cena
+    X = casca()
+    for nome, m, op in (("NarizFundo", vazio, dict(Incha=0.0, Varia=.012, Costas=0.0, Semente=3.0)), ("NarizLinha", tinta_, dict(Incha=.021, Varia=.026, Costas=1.0, Semente=11.0)), ("NarizBorda", vazio, dict(Incha=.066, Varia=.02, Costas=1.0, Semente=11.0))):
+        v, f = torneado(murcha=.021 if nome == "NarizFundo" else 0.0)
+        ob = malha(nome, volume(v), pesos(v), faces=f, mat=[m])
+        ob.data.shade_smooth()
+        J.modificador(ob, X, **op)
+    a = np.arange(48) * math.tau / 48
+    aro = np.c_[.222 * np.sin(a), np.full(48, -.397), .222 * np.cos(a)]
+    giz(malha("NarizAro", volume(aro), pesos(aro), J.fio(48, 0, True)), .015, .006, 0.0, 23.0, Frente=.012)
     c = J.reparte(cenoura(), .024)
-    for k in (0, 1):
-        giz(malha("Nariz" + "ab"[k], na_cena(c), pesos(c), J.fio(len(c), 0, True)), (.0235, .012)[k], (.008, .013)[k], .045 if k == 0 else 0.0, 1.0 + 7 * k, Fundo=.05)
-    v, f = enche(c)
-    J.modificador(malha("NarizFundo", na_cena(v), pesos(v), faces=f, mat=[vazio]), F)
+    pf = perfil()[4:]
     vs, es = [], []
     for ang, vao in ((50, .135), (-48, .15)):
         d = np.array([math.cos(math.radians(ang)), math.sin(math.radians(ang))])
@@ -181,12 +269,16 @@ def monta():
             s = np.linspace(-1.5, 1.5, 500)
             p = np.array([0, .1]) + nn * q + d * s[:, None]
             i = np.flatnonzero(J.dentro(c, p))
-            if len(i) > 8:
-                linha = p[np.linspace(i[0], i[-1], max(4, len(i) // 5)).astype(int)]
-                es += J.fio(len(linha), len(vs))
-                vs += list(linha)
+            if len(i) > 8:                            # o mesmo risco da frente, deitado na superficie, e a continuacao dele por tras: cada risco da a volta no cone
+                u = .5 - .5 * np.cos(np.linspace(0, math.pi, max(9, len(i) // 4)))
+                risco = p[i[0]] + (p[i[-1]] - p[i[0]]) * u[:, None]
+                r = np.interp(risco[:, 1], pf[:, 1], pf[:, 0])
+                z = np.sqrt(np.clip(r * r - risco[:, 0] ** 2, 0, None))
+                for lado in (1, -1):
+                    es += J.fio(len(risco), len(vs))
+                    vs += list(np.c_[risco, z * lado])
     vs = np.array(vs)
-    giz(malha("NarizRisco", na_cena(vs), pesos(vs), es), .0092, .005, 0.0, 41.0, Frente=-.008)
+    giz(malha("NarizRisco", volume(vs), pesos(vs), es), .0092, .005, 0.0, 41.0, Frente=.012)
     # a carta, de costas, igual a do Anjo e da Besta
     x0, z0 = .31, .44
     plano = lambda p: np.c_[np.asarray(p, float)[:, 0], np.zeros(len(p)), np.asarray(p, float)[:, 1]]

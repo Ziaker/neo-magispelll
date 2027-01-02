@@ -14,11 +14,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import video as V  # noqa: E402
 
 ALTO, GRANDE, LADO = V.ALTO, V.GRANDE, V.LADO
-GESTOS = ("idle", "look", "throw_low", "throw_high", "throw_spin")
-TITULO = dict(idle="Parado: patinador", look="Pensando: cabeça pesada", throw_low="Lançamento 1: prancha", throw_high="Lançamento 2: sinuca", throw_spin="Lançamento 3: beisebol")
-TAM = {"rosto": (1280, 640), "lanca": (1920, 680)}                       # altura do quadro e linha do rosto
-tipo = lambda g: "lanca" if g.startswith("throw") else "rosto"
-POSE = dict(idle=117, look=188, throw_low=42, throw_high=56, throw_spin=63)
+GESTOS = ("idle", "look", "throw_low", "throw_high", "throw_spin", "attack_justa", "attack_dardo", "attack_nariz")
+TITULO = dict(idle="Parado: patinador", look="Pensando: cabeça pesada", throw_low="Lançamento 1: prancha", throw_high="Lançamento 2: sinuca", throw_spin="Lançamento 3: beisebol",
+              attack_justa="Ataque A: justa", attack_dardo="Ataque B: dardo", attack_nariz="Ataque C: Pinóquio")
+TAM = {"rosto": (1280, 640), "lanca": (1920, 680), "ataque": (2600, 680)}                       # altura do quadro e linha do rosto
+tipo = lambda g: "ataque" if g.startswith("attack") else "lanca" if g.startswith("throw") else "rosto"
+POSE = dict(idle=117, look=188, throw_low=42, throw_high=56, throw_spin=63, attack_justa=92, attack_dardo=100, attack_nariz=106)
 INK = (255, 242, 127)
 FIM = 30                                                                 # quadros de descanso no fim do lancamento
 
@@ -87,13 +88,15 @@ def titulo(gesto):
 
 def quadro(pasta, gesto, i, de=None):
     cor, a = le(pasta, de or gesto, i)
-    if de:                                           # no respiro do fim, a carta que ela jogou continua na mesa
+    ataque = gesto.startswith("attack")
+    if de and not ataque:                                           # no respiro do fim, a carta que ela jogou continua na mesa
         fim = le(pasta, gesto, conta(pasta, gesto))
         cor, a = (np.vstack([np.pad(v, ((40, 0), (0, 0), (0, 0))), u[1320:]]) for v, u in zip((cor, a), fim))
     liso = np.empty((ALTO, GRANDE, 3), np.uint8)
     liso[:] = V.FUNDO.astype(np.uint8)
-    p = cola(liso, cor, a, 200, (GRANDE / 2, 544), gesto)
-    j = cola(fundo(), cor, a, V.PX, V.ROSTO, gesto)
+    quem = de if de and ataque else gesto
+    p = cola(liso, cor, a, *((92, (GRANDE / 2, 290)) if ataque else (200, (GRANDE / 2, 544))), quem)      # de perto, o ataque precisa caber ate a ponta
+    j = cola(fundo(), cor, a, V.PX, V.ROSTO, quem)
     im = np.hstack([np.maximum(p, titulo(gesto)), j])
     im[:, GRANDE - 1:GRANDE + 1] = (52, 46, 42)
     return im
@@ -114,7 +117,7 @@ def video(pasta, saida, gesto):
             if not volta and i == POSE[gesto]:
                 cv2.imwrite(os.path.join(saida, gesto + ".jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 88])
             s.stdin.write(im.tobytes())
-    if gesto.startswith("throw"):
+    if not laco:
         for i in range(1, FIM + 1):
             s.stdin.write(quadro(pasta, gesto, i, "idle").tobytes())
     s.stdin.close()
@@ -136,9 +139,11 @@ def beiras(pasta, *gestos):
         r, v = [], []
         for i in range(1, conta(pasta, g) + 1):
             a = le(pasta, g, i)[1][..., 0]
-            if a[:3].max() > .1 or a[:, :3].max() > .1 or a[:, -3:].max() > .1 or (not g.startswith("throw") and a[-3:].max() > .1):
+            if a[:3].max() > .1 or a[:, :3].max() > .1 or a[:, -3:].max() > .1 or (tipo(g) == "rosto" and a[-3:].max() > .1):
                 r.append(i)
             acima = TAM[tipo(g)][1]
+            if tipo(g) == "ataque":
+                continue
             ys = np.flatnonzero(a[:acima + 536].max(1) > .1)
             if len(ys) and ys[0] < acima - 542:
                 v.append(i)

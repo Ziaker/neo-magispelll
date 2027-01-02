@@ -240,7 +240,10 @@ def fcurvas(act):
 
 
 def carrega(nome):
-    return runpy.run_path(os.path.join(AQUI, "gestos", nome + ".py"), init_globals={"Gesto": Gesto, "np": np, "math": math, "PARADO": PARADO, "C": C, "liso": liso})["G"]
+    base = {"Gesto": Gesto, "np": np, "math": math, "PARADO": PARADO, "C": C, "liso": liso, "FPS": FPS}
+    if nome.startswith("attack"):
+        base.update({k: v for k, v in runpy.run_path(os.path.join(AQUI, "lanca.py"), init_globals=base).items() if not k.startswith("__")})
+    return runpy.run_path(os.path.join(AQUI, "gestos", nome + ".py"), init_globals=base)["G"]
 
 
 def cria(nome, squash=True, vivo=True, extra=None):
@@ -797,12 +800,12 @@ def numero(im, n, x, y, e=2):
 
 
 # quadro final em pixels, 200 por unidade: largura, altura, linha do centro do rosto e tamanho gravado
-QUADROS = {"rosto": (1312, 1280, 640, 100), "lanca": (1312, 1920, 680, 100)}
+QUADROS = {"rosto": (1312, 1280, 640, 100), "lanca": (1312, 1920, 680, 100), "ataque": (1600, 2600, 680, 100)}
 
 
 def enquadra(act):
     sc = bpy.context.scene
-    w, h, acima, pct = QUADROS["lanca" if act["solta"] else "rosto"]
+    w, h, acima, pct = QUADROS["ataque" if act.name.startswith("mv_attack") else "lanca" if act["solta"] else "rosto"]
     cam = sc.camera.data
     cam.sensor_fit, cam.lens, cam.shift_y = "HORIZONTAL", 36 * DIST / (w / C.UNID), (acima - h / 2) / w
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, pct

@@ -44,6 +44,7 @@ def taco(t):
     mx, my, g, comp, w = (f(t) for f in TACO)
     return mx + math.sin(g * RAD) * COMP * comp / 2, my - math.cos(g * RAD) * COMP * comp / 2, g, comp, w     # a base, que e por onde o osso gira
 G.trilha("nariz", 0, DUR, lambda t: taco(t)[:3])
+G.amostra("nariz.y", 0, DUR, liso({0: 0, .08: 0, .14: -.35, .24: -.35, .32: 0, DUR: 0}))      # roda por tras dos olhos
 G.amostra("nariz.sz", 0, DUR, lambda t: taco(t)[3]); G.amostra("nariz.sx", 0, DUR, lambda t: taco(t)[4])
 # ---- as pedras
 CASA = {i: np.array(C.CASA["Carvao%d" % i]) for i in (1, 2, 3, 4)}

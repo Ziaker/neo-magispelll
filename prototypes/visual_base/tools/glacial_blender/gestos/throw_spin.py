@@ -49,7 +49,7 @@ def taco(t):
     u = min((t - LARGA) / (CAI - LARGA), 1)                         # jogado para cima: roda pelo meio e cai no lugar
     fim = 360 * math.floor((a - 300) / 360)
     m = ponto(p, d, COMP * comp / 2 - CABO) * (1 - u) + np.array((0, .22, 0)) * u
-    m += np.array((0, -4 * 1.5 * u * (1 - u), -.2 * math.sin(math.pi * u)))     # por tras dos olhos
+    m += np.array((0, -4 * 1.5 * u * (1 - u), -.42 * min(1, 8 * u * (1 - u))))     # por tras dos olhos
     a, comp = a + (fim - a) * u, comp * (1 - u) + u
     q = m[:2] + np.array((math.sin(a * RAD), -math.cos(a * RAD))) * COMP * comp / 2
     k = math.sin(math.pi * min(max((t - CAI) / .10, 0), 1)) * .10    # assenta
