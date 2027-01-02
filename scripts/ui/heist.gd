@@ -22,6 +22,9 @@ var foe_slot := 0
 var _rim := PackedVector2Array()       ## o contorno rasgado, em volta do meio (x, z). Meia-volta o leva nele mesmo
 var _hub: Vector3                      ## o meio das duas cartas, na mesa
 var _rest: Array[Transform3D] = []     ## as duas, vistas do pedaço
+var _hatch := PackedVector3Array()     ## de dois em dois pontos, no pedaço: a hachura do tampo, só fora dos slots
+var _slots := PackedVector3Array()     ## o tracejado dos dois slots
+var _walls := PackedVector3Array()     ## e, já na mesa, a parede do buraco
 var _riders: Array = []                ## os reforços dos dois slots: a carta e o lugar dela
 
 
@@ -80,6 +83,62 @@ func _tear_line(a: Vector3, z: float) -> void:
 	_rim = half.duplicate()
 	for p in half:
 		_rim.append(-p)
+	_plot()
+
+
+## O que é risco do pedaço e do buraco não muda enquanto ele voa: fica traçado de uma vez.
+func _plot() -> void:
+	var way := Vector2(0.70, 0.71).normalized()
+	var o := way.orthogonal()
+	for i in range(-22, 23):
+		var from := o * i * 0.125 - way * 3.4
+		for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, from + way * 6.8]), _rim):
+			for at in _rest:
+				var c := Vector2(at.origin.x, at.origin.z)
+				if absf(part[0].lerp(part[-1], 0.5).y - c.y) > 1.0:
+					continue
+				var box := PackedVector2Array([c + Vector2(-0.6, -0.8), c + Vector2(0.6, -0.8), c + Vector2(0.6, 0.8), c + Vector2(-0.6, 0.8)])
+				for bit: PackedVector2Array in Geometry2D.clip_polyline_with_polygon(part, box):
+					if bit.size() > 1 and signf(bit[0].lerp(bit[-1], 0.5).y) == signf(c.y):
+						_hatch.append(Vector3(bit[0].x, 0, bit[0].y))
+						_hatch.append(Vector3(bit[-1].x, 0, bit[-1].y))
+	var k: Array[Vector2] = [Vector2(-0.6, -0.8), Vector2(0.6, -0.8), Vector2(0.6, 0.8), Vector2(-0.6, 0.8)]
+	for at in _rest:
+		var c := Vector2(at.origin.x, at.origin.z)
+		for e in 4:
+			var a := c + k[e]
+			var b := c + k[(e + 1) % 4]
+			var count := 5 if e % 2 == 0 else 7
+			for i in count:
+				var p := a.lerp(b, (i + 0.15) / count)
+				var q := a.lerp(b, (i + 0.80) / count)
+				_slots.append(Vector3(p.x, 0, p.y))
+				_slots.append(Vector3(q.x, 0, q.y))
+	var n := _rim.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in n:
+		var a := _rim[i]
+		var b := _rim[(i + 1) % n]
+		var side_ := (b - a).orthogonal()  # a beirada é do fundo quando o buraco está entre ela e quem vê
+		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + side_.normalized() * 0.08, _rim):
+			side_ = -side_
+		var deep := rng.randf_range(0.16, 0.34)
+		if side_.y < -0.01:
+			for j in 2:
+				var p := ground(a.lerp(b, 0.25 + 0.5 * j))
+				_walls.append(p)
+				_walls.append(p + Vector3.DOWN * deep)
+
+
+## Um traço para cada dois pontos.
+func _strokes(pairs: PackedVector3Array, w: float, col: Color, front: float) -> void:
+	var seg := PackedVector3Array()
+	seg.resize(2)
+	for i in range(0, pairs.size(), 2):
+		seg[0] = pairs[i]
+		seg[1] = pairs[i + 1]
+		ribbon(seg, w, col, front)
 
 
 func score() -> Array:
@@ -140,20 +199,7 @@ func hole() -> void:
 	for p in _rim:
 		line.append(ground(p))
 	fill(line, hollow(1.0), 2.0)
-	var n := _rim.size()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	for i in n:
-		var a := _rim[i]
-		var b := _rim[(i + 1) % n]
-		var o := (b - a).orthogonal()  # a beirada é do fundo quando o buraco está entre ela e quem vê
-		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + o.normalized() * 0.08, _rim):
-			o = -o
-		var deep := rng.randf_range(0.16, 0.34)
-		if o.y < -0.01:
-			for k in 2:
-				var p := ground(a.lerp(b, 0.25 + 0.5 * k))
-				ribbon(PackedVector3Array([p, p + Vector3.DOWN * deep]), 3.0, ink(0.0, 0.8), 2.0)
+	_strokes(_walls, 3.0, ink(0.0, 0.8), 2.0)
 	ribbon(line, 13.0, hollow(0.9), 2.0, true)
 	ribbon(line, 7.0, ink(0.25), 2.0, true)
 
@@ -188,46 +234,22 @@ func body(xf: Transform3D) -> void:
 		low.append(xf * Vector3(p.x, -THICK, p.y))
 	fill(low, hollow(1.0), SLAB)
 	ribbon(low, 5.0, ink(0.0, 0.9), SLAB, true)
+	var seg := PackedVector3Array()
+	seg.resize(2)
 	for i in n:  # as paredes, com as lascas
 		var j := (i + 1) % n
-		fill(PackedVector3Array([top[i], top[j], low[j], low[i]]), hollow(1.0), SLAB)
-		ribbon(PackedVector3Array([top[i], low[i]]), 3.4, ink(0.05, 0.9), SLAB)
-		ribbon(PackedVector3Array([top[i].lerp(top[j], 0.5), low[i].lerp(low[j], 0.5).lerp(top[i], 0.35)]), 2.4, ink(0.0, 0.7), SLAB)
+		quad(top[i], top[j], low[j], low[i], hollow(1.0), SLAB)
+		seg[0] = top[i]
+		seg[1] = low[i]
+		ribbon(seg, 3.4, ink(0.05, 0.9), SLAB)
+		seg[0] = top[i].lerp(top[j], 0.5)
+		seg[1] = low[i].lerp(low[j], 0.5).lerp(top[i], 0.35)
+		ribbon(seg, 2.4, ink(0.0, 0.7), SLAB)
 	fill(top, hollow(1.0), SLAB)
-	hatch(xf)
-	for at in _rest:  # os dois slots tracejados
-		slot_mark(xf, Vector2(at.origin.x, at.origin.z))
+	_strokes(xf * _hatch, 2.6, ink(0.0, 0.6), SLAB)
+	_strokes(xf * _slots, 4.2, ink(0.0), SLAB)
 	ribbon(top, 15.0, hollow(0.9), SLAB, true)
 	ribbon(top, 8.5, ink(0.30), SLAB, true)
-
-
-## A hachura do tampo, só fora dos slots.
-func hatch(xf: Transform3D) -> void:
-	var way := Vector2(0.70, 0.71).normalized()
-	var o := way.orthogonal()
-	for i in range(-22, 23):
-		var from := o * i * 0.125 - way * 3.4
-		for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, from + way * 6.8]), _rim):
-			for at in _rest:
-				var c := Vector2(at.origin.x, at.origin.z)
-				if absf(part[0].lerp(part[-1], 0.5).y - c.y) > 1.0:
-					continue
-				var box := PackedVector2Array([c + Vector2(-0.6, -0.8), c + Vector2(0.6, -0.8), c + Vector2(0.6, 0.8), c + Vector2(-0.6, 0.8)])
-				for bit: PackedVector2Array in Geometry2D.clip_polyline_with_polygon(part, box):
-					if bit.size() > 1 and signf(bit[0].lerp(bit[-1], 0.5).y) == signf(c.y):
-						ribbon(PackedVector3Array([xf * Vector3(bit[0].x, 0, bit[0].y), xf * Vector3(bit[-1].x, 0, bit[-1].y)]), 2.6, ink(0.0, 0.6), SLAB)
-
-
-func slot_mark(xf: Transform3D, c: Vector2) -> void:
-	var k: Array[Vector2] = [Vector2(-0.6, -0.8), Vector2(0.6, -0.8), Vector2(0.6, 0.8), Vector2(-0.6, 0.8)]
-	for e in 4:
-		var a := c + k[e]
-		var b := c + k[(e + 1) % 4]
-		var count := 5 if e % 2 == 0 else 7
-		for i in count:
-			var p := a.lerp(b, (i + 0.15) / count)
-			var q := a.lerp(b, (i + 0.80) / count)
-			ribbon(PackedVector3Array([xf * Vector3(p.x, 0, p.y), xf * Vector3(q.x, 0, q.y)]), 4.2, ink(0.0), SLAB)
 
 
 ## As duas cartas andam coladas nele, cada uma ainda na cor do dono: é o giro que as leva para o outro lado.

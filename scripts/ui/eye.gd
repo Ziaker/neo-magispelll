@@ -5,7 +5,6 @@ extends Plate
 const R := 56.0
 
 var awake := false
-var _mesh: ArrayMesh           ## guardada: o desenho so a le no fim do quadro
 
 
 func make() -> Eye:
@@ -19,9 +18,18 @@ func _has_point(p: Vector2) -> bool:
 
 
 func _draw() -> void:
+	draw_circle(size * 0.5, R, Kit.VOID)
+	var key := str(_tick % 3, size, color, awake)
+	if not _sketches.has(key):
+		if _sketches.size() > 30:
+			_sketches.clear()
+		_sketches[key] = _sketch()
+	draw_mesh(_sketches[key], null)
+
+
+func _sketch() -> ArrayMesh:
 	var c := size * 0.5
 	var rng := _rng(int(size.x))
-	draw_circle(c, R, Kit.VOID)
 	_begin()
 	for turn in 2:
 		var loop := PackedVector2Array()
@@ -32,8 +40,7 @@ func _draw() -> void:
 		for i in line.size():
 			line[i] = c + line[i] + Vector2(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9))
 		_stroke(line, Kit.CREAM, 3.6)
-	_mesh = _finish()
-	draw_mesh(_mesh, null)
+	return _finish()
 
 
 func _shape() -> Array:

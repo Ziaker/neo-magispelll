@@ -123,6 +123,8 @@ func tear() -> void:
 ## A presa se abre em cinco tiras, com o desenho dela, que voam e se juntam no Cemitério. Atrás está a nova.
 func molt() -> void:
 	if t < OUT:
+		if t > 0.24 and _bits.size() < 5:  # uma por quadro, escondida, para as cinco não pesarem juntas na hora
+			_bit()
 		return
 	var e := piece("E")
 	var v := piece("V")
@@ -133,10 +135,11 @@ func molt() -> void:
 		fresh.visible = true
 		fresh.tween_param("flash", 0.9, 0.0, 0.20)
 		prey.visible = false
+		while _bits.size() < 5:
+			_bit()
 		for i in 5:
-			var c := Card.new().setup(prey.rank, 0, prey.side)
-			c.param("ink", Kit.hot(prey.side, 0.0))
-			game.add_child(c)
+			var c := _bits[i]
+			c.rank = prey.rank
 			c._face = prey._face
 			c.copied = prey.copied
 			c._printed = prey._printed
@@ -144,7 +147,6 @@ func molt() -> void:
 			var lo := (i - 2.5) * 0.27
 			c.param("cuts", [Vector4(n.x, n.y, lo, 1.0), Vector4(-n.x, -n.y, -lo - 0.27, 1.0), Vector4.ZERO, Vector4.ZERO])
 			c.tween_param("flash", 0.8, 0.0, 0.18)
-			_bits.append(c)
 		rig.shake(0.06, 0.18)
 		fx.burst(mid.origin, wide(330.0, depth(mid.origin)), Kit.hot(side, 0.8), 0.16, false, 13.0, ABOVE - 2.5)
 		motes(mid.origin, 14, 230.0, rig.goal.basis.y, ABOVE)
@@ -170,3 +172,12 @@ func molt() -> void:
 	leap(fresh, mid, game.slot_xf(owner_side, slot, false, true), v[2], 90.0 * sin(PI * clampf(v[2], 0.0, 1.0)), v[5], v[3], 180.0)
 	if v[2] > 0.05:
 		streaks(before.lerp(mid.origin, 0.5), fresh.global_position, 100.0, 6, 13.0, v[2], 34, ABOVE - 3.0)
+
+
+## Mais uma tira, ainda sem o desenho da presa.
+func _bit() -> void:
+	var c := Card.new().setup(prey.rank, 0, prey.side)
+	c.param("ink", Kit.hot(prey.side, 0.0))
+	c.visible = false
+	game.add_child(c)
+	_bits.append(c)

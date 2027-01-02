@@ -106,17 +106,10 @@ static func sketch(c: Control, name: String, at: Vector2, size: float, ink: Colo
 
 static var _joker: ImageTexture
 
-## O gorro do Coringa, tirado da folha das cartas com o vazio transparente.
+## O gorro do Coringa, com o vazio transparente. E um recorte da folha das cartas, igual nas quatro: tools/empacota_gorro.py.
 static func _hat() -> ImageTexture:
 	if _joker == null:
-		var sheet := Kit.ATLAS.get_image()
-		if sheet.is_compressed():
-			sheet.decompress()
-		var part := sheet.get_region(Rect2i(54 % Kit.ATLAS_COLS * 336 + 28, 54 / Kit.ATLAS_COLS * 480 + 42, 280, 334))
-		part.convert(Image.FORMAT_RGBA8)
-		for y in part.get_height():
-			for x in part.get_width():
-				part.set_pixel(x, y, Color(1, 1, 1, clampf(part.get_pixel(x, y).r * 1.15, 0.0, 1.0)))
+		var part: Image = load("res://assets/cards/gorro.tres")
 		part.generate_mipmaps()
 		_joker = ImageTexture.create_from_image(part)
 	return _joker

@@ -25,6 +25,9 @@ var _more := PackedVector2Array()
 var _idx := PackedInt32Array()
 var _done := {}
 var _tick := 0
+var _key: Array = [null]               ## do que o desenho parado na mesa foi feito: veja still()
+var _last: Array = [null]
+var _still := false
 
 
 func _open(main: Node3D, who: int, plan: Dictionary) -> void:
@@ -53,6 +56,7 @@ func _process(delta: float) -> void:
 	_frame()
 	if t >= _plan.fim and not over:
 		over = true
+		_shell.sorting_offset = -0.1  # o que fica na mesa passa por baixo da magia que vier; empatados, quem decide e a sorte
 		finished.emit()
 		if not lingers():
 			set_process(false)
@@ -70,14 +74,29 @@ func _frame() -> void:
 	_cols.clear()
 	_uv.clear()
 	_more.clear()
-	_idx.clear()
+	var was := _idx
+	_idx = PackedInt32Array()
 	if _plan.gesto >= 0.0 and once("gesto", _plan.gesto):
 		gesture()
 	if over:
+		_last = _key
+		_key = [null]
+		_still = false
 		rest()
+		if _still:
+			_idx = was
+			return
 	else:
 		step()
 	_build()
+
+
+## Para quem espera parado na mesa: "now" e tudo de que o desenho depende. Se nada mudou, o do quadro anterior fica e
+## nada se risca de novo; o tremor do giz e do shader.
+func still(now: Array) -> bool:
+	_key = now
+	_still = now == _last
+	return _still
 
 
 func _build() -> void:
@@ -125,9 +144,13 @@ func once(key: String, at: float) -> bool:
 func piece(name: String) -> PackedFloat32Array:
 	var rows: Array = _plan.pecas[name]
 	var f := clampf(t * 60.0, 0.0, rows.size() - 1.001)
+	var at := int(f)
+	var a: Array = rows[at]
+	var b: Array = rows[at + 1]
 	var out := PackedFloat32Array()
+	out.resize(6)
 	for i in 6:
-		out.append(lerpf(rows[int(f)][i], rows[int(f) + 1][i], f - int(f)))
+		out[i] = lerpf(a[i], b[i], f - at)
 	return out
 
 
@@ -168,8 +191,14 @@ func px(p: Vector3) -> Vector2:
 	return rig.to_px(p)
 
 
+## O mesmo que rig.to_px, de um ponto que já está no espaço da câmera.
+func _flat(local: Vector3) -> Vector2:
+	var k := 540.0 / (Rig.HALF * -local.z)
+	return Vector2(540.0 + local.x * k, 960.0 - local.y * k)
+
+
 func depth(p: Vector3) -> float:
-	return -(rig.goal.affine_inverse() * p).z
+	return -(rig.inv * p).z
 
 
 ## Tamanho no mundo que ocupa tantos pixels a essa distância.
@@ -182,17 +211,18 @@ func ribbon(line: PackedVector3Array, w: float, col: Color, front := 3.0, shut :
 	var n := line.size()
 	if n < 2 or w < 0.3 or col.a <= 0.0 or left <= 0.0:
 		return
-	var inv := rig.goal.affine_inverse()
+	var inv := rig.inv
 	var flat := PackedVector2Array()
 	var unit := PackedFloat32Array()
-	for p in line:
-		var local := inv * p
+	flat.resize(n)
+	unit.resize(n)
+	for i in n:
+		var local := inv * line[i]
 		var d := maxf(-local.z, 0.05)
-		flat.append(Vector2(local.x, local.y) / (d * Rig.HALF) * 540.0)
-		unit.append(d * Rig.HALF / 540.0)
-	var clear := Color(col, 0.0)
+		flat[i] = Vector2(local.x, local.y) / (d * Rig.HALF) * 540.0
+		unit[i] = d * Rig.HALF / 540.0
 	var more := _tone(col, front, left)
-	var first := _pts.size()
+	var at := _strip(n, shut, col, more)
 	var run := 0.0
 	var bx := rig.goal.basis.x
 	var by := rig.goal.basis.y
@@ -203,17 +233,54 @@ func ribbon(line: PackedVector3Array, w: float, col: Color, front := 3.0, shut :
 		var half := w * 0.5 * (pow(sin(PI * clampf(float(i) / (n - 1), 0.03, 0.97)), 0.6) if thin else 1.0)
 		if i > 0:
 			run += flat[i].distance_to(flat[i - 1])
-		for d: float in [-half - SOFT, -half, half, half + SOFT]:
-			var o := across * d * unit[i]
-			_pts.append(line[i] + bx * o.x + by * o.y)
-			_uv.append(Vector2(run, d / maxf(half, 1.0)))
-			_more.append(more)
-		_cols.append_array([clear, col, col, clear])
-	for i in n if shut else n - 1:
-		var j := (i + 1) % n
+		var p := line[i]
+		var o := across * (half + SOFT) * unit[i]
+		_pts[at] = p - bx * o.x - by * o.y
+		_pts[at + 3] = p + bx * o.x + by * o.y
+		o = across * half * unit[i]
+		_pts[at + 1] = p - bx * o.x - by * o.y
+		_pts[at + 2] = p + bx * o.x + by * o.y
+		var edge := maxf(half, 1.0)
+		_uv[at] = Vector2(run, -(half + SOFT) / edge)
+		_uv[at + 1] = Vector2(run, -half / edge)
+		_uv[at + 2] = Vector2(run, half / edge)
+		_uv[at + 3] = Vector2(run, (half + SOFT) / edge)
+		at += 4
+
+
+## Abre lugar para uma fita de "n" juntas, com quatro pontos cada, já com a cor e as emendas. Devolve onde ela começa.
+func _strip(n: int, shut: bool, col: Color, more: Vector2) -> int:
+	var clear := Color(col, 0.0)
+	var first := _pts.size()
+	_pts.resize(first + n * 4)
+	_uv.resize(first + n * 4)
+	_cols.resize(first + n * 4)
+	_more.resize(first + n * 4)
+	for i in n:
+		var a := first + i * 4
+		_cols[a] = clear
+		_cols[a + 1] = col
+		_cols[a + 2] = col
+		_cols[a + 3] = clear
+		_more[a] = more
+		_more[a + 1] = more
+		_more[a + 2] = more
+		_more[a + 3] = more
+	var links := n if shut else n - 1
+	var k := _idx.size()
+	_idx.resize(k + links * 18)
+	for i in links:
+		var a := first + i * 4
+		var b := first + (i + 1) % n * 4
 		for q in 3:
-			for v: int in [i * 4 + q, j * 4 + q, i * 4 + q + 1, i * 4 + q + 1, j * 4 + q, j * 4 + q + 1]:
-				_idx.append(first + v)
+			_idx[k] = a + q
+			_idx[k + 1] = b + q
+			_idx[k + 2] = a + q + 1
+			_idx[k + 3] = a + q + 1
+			_idx[k + 4] = b + q
+			_idx[k + 5] = b + q + 1
+			k += 6
+	return first
 
 
 ## Traço de giz: o vazio por baixo, a cor e o miolo claro.
@@ -228,31 +295,57 @@ func chalk(line: PackedVector3Array, w: float, front := 3.0, shut := false, thin
 func blade(a: Vector3, b: Vector3, w: float, col: Color, front := 3.0) -> void:
 	if w < 0.3 or col.a <= 0.0:
 		return
-	var n := (px(b) - px(a)).normalized().orthogonal()
-	var o := (rig.goal.basis.x * n.x - rig.goal.basis.y * n.y) * wide(w * 0.5 + SOFT, depth(a))
-	var first := _pts.size()
+	var inv := rig.inv
+	var from := inv * a
+	var n := (_flat(inv * b) - _flat(from)).normalized().orthogonal()
+	var o := (rig.goal.basis.x * n.x - rig.goal.basis.y * n.y) * wide(w * 0.5 + SOFT, -from.z)
 	var mid := a.lerp(b, 0.22)
-	for p: Vector3 in [a, mid + o, b, mid - o]:
-		_pts.append(p)
-		_cols.append(col)
-		_uv.append(Vector2.ZERO)
-		_more.append(_tone(col, front, 1.0))
-	_idx.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+	quad(a, mid + o, b, mid - o, col, front)
+
+
+## Quatro cantos em volta, num plano só e sem reentrância: dispensa o recorte que fill faz.
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, front := 3.0) -> void:
+	var first := _pts.size()
+	var more := _tone(col, front, 1.0)
+	_pts.append(a)
+	_pts.append(b)
+	_pts.append(c)
+	_pts.append(d)
+	_cols.append(col)
+	_cols.append(col)
+	_cols.append(col)
+	_cols.append(col)
+	_uv.append(Vector2.ZERO)
+	_uv.append(Vector2.ZERO)
+	_uv.append(Vector2.ZERO)
+	_uv.append(Vector2.ZERO)
+	_more.append(more)
+	_more.append(more)
+	_more.append(more)
+	_more.append(more)
+	_idx.append(first)
+	_idx.append(first + 1)
+	_idx.append(first + 2)
+	_idx.append(first)
+	_idx.append(first + 2)
+	_idx.append(first + 3)
 
 
 func fill(poly: PackedVector3Array, col: Color, front := 3.0) -> void:
+	var inv := rig.inv
 	var flat := PackedVector2Array()
 	for p in poly:
-		flat.append(px(p))
-	var first := _pts.size()
+		flat.append(_flat(inv * p))
 	var tris := Geometry2D.triangulate_polygon(flat)
 	if tris.is_empty():
 		return
-	for p in poly:
-		_pts.append(p)
+	var first := _pts.size()
+	var more := _tone(col, front, 1.0)
+	_pts.append_array(poly)
+	for i in poly.size():
 		_cols.append(col)
 		_uv.append(Vector2.ZERO)
-		_more.append(_tone(col, front, 1.0))
+		_more.append(more)
 	for v in tris:
 		_idx.append(first + v)
 

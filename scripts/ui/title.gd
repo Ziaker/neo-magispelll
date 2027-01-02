@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal chosen(which: int)        ## 0 = Novo Jogo, 1 = Partida Rapida
 
+const Quadros := preload("res://scripts/ui/quadros.gd")
 const WORD := "MAGISPE"
 const HAND := preload("res://assets/fonts/Giz.ttf")  ## o nome e sempre a giz, qualquer que seja a fonte equipada
 const FACES := 67                ## lugar das duas cartas na folha; as duas em ingles vem logo depois
@@ -84,16 +85,23 @@ class Chalk extends Control:
 			draw_circle(line[k], w * 0.5, _ink, true, -1.0, true)
 
 
-## "who" fixa o oponente nos roteiros de teste; 0 = sorteia entre todos os que existem.
-func setup(main: Node3D, who := 0) -> Title:
+## Quem aparece no titulo. "who" o fixa nos roteiros de teste; 0 = sorteia entre todos os que existem.
+static func lot(me: int, who := 0) -> int:
+	return who % Kit.HEROES.size() if who > 0 else range(Kit.HEROES.size()).filter(func(i: int) -> bool: return i != me).pick_random()
+
+
+## "real" = quem voce vai enfrentar, quando a mesa ja foi montada com o sorteado; negativo = quem esta nela, e o sorteio e aqui.
+func setup(main: Node3D, who := 0, real := -1) -> Title:
 	game = main
 	layer = 2
-	_foe = game.foe
-	game.meet(who % Kit.HEROES.size() if who > 0 else range(Kit.HEROES.size()).filter(func(i: int) -> bool: return i != game.me).pick_random())
+	_foe = game.foe if real < 0 else real
+	if real < 0:
+		game.meet(lot(game.me, who))
 	return self
 
 
 func _ready() -> void:
+	Quadros.request(Quadros.FILM)  # a tela de escolha vai precisar do Mago
 	game.ui.visible = false
 	game.arena.visible = false
 	for c: Card in get_tree().get_nodes_in_group("cards"):

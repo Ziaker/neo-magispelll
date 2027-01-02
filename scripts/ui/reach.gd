@@ -23,11 +23,19 @@ func setup(main: Node3D) -> Reach:
 
 ## Quem pode ser mirado agora.
 func targets() -> Array:
-	var out: Array = game._lit.keys() + game.casting._lit.keys()
+	var out: Array = []
+	for c: Variant in game._lit:
+		if is_instance_valid(c) and not game._held.has(c):
+			out.append(c)
+	for c: Variant in game.casting._lit:
+		if is_instance_valid(c) and not game._held.has(c):
+			out.append(c)
 	var jack: Card = game.dragging if game.dragging != null and game.drag_pos.distance_to(game.press_pos) > 24.0 else game.selected
 	if game._casts(jack) and game._spell == null:   # o J do Mago mira a mao inteira dele
-		out.append_array(game.foe_hand)
-	return out.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not game._held.has(c))
+		for c: Card in game.foe_hand:
+			if is_instance_valid(c) and not game._held.has(c):
+				out.append(c)
+	return out
 
 
 func near(c: Card) -> float:
@@ -36,6 +44,10 @@ func near(c: Card) -> float:
 
 
 func step(delta: float) -> void:
+	if _near.is_empty() and _lit_here.is_empty() and _dark == 0.0 and fan == 0.0 and game._lit.is_empty() and game.casting._lit.is_empty():
+		var jack: Card = game.dragging if game.dragging != null and game.drag_pos.distance_to(game.press_pos) > 24.0 else game.selected
+		if game._spell != null or not game._casts(jack):
+			return
 	var now := targets()
 	for c: Card in now:
 		if not _near.has(c):
@@ -49,7 +61,12 @@ func step(delta: float) -> void:
 			c.param("glow", 0.5 * near(c))
 			if not c in now and near(c) == 0.0:
 				_lit_here.erase(c)
-	fan = move_toward(fan, 1.0 if now.any(func(c: Card) -> bool: return c in game.foe_hand) else 0.0, delta / TIME)
+	var any_foe := false
+	for c: Variant in now:
+		if c in game.foe_hand:
+			any_foe = true
+			break
+	fan = move_toward(fan, 1.0 if any_foe else 0.0, delta / TIME)
 	for c: Variant in _near.keys():
 		if not is_instance_valid(c):
 			_near.erase(c)

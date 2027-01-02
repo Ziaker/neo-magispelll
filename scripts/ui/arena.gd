@@ -21,6 +21,9 @@ const WAVE_SPEED := 10.5
 const WAVE_START := 1.0          ## raio em que a onda nasce, na borda da carta que bateu
 const UNDER := 0.6               ## mais perto que isso da batida, a carta esta debaixo de quem bateu
 const WIPE_HEAL := 0.45          ## segundos para o giz voltar
+const FLASH := 0.9               ## depois disto, o clarao do golpe ja nao muda cor nenhuma
+
+static var _shapes := {}         ## tamanho da mesa -> [a malha inteira, a quebrada]: recomecar a partida nao as refaz
 
 var _mat: ShaderMaterial
 var _piles: Array[ShaderMaterial] = []
@@ -35,6 +38,9 @@ var _waves := PackedVector4Array()
 var _wave_pace := PackedFloat32Array()
 var _next_wave := 0
 var _hit_time := 99.0
+var _wiping := true              ## ha giz apagado, ou o material ainda nao recebeu as listas
+var _waving := true              ## o mesmo, para as ondas
+var _busy := false               ## o que o material sabe
 
 
 func _ready() -> void:
@@ -45,8 +51,11 @@ func _ready() -> void:
 	_wave_pace.resize(WAVES)
 	_mat = Kit.material("table", {"ink_near": Kit.PRIMARY[0], "ink_far": Kit.PRIMARY[1], "paper": Kit.VOID,
 		"half_size": HALF, "slot_x": SLOT_X, "row_z": ROW_Z, "mark": _marks})
-	_whole.mesh = Shapes.table_top(HALF, 20, 30, THICK)
-	_broken.mesh = Shapes.table_broken(HALF, THICK)
+	_mat.render_priority = 10  # depois das cartas: o que elas tapam nao precisa ser pintado
+	if not _shapes.has(HALF):
+		_shapes[HALF] = [Shapes.table_top(HALF, 20, 30, THICK), Shapes.table_broken(HALF, THICK)]
+	_whole.mesh = _shapes[HALF][0]
+	_broken.mesh = _shapes[HALF][1]
 	_broken.custom_aabb = AABB(Vector3(-6, -3, -7), Vector3(12, 10, 14))
 	for mi in [_whole, _broken]:
 		mi.material_override = _mat
@@ -193,8 +202,17 @@ func _settle() -> void:
 	if not is_inside_tree():
 		return   # a cena esta recomecando
 	var moving := false
+	var alive := false
 	for w in _waves:
 		moving = moving or w.w > 0.001
+		alive = alive or w.w > 0.0
+	var busy := moving or (_broken.visible and _hit_time < FLASH) or _marks.has(1.0)
+	if busy != _busy:
+		_busy = busy
+		_mat.set_shader_parameter("busy", busy)
+	if not alive and not _waving:
+		return  # parada desde o quadro anterior: as cartas ja pousaram
+	_waving = alive
 	var cards := get_tree().get_nodes_in_group("field")
 	var high := {}
 	if moving:
@@ -203,7 +221,6 @@ func _settle() -> void:
 	for c: Card in cards:
 		c.lift = high.get(c.spot, 0.0)
 	_mat.set_shader_parameter("wave", _waves)
-	_mat.set_shader_parameter("busy", moving or _broken.visible or _marks.has(1.0))
 
 
 # --------------------------------------------------------------- estrago
@@ -229,8 +246,11 @@ func smash(power: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var wiping := _wiping
+	_wiping = false
 	for i in WIPES:
 		if _wipe_data[i].y > 0.0:
+			wiping = true  # tambem no quadro em que ele chega a zero
 			_wipe_hold[i] -= delta
 			if _wipe_hold[i] <= 0.0:
 				_wipe_data[i] = Vector2(_wipe_data[i].x, maxf(0.0, _wipe_data[i].y - delta / WIPE_HEAL))
@@ -240,8 +260,9 @@ func _process(delta: float) -> void:
 			w.z += delta * WAVE_SPEED * _wave_pace[i]
 			w.w = 0.0 if w.z > 8.0 else w.w * exp(-delta * 2.6 * _wave_pace[i])
 			_waves[i] = w
-	_mat.set_shader_parameter("wipe_line", _wipe_line)
-	_mat.set_shader_parameter("wipe_data", _wipe_data)
+	if wiping:
+		_mat.set_shader_parameter("wipe_line", _wipe_line)
+		_mat.set_shader_parameter("wipe_data", _wipe_data)
 	if _broken.visible:
 		_hit_time += delta
 		_mat.set_shader_parameter("hit_time", _hit_time)

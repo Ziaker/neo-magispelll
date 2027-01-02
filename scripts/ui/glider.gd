@@ -10,6 +10,7 @@ static var _panels: Array = []         ## cada pedaço da folha: os cantos dela,
 
 var _routes := {}
 var _was := {}
+var _folds := {}                       ## carta -> as três dobras como a folha dela está agora
 
 
 func kind() -> int:
@@ -33,10 +34,14 @@ func one(i: int, c: Card, u: float) -> void:
 	var p := piece_at("P", u)
 	if once("folha%d" % i, gap * i + 0.16):
 		sheet(c, ArrayMesh.new())
+		_folds.erase(c)
 	if u >= 0.16:
 		var d := piece_at("D", u)
 		var left := 1.0 - clampf(p[2], 0.0, 1.0)
-		folded(_sheets[c].mesh, d[0] * minf(left * 2.0, 1.0), d[1] * minf(left * 1.5, 1.0), d[2] * left)
+		var now: Array = [d[0] * minf(left * 2.0, 1.0), d[1] * minf(left * 1.5, 1.0), d[2] * left]
+		if _folds.get(c) != now:  # aberta no voo ela não muda: só se refaz enquanto se dobra
+			_folds[c] = now
+			folded(_sheets[c].mesh, now[0], now[1], now[2])
 		c.param("crease", smoothstep(0.0, 0.25, d[0]) * smoothstep(0.0, 0.3, left))
 	if once("dobra%d" % i, gap * i + 0.25):
 		fx.sfx("card-flip", 1.0, 0.0)

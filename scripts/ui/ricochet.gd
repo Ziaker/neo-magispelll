@@ -110,7 +110,11 @@ func _open_slot() -> bool:
 func rest() -> void:
 	if _gone > 0.0 or not _open_slot():
 		_gone += get_process_delta_time()
-	ticket(parked(), 1.0, piece("N")[3], 1.6, 1.0 - _gone / LEAVE)
+	var left := 1.0 - _gone / LEAVE
+	var at := parked()
+	var n := piece("N")
+	if not still([_tick % 3, rig.goal, piece("V"), n, at, left]):
+		ticket(at, 1.0, n[3], 1.6, left)
 	if _gone >= LEAVE:
 		set_process(false)
 		queue_free()

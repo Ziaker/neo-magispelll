@@ -38,6 +38,11 @@ void fragment() {
 	vec3 col = mix(paper.rgb, mix(ink.rgb, vec3(1.0), flash), mark);
 	float whole = cut_a.w > 0.0 ? step(0.0, dot(place, cut_a.xy) - cut_a.z) : 1.0;
 	ALBEDO = mix(col, col * 0.30, dim);
-	ALPHA = max(mark, step(0.3, t.b)) * whole * step(vnoise(UV * 6.0 + 3.0), reveal * 1.01 - 0.005) * step(burn, vnoise(UV * 5.0) + 0.001);
+	float left = 1.0;
+	if (reveal < 1.0)
+		left = step(vnoise(UV * 6.0 + 3.0), reveal * 1.01 - 0.005);
+	if (burn > 0.0)
+		left *= step(burn, vnoise(UV * 5.0) + 0.001);
+	ALPHA = max(mark, step(0.3, t.b)) * whole * left;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

@@ -95,6 +95,7 @@ func rest() -> void:
 	if _gone > 0.0 or not _holds():
 		_gone += get_process_delta_time()
 	if amount == 0 or not card.is_visible_in_tree():
+		still([])
 		return
 	var left := clampf(1.0 - _gone / LEAVE, 0.0, 1.0)
 	var xf := card.body.global_transform
@@ -106,6 +107,8 @@ func rest() -> void:
 		_under = not card in game.field[card.side]
 	# no golpe a do reforco fica rente a ele, para passar junto por tras da principal
 	var front := ABOVE if busy else card.front + (0.1 if _under and not card.is_in_group("field") else 0.5)
+	if still([xf, rig.goal, near, front, _fight, left, pop, amount, _spots.size(), card.side, covered()]):
+		return
 	var far := lerpf(1.45 if card.side == 1 else 1.0, 0.78, _fight)  # o campo de la aparece menor: o que se le nele e maior
 	var thick := big / wide(1.0, depth(xf.origin)) / _ref
 	for i in _spots.size():

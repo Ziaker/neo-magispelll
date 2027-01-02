@@ -12,6 +12,7 @@ const COLS := 4
 const WIDE := 212.0               ## largura da carta aberta, em pixels
 const SHIFT := 0.55                ## quanto dura a troca de ordem
 const PEEK := Vector2(-8, 9)      ## quanto cada carta de baixo aparece
+const GROWN := 0.22               ## quanto o selo leva para estalar
 
 var game: Node3D
 var rig: Rig
@@ -38,6 +39,7 @@ var spot: Array[int] = []         ## pilha -> lugar dela na ordem de agora
 var was_spot: Array[int] = []     ## e o lugar de onde ela vem
 var turned := 1.0                 ## 0 = acabou de trocar a ordem, 1 = todas no lugar
 var board := Control.new()
+var _posed := []                  ## o que as poses de agora levaram em conta
 var _engine: MatchEngine
 
 
@@ -157,11 +159,19 @@ func _process(delta: float) -> void:
 	turned = minf(turned + delta / SHIFT, 1.0)
 	for n: CanvasItem in [title, none, close, order]:
 		n.modulate.a = seen
-	board.queue_redraw()
-	for i in cards.size():
-		_pose(i)
+	var from := rig.unproject_position(Arena.GRAVE)
+	var now := [u, at, turned, vs, from, rig.here, cards.size(), Kit.FONT]
+	var moved := now != _posed
+	if moved:
+		_posed = now
+		for i in cards.size():
+			_pose(i, from)
 	for k in stacks.size():
+		var was := minf(_ready_at[k], GROWN)
 		_ready_at[k] = _ready_at[k] + delta if _landed(k) and turned >= 1.0 else 0.0
+		moved = moved or was != minf(_ready_at[k], GROWN)
+	if moved:
+		board.queue_redraw()
 	if u <= 0.0:
 		_closed()
 
@@ -254,6 +264,7 @@ func _closed() -> void:
 	stacks.clear()
 	place.clear()
 	_ready_at.clear()
+	_posed.clear()
 	held = false
 	catcher.visible = false
 	_cover(false)
@@ -292,14 +303,13 @@ func _landed(k: int) -> bool:
 	return open and _gone(stacks[k][-1]) >= 1.0
 
 
-func _pose(i: int) -> void:
+func _pose(i: int, from: Vector2) -> void:
 	var c := cards[i]
 	var k: int = place[c][0]
 	var under: int = place[c][1]
 	var px := _home(k) + PEEK * minf(under, 3)
 	var deep := DEPTH + k * 0.002 + under * 0.0004
 	var e := _gone(c)
-	var from := rig.unproject_position(Arena.GRAVE)
 	var way_px := from.lerp(px, e) + Vector2(0, -170.0 * sin(PI * e))
 	var size := lerpf(118.0, WIDE, e) * 2.0 * Rig.HALF * deep / 1080.0
 	var spin := Basis.from_euler(Vector3(-0.10, 0, 0.022 * sin(k * 2.3)) * e + Vector3(-0.8 * (1.0 - e), 0, (1.0 - e) * 0.4))
@@ -314,7 +324,7 @@ func _draw_board() -> void:
 		var n: int = stacks[k].size()
 		if n < 2 or _ready_at[k] <= 0.0:
 			continue
-		var grow := minf(_ready_at[k] / 0.22, 1.0)
+		var grow := minf(_ready_at[k] / GROWN, 1.0)
 		grow = grow * (1.0 + 0.35 * sin(PI * grow))
 		var c := _home(k) + Vector2(WIDE * 0.5 - 14.0, -WIDE * 0.5 * Card.H + 16.0)
 		board.draw_set_transform(c, 0.0, Vector2.ONE * grow)

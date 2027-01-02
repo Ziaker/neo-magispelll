@@ -57,7 +57,6 @@ class TurnPlate extends Plate:
 	const SIGN := 92.0
 	var game: Node3D
 	var plain := false              ## com a pausa aberta ela so diz o turno
-	var _mesh: ArrayMesh            ## guardada: o desenho so vale enquanto ela existe
 
 	func ready_now() -> bool:
 		return not game._fighting and game.phase != game.Phase.BUSY
@@ -74,9 +73,13 @@ class TurnPlate extends Plate:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Kit.VOID, paper))
 		var hatched := button
 		button = button and not plain
-		_mesh = _sketch()
+		var key := str(_tick % 3, size, color, enabled, chosen, button)
+		if not _sketches.has(key):
+			if _sketches.size() > 30:
+				_sketches.clear()
+			_sketches[key] = _sketch()
 		button = hatched
-		draw_mesh(_mesh, null)
+		draw_mesh(_sketches[key], null)
 		var a: float = 0.0 if plain else game.b_glossary.modulate.a
 		var fs := int(font_size * minf(1.0, (size.x - SIGN - rim) / maxf(_width(text, font_size), 1.0)))
 		_text(text, Vector2((size.x - SIGN * a - _width(text, fs)) * 0.5, size.y * 0.5), fs, Kit.CREAM)   # sem o sinal, o texto vai para o meio
@@ -153,7 +156,7 @@ func _hold() -> void:
 	get_tree().paused = true
 	Engine.time_scale = STILL
 	for n: Node in game.ui.get_children() + game.find_children("*", "CanvasLayer", true, false):
-		if n != game.ui and n != _layer and not n is Demo and not n in [game.panels[0], game.panels[1], game.l_phase, game.b_ready] and n.visible:
+		if n != game.ui and n != _layer and not Kit.is_demo(n) and not n in [game.panels[0], game.panels[1], game.l_phase, game.b_ready] and n.visible:
 			_was[n] = true
 			n.visible = false
 	for n: Node3D in [game.keywords._shade, game.keywords._open]:   # a carta que estava sendo lida taparia as barras
@@ -193,12 +196,23 @@ func _free_game() -> void:
 func _show(on: bool) -> void:
 	for p in pieces:
 		p.visible = on
+	for v in _sheets:  # com a pausa fechada as folhas quase nao ocupam memoria
+		var px: Vector2i = v.get_meta("px")
+		v.size = px if on else Vector2i(2, 2)
+		v.msaa_2d = Viewport.MSAA_4X if on else Viewport.MSAA_DISABLED
+	if on:  # as texturas delas acabam de ser refeitas: os materiais pegam as novas
+		for p in pieces:
+			if p.material_override is ShaderMaterial:
+				p.material_override.set_shader_parameter("face", p.material_override.get_shader_parameter("face"))
+			else:
+				p.material_override.albedo_texture = p.material_override.albedo_texture
 	_paint_sheets(on)
 
 
+## Cada folha se desenha uma vez e fica: quem muda o desenho pede outra.
 func _paint_sheets(on: bool) -> void:
 	for v in _sheets:
-		v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		v.render_target_update_mode = SubViewport.UPDATE_ONCE if on else SubViewport.UPDATE_DISABLED
 
 
 ## A cor e a fonte de agora: o personagem e escolhido depois de a pausa existir.
@@ -245,9 +259,14 @@ func _process(_delta: float) -> void:
 	now += step
 	_pose_setup(step)
 	u = clampf(u + step / (0.95 if open else -0.70), 0.0, 1.0)
-	for a in _art:
+	var beat := int(now * 7.0)
+	for i in _art.size():  # o giz so muda 7 vezes por segundo, ou enquanto o toque brilha
+		var a := _art[i]
 		a.hit = maxf(0.0, a.hit - step / 0.9)
-		a.live(now)
+		if beat != a._tick or a.hit > 0.0:
+			a.live((beat + 0.5) / 7.0)
+			if reading == null:
+				_sheets[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 	for p in pieces:
 		if p.material_override is ShaderMaterial:
 			p.material_override.set_shader_parameter("now", now)
@@ -331,6 +350,7 @@ func _ask(i: int) -> void:
 		q.asking = k == i
 		q.text = SURE if k == i else WORDS[k]
 		q.queue_redraw()
+		_sheets[_art.find(q)].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # ------------------------------------------------------------------ as opcoes, por cima da pausa
@@ -436,10 +456,10 @@ func _pose_setup(step: float) -> void:
 ## Uma folha desenhada fora da tela, que veste a frente de uma peca.
 func _sheet(px: Vector2, drawing: PauseSign, clear := false) -> Texture2D:
 	var v := SubViewport.new()
-	v.size = px
+	v.set_meta("px", Vector2i(px))  # o tamanho e o alisamento dela so valem com a pausa aberta: _show
+	v.size = Vector2i(2, 2)
 	v.disable_3d = true
 	v.transparent_bg = clear
-	v.msaa_2d = Viewport.MSAA_4X
 	add_child(v)
 	if not clear:
 		var paper := ColorRect.new()

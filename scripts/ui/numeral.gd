@@ -33,6 +33,7 @@ var _shut: Array[bool] = []             ## as que saem de costas, porque voce ai
 var _hand := 1.0               ## distancia da mao ate a camera
 var _trail: Array[Ribbon] = []
 var _clock := 0.0
+var _sent := [-1.0, -1.0]      ## k e hit que o botao ja mostra
 var _watch := {}               ## quem o Motion Lens acompanha agora: nome -> carta
 var _leaping := false
 var tune: Tune                 ## os sons proprios da Magia Numeral de quem ativa
@@ -91,6 +92,9 @@ func _process(delta: float) -> void:
 	for c in nines:
 		if is_instance_valid(c) and not _leaping:
 			c.param("pale", 1.0 if busy else k)
+	if _sent == [k, hit]:
+		return
+	_sent = [k, hit]
 	_mat.set_shader_parameter("drawn", k)
 	_mat.set_shader_parameter("hit", hit)
 	slab.visible = k > 0.0

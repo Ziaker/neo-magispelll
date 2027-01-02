@@ -20,11 +20,10 @@ const CATS := [["Lançamento", false, [["Rasante", 55], ["Giro", 56], ["Cometa",
 	["Som", false, []]]
 enum {THROW, LANDING, NUMERAL, FONT, STRIKE, SPELL, TOSS, USES, SOUND}
 const OWN := {THROW: 0, LANDING: 1, STRIKE: 2, SPELL: 3, TOSS: 4, USES: 5}  ## lugar em game.gear do que e de cada personagem
-const STRIKES := preload("res://assets/cards/golpes.png")  ## os desenhos dos golpes, na ordem de Strikes.TITLE
-const SPELLS := preload("res://assets/cards/magias.png")   ## e os das magias: os de Swap.OWN, um personagem depois do outro
-const TOSSES := preload("res://assets/cards/descartes.png")  ## e os dos descartes, na ordem de CATS
-const COUNTS := preload("res://assets/cards/contagem.png")  ## e os da contagem do Coringa, na ordem de Uses
-const ENGLISH := "res://assets/cards/%s_en.png"             ## as mesmas folhas com o nome em ingles: tools/ingles/folhas.py
+## As folhas de desenhos proprias, em assets/cards: os golpes, na ordem de Strikes.TITLE; as magias, as de Swap.OWN, um personagem
+## depois do outro; os descartes, na ordem de CATS; e a contagem do Coringa, na ordem de Uses. So existem com esta tela aberta.
+const SHEETS := {STRIKE: "golpes", SPELL: "magias", TOSS: "descartes", USES: "contagem"}
+const LAUNCHES := "lancamentos"   ## em ingles as outras abas tambem tem folha: tools/ingles/folhas.py
 const FIRST := 55                ## a primeira opcao da folha de cartas; em ingles elas tem fileira propria
 const RAGES := ["Cisão", "Rugido"]   ## o Monstro da Besta divide a aba Magia com o Q dela: um de cada fica equipado
 const RAGE := 6                       ## o lugar dele em game.gear
@@ -66,6 +65,9 @@ var _kind := 0                        ## na aba Som, a magia da ultima escolha
 var _spin: Tween
 var _grab := Vector2.INF
 var _from := 0.0
+var _rows := {}                       ## nome -> folha ja carregada
+var _asked := {}                      ## caminho das que ainda se carregam por tras
+var _rimmed := []                     ## o que o aro mostrava quando foi desenhado
 
 
 class Word extends Control:
@@ -73,9 +75,13 @@ class Word extends Control:
 	var fs := 40
 	var ink := Kit.CREAM
 	var room := INF              ## a letra encolhe para caber nesta largura
+	var _drawn := []
 
 	func _process(_delta: float) -> void:
-		queue_redraw()
+		var key := [text, fs, ink, room, Kit.FONT, Lang.now()]
+		if key != _drawn:
+			_drawn = key
+			queue_redraw()
 
 	func _draw() -> void:
 		var said := Lang.say(text)
@@ -178,6 +184,10 @@ func setup(main: Node3D, leaves := "Jogar") -> Gear:
 
 
 func _ready() -> void:
+	for name: String in SHEETS.values() + ([LAUNCHES] if Lang.now() == 1 else []):
+		var path := "res://assets/cards/%s.png" % _named(name)
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_asked[path] = true
 	game.ui.visible = false
 	game.stand.visible = false
 	game.pointer_down = false
@@ -234,7 +244,28 @@ func _place() -> void:
 
 
 func _process(_delta: float) -> void:
-	_rim.queue_redraw()
+	var key := [floorf(game._time * 7.0), turn, ink(cat)]
+	if key != _rimmed:
+		_rimmed = key
+		_rim.queue_redraw()
+
+
+func _exit_tree() -> void:
+	for path: String in _asked:  # o que se pediu e ninguem usou precisa ser recolhido
+		ResourceLoader.load_threaded_get(path)
+	_asked.clear()
+
+
+static func _named(sheet: String) -> String:
+	return sheet + "_en" if Lang.now() == 1 else sheet
+
+
+func _row(sheet: String) -> Texture2D:
+	var name := _named(sheet)
+	if not _rows.has(name):
+		var path := "res://assets/cards/%s.png" % name
+		_rows[name] = ResourceLoader.load_threaded_get(path) if _asked.erase(path) else load(path)
+	return _rows[name]
 
 
 func _plate(on: Control, t: String, rect: Rect2, fs: int, col: Color) -> Plate:
@@ -351,12 +382,11 @@ func open(c: int, anim := true) -> void:
 		t.queue_free()
 	tiles.clear()
 	var all := choices(c)
-	var own := {STRIKE: STRIKES, SPELL: SPELLS, TOSS: TOSSES, USES: COUNTS}
-	var sheet: Texture2D = own.get(c)
-	if Lang.now() == 1:
-		sheet = load(ENGLISH % {STRIKE: "golpes", SPELL: "magias", TOSS: "descartes", USES: "contagem"}.get(c, "lancamentos"))
+	var sheet: Texture2D = null
+	if c in SHEETS or Lang.now() == 1:
+		sheet = _row(SHEETS.get(c, LAUNCHES))
 	for i in all.size():
-		var t: Tile = Note.new().scribe(Tune.KINDS[all[i][1]], all[i][0], SIDE, ink(c), on(c, i)) if c == SOUND else Tile.new().make(all[i][1] - (FIRST if sheet != null and not c in own else 0), SIDE, ink(c), on(c, i), sheet)
+		var t: Tile = Note.new().scribe(Tune.KINDS[all[i][1]], all[i][0], SIDE, ink(c), on(c, i)) if c == SOUND else Tile.new().make(all[i][1] - (FIRST if sheet != null and not c in SHEETS else 0), SIDE, ink(c), on(c, i), sheet)
 		_low.add_child(t)
 		tiles.append(t)
 	_tell()
@@ -376,6 +406,9 @@ func _tell() -> void:
 		var all := choices(c)
 		tabs[c].enabled = not all.is_empty()
 		_worn[c].text = all[worn(c)][0] if tabs[c].enabled else ""
+		for it: Control in [tabs[c], _tab_names[c], _worn[c]]:  # buscar a folha pode ter desenhado tudo antes de escrito
+			it.queue_redraw()
+	_rim.queue_redraw()
 
 
 func _roll(to: float, time: float, trans := Tween.TRANS_BACK) -> void:

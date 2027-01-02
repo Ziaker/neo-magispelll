@@ -42,6 +42,9 @@ var _said := 0.0
 var _slide := 0.0
 var _now := 0.0
 var _beat := 0
+var _geared := -1                 ## o tremor com que a engrenagem foi desenhada
+var _painted := []                ## e tudo o que o painel mostrava quando foi desenhado
+var _spoke := false
 var _heard := -1.0                ## o ultimo volume que tocou
 
 
@@ -73,6 +76,8 @@ func _ready() -> void:
 		for row: Array in s["rows"]:
 			var l := SettingsRow.new().make(row, value(row[0]), Kit.ACCENT[0])
 			l.chosen.connect(_on_chosen)
+			if l.gauge != null:
+				l.gauge.released.connect(func() -> void: Prefs.save())
 			_panel.add_child(l)
 			list.append(l)
 		rows.append(list)
@@ -159,7 +164,8 @@ func _on_chosen(key: String, v: Variant) -> void:
 		if absf(float(v) - _heard) > 0.12:
 			_heard = v
 			game.fx.sfx("ui-wheel-tick")
-	_arrange()
+	if key in ["language", "font"]:  # so estas mudam a largura das palavras
+		_arrange()
 	_shown(key)
 
 
@@ -246,16 +252,32 @@ func _process(delta: float) -> void:
 	_page.modulate.a = smoothstep(0.25, 1.0, seen)
 	gear.visible = seen < 1.0
 	gear.modulate.a = (1.0 - smoothstep(0.0, 1.0, seen)) * title.ready_for_gear()
-	gear.queue_redraw()
+	if _beat % 3 != _geared:
+		_geared = _beat % 3
+		gear.queue_redraw()
 	if seen <= 0.0 and was <= 0.0:
 		return
 	var e := smoothstep(0.0, 1.0, seen)
 	game.rig.here = game.rig.goal * Transform3D(Basis(Vector3.RIGHT, -atan(LIFT * e / 540.0 * Rig.HALF)), Vector3.ZERO)
 	_panel.position.y = stage + 500.0 * (1.0 - e)
 	_slide = lerpf(_slide, section, 1.0 - exp(-14.0 * delta))
+	if absf(_slide - section) < 0.0001:
+		_slide = section
 	_said = maxf(0.0, _said - delta / 0.9)
-	_panel.queue_redraw()
-	_talk.queue_redraw()
+	var now_ := [_beat % 3, _slide, section, vs, stage, _panel.size, Kit.ACCENT[0], Kit.ACCENT[1], Kit.FONT, Lang.now()]
+	if now_ != _painted:
+		_painted = now_
+		_panel.queue_redraw()
+	if _said > 0.0 or _spoke:  # mais uma vez ao acabar, para apagar
+		_spoke = _said > 0.0
+		_talk.queue_redraw()
+
+
+## O volume arrastado ainda pode estar fora do arquivo quando o jogo sai da frente ou a cena troca.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE:
+			Prefs.save()
 
 
 static func _pressed(e: InputEvent) -> bool:

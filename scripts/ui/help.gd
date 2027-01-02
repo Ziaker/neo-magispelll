@@ -33,6 +33,7 @@ var _voice := AudioStreamPlayer.new()
 var _hid: Array[Node] = []        ## o que se escondeu, para devolver igual
 var _speed := 1.0
 var _quits := true
+var _painted := []                ## o que a folha mostrava quando foi desenhada
 
 
 func setup(main: Node3D) -> Help:
@@ -157,7 +158,7 @@ func _enter() -> void:
 	get_tree().quit_on_go_back = false
 	await _dim(1.0)
 	for n: Node in game.find_children("*", "CanvasLayer", true, false):
-		if n != _layer and not n is Demo and n.visible:
+		if n != _layer and not Kit.is_demo(n) and n.visible:
 			_hid.append(n)
 			n.visible = false
 	rig.make_current()
@@ -219,7 +220,11 @@ func _process(delta: float) -> void:
 		scroll = lerpf(scroll, clampf(scroll, 0.0, last()), 1.0 - exp(-14.0 * delta))
 	live(delta)
 	tick = int(now * 7.0)
-	page.queue_redraw()
+	var own: Variant = looks()
+	var key := [tick % 3, seen, vs, Lang.now(), Kit.FONT, field != null and field.has_focus(), own]
+	if own == null or key != _painted:
+		_painted = key
+		page.queue_redraw()
 
 
 ## Corre com o dedo para cima e para baixo; "swiped" e o arraste para os lados.
@@ -266,6 +271,11 @@ func live(_delta: float) -> void:
 
 func paint() -> void:
 	pass
+
+## O que "paint" usa e so aquela tela tem: a folha so e refeita quando isto, o tremor, a abertura, a fonte ou o idioma mudam.
+## As listas vao em copia. null = refaz em todo quadro.
+func looks() -> Variant:
+	return null
 
 func last() -> float:
 	return 0.0

@@ -129,15 +129,35 @@ void fragment() {
 	vec2 q = tp + rough;
 	vec2 e = abs(vec2(q.x - clamp(round(q.x / slot_x), -1.0, 1.0) * slot_x, abs(q.y) - row_z)) - slot_half + 0.03;
 	float inside = 1.0 - smoothstep(-0.02, 0.02, max(e.x, e.y));
-	float shade = hatch(tp, 0.80, 0.105, 1.15, 17.0, 1.0, b, k);
-	float rim = min(half_size.x - abs(tp.x), half_size.y - abs(tp.y));
-	shade = max(shade, hatch(tp, -0.75, 0.125, 1.1, 17.0, 4.0, b, k) * smoothstep(0.55, 0.25, rim + (vnoise(tp * 2.0) - 0.5) * 0.4));
-	shade *= 1.0 - inside * step(vnoise(tp * 4.0 + 9.0), old_slots * 1.01) * step(0.001, old_slots);
+	float bare = 0.0;     // dentro de um slot que ainda existe
+	if (old_slots >= 0.001)
+		bare = inside * step(vnoise(tp * 4.0 + 9.0), old_slots * 1.01);
+	vec3 wide = hatch_pos(tp, 0.80, 0.105, 1.0, b);
+	vec3 cross_ = hatch_pos(tp, -0.75, 0.125, 4.0, b);
+	float shade = 0.0;
+	if (bare < 1.0) {
+		shade = hatch_ink(wide, 1.15, 17.0, 1.0, k);
+		float rim = min(half_size.x - abs(tp.x), half_size.y - abs(tp.y));
+		float edge = smoothstep(0.55, 0.25, rim + (vnoise(tp * 2.0) - 0.5) * 0.4);
+		if (edge > 0.0)
+			shade = max(shade, hatch_ink(cross_, 1.1, 17.0, 4.0, k) * edge);
+	}
+	shade *= 1.0 - bare;
 	shade *= tp.y < 0.0 ? shade_far : shade_near;
-	float fray = (vnoise(tp * 3.0 + 7.0) - 0.5) * 0.30;
-	shade *= 1.0 - cleared * inside_of(clear_a, tp + fray, 0.10);
+	if (cleared > 0.0) {
+		float fray = (vnoise(tp * 3.0 + 7.0) - 0.5) * 0.30;
+		shade *= 1.0 - cleared * inside_of(clear_a, tp + fray, 0.10);
+	}
 	float frame = 0.0;
 	float fillet = 0.0;
+	vec2 j[2];            // o tremor dos dois tracos de cada linha, o mesmo nos botoes e na mesa
+	for (int i = 0; i < 2; i++) {
+		float f = float(i) * 13.0;
+		j[i] = vec2(vnoise(tp * 2.7 + f + b * 1.7), vnoise(tp * 2.7 + f + 40.0 + b * 1.3)) - 0.5;
+	}
+	float pressed = 0.0;  // a hachura do botao tocado
+	if (box_lit[0] > 0.0 || box_lit[1] > 0.0 || box_lit[2] > 0.0)
+		pressed = hatch(tp, 0.80, 0.085, 1.9, 12.0, 8.0, b, k);
 	for (int i = 0; i < 3; i++) {
 		if (box_on[i] <= 0.0) continue;
 		vec2 f = tp + rough * 0.45 - boxes[i].xy;
@@ -146,43 +166,48 @@ void fragment() {
 		float shown = step((f.x / boxes[i].z + 1.0) * 0.5, box_on[i] * 1.1 - 0.05);
 		shade *= 1.0 - in_box;
 		for (int p = 0; p < 2; p++) {
-			vec2 j = (vec2(vnoise(tp * 2.7 + float(p) * 13.0 + b * 1.7), vnoise(tp * 2.7 + float(p) * 13.0 + 40.0 + b * 1.3)) - 0.5) * 0.050;
-			vec2 g = abs(tp + j - boxes[i].xy) - boxes[i].zw;
+			vec2 g = abs(tp + j[p] * 0.050 - boxes[i].xy) - boxes[i].zw;
 			frame = max(frame, stroke(max(g.x, g.y), 2.6 * k) * shown * (box_lit[i] < 0.0 ? 0.38 : 1.0));
 		}
-		fillet = max(fillet, in_box * shown * max(box_lit[i], 0.0) * max(hatch(tp, 0.80, 0.085, 1.9, 12.0, 8.0, b, k), 0.0));
+		fillet = max(fillet, in_box * shown * max(box_lit[i], 0.0) * pressed);
 	}
 
 	// Giz apagado pela passagem das cartas. Volta aos pedacos, como quem redesenha.
 	float erased = 0.0;
 	float ridge = 0.0;
+	float smear = -1.0;   // o ruido da borda, lido uma vez so, e so se houver faixa
 	for (int i = 0; i < WIPES; i++) {
 		if (wipe_data[i].y > 0.0) {
+			if (smear < 0.0) smear = vnoise(tp * 7.0 + b);
 			vec2 a = wipe_line[i].xy;
 			vec2 d = wipe_line[i].zw - a;
 			float h = clamp(dot(tp - a, d) / max(dot(d, d), 1e-5), 0.0, 1.0);
-			float w = distance(tp, a + d * h) + (vnoise(tp * 7.0 + b) - 0.5) * 0.15;
+			float w = distance(tp, a + d * h) + (smear - 0.5) * 0.15;
 			erased = max(erased, wipe_data[i].y * (1.0 - smoothstep(wipe_data[i].x - 0.05, wipe_data[i].x + 0.05, w)));
 			ridge = max(ridge, stroke(w - wipe_data[i].x, 2.3 * k) * smoothstep(0.45, 0.8, wipe_data[i].y));
 		}
 	}
-	float grain = vnoise(tp * 6.5 + 3.0) * 0.8 + 0.1;
-	shade *= smoothstep(erased - 0.08, erased + 0.08, grain + step(erased, 0.001));
+	if (erased > 0.0) {
+		float grain = vnoise(tp * 6.5 + 3.0) * 0.8 + 0.1;
+		shade *= smoothstep(erased - 0.08, erased + 0.08, grain + step(erased, 0.001));
+	}
 
 	// Slot aceso.
 	int slot = int(clamp(round(tp.x / slot_x), -1.0, 1.0)) + 1 + (tp.y < 0.0 ? 3 : 0);
 	float lit = step(0.75, mark[slot]) * inside * (0.65 + 0.35 * sin(TIME * 7.0));
 	float cross_hatch = 0.0;
 	if (busy) {
-		cross_hatch = max(hatch(tp, 0.80, 0.085, 1.7, 13.0, 8.0, b, k), hatch(tp, -0.75, 0.085, 1.7, 13.0, 9.0, b, k));
+		vec3 dense_a = hatch_pos(tp, 0.80, 0.085, 8.0, b);
+		vec3 dense_b = hatch_pos(tp, -0.75, 0.085, 9.0, b);
+		// So no slot aceso, na onda e no clarao do golpe, que some antes de 0,9 s.
+		if (lit > 0.0 || heave > 0.00001 || (shard.z > 0.5 && hit_time < 0.9))
+			cross_hatch = max(hatch_ink(dense_a, 1.7, 13.0, 8.0, k), hatch_ink(dense_b, 1.7, 13.0, 9.0, k));
 	}
 
 	// Dois tracos sobrepostos para cada linha do desenho.
 	float line = 0.0;
 	for (int i = 0; i < 2; i++) {
-		float f = float(i) * 13.0;
-		vec2 j = vec2(vnoise(tp * 2.7 + f + b * 1.7), vnoise(tp * 2.7 + f + 40.0 + b * 1.3)) - 0.5;
-		line = max(line, drawing(tp + j * 0.060, k));
+		line = max(line, drawing(tp + j[i] * 0.060, k));
 	}
 
 	vec3 col = paper.rgb;

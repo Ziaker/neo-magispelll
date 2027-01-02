@@ -14,14 +14,15 @@ var drawn := 0.0
 var _seed := 0
 var _t := 0.0
 var _mat: ShaderMaterial
+var _drawn_sent := -1.0
+var _front_sent: Variant = null
 
 
 func wrap(c: Card, which: int) -> Scrawl:
 	card = c
 	_seed = which
-	if _poses.is_empty():
-		for i in POSES:
-			_poses.append(_pose(i))
+	while _poses.size() < POSES:
+		prepare()
 	_mat = Kit.material("rabisco", {"ink": Kit.CREAM, "seed": which * 7.3})
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -30,12 +31,26 @@ func wrap(c: Card, which: int) -> Scrawl:
 	return self
 
 
+## Monta mais um desenho, se ainda falta algum: a abertura pede um por quadro.
+static func prepare() -> void:
+	if _poses.size() < POSES:
+		_poses.append(_pose(_poses.size()))
+
+
 func _process(delta: float) -> void:
 	_t += delta
-	mesh = _poses[(int(_t * RATE) + _seed * 3) % POSES]
-	visible = drawn > 0.001
-	_mat.set_shader_parameter("drawn", drawn)
-	_mat.set_shader_parameter("front", card.front)
+	var pose := _poses[(int(_t * RATE) + _seed * 3) % POSES]
+	if mesh != pose:
+		mesh = pose
+	var on := drawn > 0.001
+	if visible != on:
+		visible = on
+	if _drawn_sent != drawn:
+		_drawn_sent = drawn
+		_mat.set_shader_parameter("drawn", drawn)
+	if _front_sent != card.front:
+		_front_sent = card.front
+		_mat.set_shader_parameter("front", card.front)
 
 
 ## Ponto na volta da carta: u de 0 a 1, a partir do canto de cima a esquerda.

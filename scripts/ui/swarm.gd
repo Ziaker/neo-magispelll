@@ -31,6 +31,7 @@ var _bases: Array[Transform3D] = []  ## onde cada caco se partiu
 var _shell := MeshInstance3D.new()
 var _bolts: Array[Bolt] = []
 var _pieces: Array[Card] = []
+var _spare: Array[Card] = []     ## os cacos ja montados e escondidos, um por quadro: todos de uma vez pesavam no estouro
 var _t := 0.0
 var _done := {}
 signal finished
@@ -93,6 +94,8 @@ func _part(a: float, b: float) -> float:
 func _step() -> void:
 	tracks.clear()
 	_kindle()
+	if _t >= BORN and _t < HIT and _spare.size() < _pile.size() * SHARDS.size():
+		_spare.append(_shard(_pile[_spare.size() / SHARDS.size()], _spare.size() % SHARDS.size()))
 	if _t >= BORN:
 		_swarm()
 	if _t >= HIT:
@@ -224,23 +227,37 @@ func _smash() -> void:
 ## Cada caco e a carta inteira, mostrando so o que esta mais perto do centro dele que do dos outros.
 func _split(from: Card) -> void:
 	for i in SHARDS.size():
-		var c := Card.new().setup(from.rank, 0, from.side)
-		_game.add_child(c)
+		var c: Card = _shard(from, i) if _spare.is_empty() else _spare.pop_front()
+		c.rank = from.rank
 		c._face = from._face
 		c.copied = from.copied
 		c._printed = from._printed
 		c.conceal(not from.revealed)
-		c.front = 6.0
-		var planes := []
-		for j in SHARDS.size():
-			if i != j:
-				var n := (SHARDS[i] - SHARDS[j]).normalized()
-				planes.append(Vector4(n.x, n.y, ((SHARDS[i] + SHARDS[j]) * 0.5).dot(n), 1.0))
-		c.param("cuts", planes)
+		c.visible = true
 		c.tween_param("glow", 0.9, 0.0, 0.3)
 		_pieces.append(c)
 		_bases.append(from.global_transform)
 	from.visible = false
+
+
+func _shard(from: Card, i: int) -> Card:
+	var c := Card.new().setup(from.rank, 0, from.side)
+	c.visible = false
+	_game.add_child(c)
+	c.front = 6.0
+	var planes := []
+	for j in SHARDS.size():
+		if i != j:
+			var n := (SHARDS[i] - SHARDS[j]).normalized()
+			planes.append(Vector4(n.x, n.y, ((SHARDS[i] + SHARDS[j]) * 0.5).dot(n), 1.0))
+	c.param("cuts", planes)
+	return c
+
+
+func _exit_tree() -> void:
+	for c in _spare:
+		if is_instance_valid(c):
+			c.queue_free()
 
 
 ## "s" = segundos desde a quebra.

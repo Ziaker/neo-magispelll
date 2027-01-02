@@ -44,6 +44,13 @@ var _grave := TableText.new().setup(0.33, 0.48, 1.45, 1.42).wiped(1.38, Vector2(
 var _total := [[], []]
 var _line := [[], []]
 var _ones := [[], []]
+var _sums := [[{}, {}, {}], [{}, {}, {}]]  ## a conta de cada slot, guardada enquanto nada nele muda
+var _ids := {}  ## os ids do Cemiterio conferidos no quadro, reaproveitados
+var _dead := []  ## cartas que saem de _landed neste quadro
+var _under: Array[MeshInstance3D] = []  ## o lado de baixo das cartas do baralho, menos o da ultima
+
+static var _top_mesh: ArrayMesh     ## carta so com o verso e a borda
+static var _under_mesh: ArrayMesh   ## e so com a face
 
 
 func setup(main: Node3D) -> Tabletop:
@@ -64,6 +71,10 @@ func _ready() -> void:
 		c.param("ink", DECK_INK.darkened(0.12))
 		c._mats[1].set_shader_parameter("blank", 1.0)  # o total fica no lugar da estrela
 		_layers.append(c)
+		for m in c._mats:
+			m.render_priority = -i  # a de cima primeiro: o que ela tapa nao precisa ser pintado
+		if i > 0:
+			_split(c)
 	add_child(_deck)
 	add_child(_grave)
 	for side in 2:
@@ -82,6 +93,7 @@ func _ready() -> void:
 	eye = Eye.new().make()
 	eye.modulate.a = 0.0
 	eye.pressed.connect(func() -> void: sit_back() if leaning else lean())
+	badge.add_theme_color_override("font_color", Color.WHITE)  # a cor de verdade vem em self_modulate
 	for node: Control in [badge, eye]:
 		game.ui.add_child(node)
 		game.ui.move_child(node, 0)
@@ -92,6 +104,26 @@ func _ready() -> void:
 	_eater.visible = false
 	top.add_child(_eater)
 	wear_font()
+
+
+## Numa pilha deitada, a face virada para a mesa nunca aparece: ela vira uma peca a parte, so desenhada quando a pilha salta e gira.
+func _split(c: Card) -> void:
+	var mi: MeshInstance3D = c.body.get_child(0)
+	if _top_mesh == null:
+		_top_mesh = ArrayMesh.new()
+		_under_mesh = ArrayMesh.new()
+		for s in 3:
+			(_under_mesh if s == 0 else _top_mesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(s))
+	mi.mesh = _top_mesh
+	for s in 2:
+		mi.set_surface_override_material(s, c._mats[s + 1])
+	var face := MeshInstance3D.new()
+	face.mesh = _under_mesh
+	face.material_override = c._mats[0]
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	face.visible = false
+	c.body.add_child(face)
+	_under.append(face)
 
 
 func wear_font() -> void:
@@ -184,8 +216,10 @@ func _process(delta: float) -> void:
 
 
 func _meet() -> void:
+	if _engine != null and _engine.event_emitted.is_connected(_heard):
+		_engine.event_emitted.disconnect(_heard)
 	_engine = game.engine
-	_engine.event_emitted.connect(_heard.bind(_engine))
+	_engine.event_emitted.connect(_heard)
 	_queue.clear()
 	_landed.clear()
 	_coming = 0
@@ -194,10 +228,10 @@ func _meet() -> void:
 	_said = ""
 
 
-func _heard(e: Dictionary, which: MatchEngine) -> void:
-	if which == game.engine and e.type == "deck_reshuffled":
+func _heard(e: Dictionary) -> void:
+	if _engine == game.engine and e.type == "deck_reshuffled":
 		_coming += int(e.count)
-		var rest := which.state.discard
+		var rest := _engine.state.discard
 		_queue.append({"count": int(e.count), "need": rest.size() + int(e.count), "ids": rest.map(func(c: CardData) -> int: return c.id),
 				"labels": rest.map(func(c: CardData) -> String: return c.label())})
 
@@ -248,13 +282,14 @@ func _near_grave(c: Card) -> bool:
 
 
 func _count(delta: float) -> void:
-	for c: Variant in _landed.keys():
-		if not is_instance_valid(c):
-			_landed.erase(c)
-		elif not c in game.grave:
-			_landed.erase(c)
-			if not c.is_queued_for_deletion():  # uma magia a tirou do monte; a que so foi para o fundo dele continua contando
-				grave_count = maxi(0, grave_count - 1)
+	_dead.clear()
+	for c: Variant in _landed:
+		if not is_instance_valid(c) or not c in game.grave:
+			_dead.append(c)
+	for c: Variant in _dead:
+		_landed.erase(c)
+		if is_instance_valid(c) and not c.is_queued_for_deletion():  # uma magia a tirou do monte; a que so foi para o fundo dele continua contando
+			grave_count = maxi(0, grave_count - 1)
 	for c: Card in game.grave:
 		if not _landed.has(c) and c.is_in_group("field") and _near_grave(c):
 			_landed[c] = c.global_position.y
@@ -269,7 +304,15 @@ func _count(delta: float) -> void:
 	if _calm > 0.12 and not _back and _queue.is_empty():
 		var kept: Array = game.engine.state.discard
 		grave_count = kept.size()
-		if game.grave.all(func(c: Card) -> bool: return _landed.has(c)) and game.grave.any(func(c: Card) -> bool: return c.id >= 0 and not kept.any(func(d: CardData) -> bool: return d.id == c.id)):
+		_ids.clear()
+		for d: CardData in kept:
+			_ids[d.id] = true
+		var all := true
+		var stray := false
+		for c: Card in game.grave:
+			all = all and _landed.has(c)
+			stray = stray or c.id >= 0 and not _ids.has(c.id)
+		if all and stray:
 			_restock()  # uma carta que caiu depois da volta, e ja esta no baralho
 	deck_count = maxi(0, game.engine.state.deck.size() - _coming)
 
@@ -280,14 +323,19 @@ func _stack_up() -> void:
 		var c := _layers[i]
 		c.visible = i < n and game.arena.visible and not bare
 		c.rest = 0.03 + deck_count * THICK * (i + 1) / maxf(n, 1)
-		c.position.y = c.rest
+		if not is_equal_approx(c.position.y, c.rest):
+			c.position.y = c.rest
+		if i > 0:
+			_under[i - 1].visible = c._rise > 0.0
 	for i in game.grave.size():
 		var c: Card = game.grave[i]
 		if _landed.has(c) and c.is_in_group("field"):
-			_landed[c] = lerpf(_landed[c], grave_y(i), 0.25)
-			if absf(_landed[c] - grave_y(i)) < 0.001:
-				_landed[c] = grave_y(i)
-			c.global_position.y = _landed[c]
+			var y := grave_y(i)
+			_landed[c] = lerpf(_landed[c], y, 0.25)
+			if absf(_landed[c] - y) < 0.001:
+				_landed[c] = y
+			if not is_equal_approx(c.global_position.y, _landed[c]):
+				c.global_position.y = _landed[c]
 			c.rest = _landed[c]
 	_deck.goal = 1.0 if game.arena.visible else 0.0
 	_deck.write(str(deck_count), DECK_INK)
@@ -307,8 +355,11 @@ func _mark_grave() -> void:
 	if top == null:
 		_grave.lay(Arena.GRAVE + Vector3(0, 0.02, 0))
 		return
-	_grave.position = top.global_transform * Vector3(0.115, -0.338, 0.0) + Vector3.UP * 0.02
-	_grave.quaternion = top.global_transform.basis.get_rotation_quaternion()
+	var at := top.global_transform * Vector3(0.115, -0.338, 0.0) + Vector3.UP * 0.02
+	var turn := top.global_transform.basis.get_rotation_quaternion()
+	if _grave.position != at or not _grave.quaternion.is_equal_approx(turn):
+		_grave.position = at
+		_grave.quaternion = turn
 
 
 # --------------------------------------------------------- a volta para o baralho
@@ -404,6 +455,20 @@ func _is_empty(side: int, s: int) -> bool:
 	return game.field[side][s] == null and game.engine.state.phase != MatchState.Phase.DRAW and game.engine.state.turn == game.turn and game.phase != game.Phase.DRAW
 
 
+## A conta de "sum", ja em texto, refeita so quando muda algo que entra nela.
+func _sum_of(side: int, s: int) -> Dictionary:
+	var slot: FieldSlot = game.engine.state.players[side].field[s]
+	var key := [Lang.now()]
+	for d in slot.cards():
+		key.append_array([d.id, d.rank, d.transformed, d.revealed, d.modifiers.hash(), d == slot.main])
+	var kept: Dictionary = _sums[side][s]
+	if kept.get("key") != key:
+		var it := sum(side, s)
+		kept = {"key": key, "it": it, "big": number(it.total), "small": " ".join(it.terms.map(func(t: Array) -> String: return t[0]))}
+		_sums[side][s] = kept
+	return kept
+
+
 func _show_values() -> void:
 	var still: bool = (game._spell == null or locked) and game._held.is_empty() and game._flying == 0
 	var fight: bool = game.engine.state.phase == MatchState.Phase.COMBAT
@@ -416,18 +481,19 @@ func _show_values() -> void:
 			var c: Card = game.field[side][s]
 			if c != null and not still:
 				continue  # no meio de um efeito a conta de antes espera
-			var it := sum(side, s) if c != null and c.is_in_group("field") else {}
+			var said := _sum_of(side, s) if c != null and c.is_in_group("field") else {}
+			var it: Dictionary = said.get("it", {})
 			if it.is_empty() or it.terms.is_empty() or not it.known or side == 1 and it.plain:
 				big.goal = 0.0
 				small.goal = 0.0
 				continue
 			# Muitos reforcos descem pela mesa: a conta desce com eles.
-			var more: float = 0.26 * maxi(0, game.pile(side, s).size() - 1)
+			var more: float = 0.26 * (game.extra[side][s].mates.size() if game.extra[side][s] != null else 0)
 			var x := Arena.slot_pos(side, s).x
 			big.goal = 1.0
-			big.write(number(it.total), tone(it))
+			big.write(said.big, tone(it))
 			small.goal = 0.0 if it.plain or side == 0 and more > 0.3 else 0.85  # sem lugar para ela, fica so o total
-			small.write(" ".join(it.terms.map(func(t: Array) -> String: return t[0])), Kit.CREAM, false)
+			small.write(said.small, Kit.CREAM, false)
 			big.lay(Vector3(x, 0.02, minf((2.20 if it.plain else 2.10) + more, 2.62) if side == 0 else -2.18 - more))
 			small.lay(Vector3(x, 0.02, 2.60 + more if side == 0 else -2.90 - more))
 
@@ -441,7 +507,7 @@ func _show_first(delta: float) -> void:
 		return
 	var who := st.first_player
 	var picking: bool = st.phase == MatchState.Phase.COMBAT
-	badge.add_theme_color_override("font_color", Kit.hot(who, 0.5 + 0.5 * sin(game._time * 5.0) if picking else 0.15))
+	badge.self_modulate = Kit.hot(who, 0.5 + 0.5 * sin(game._time * 5.0) if picking else 0.15)
 	var edge: Vector2 = game.rig.unproject_position(Vector3(-Arena.HALF.x, 0, 2.35 if who == 0 else -3.1))
 	badge.position = edge - Vector2(badge.size.x + (28.0 if who == 0 else 24.0), badge.size.y * 0.5)
 
@@ -452,7 +518,11 @@ func _show_eye(delta: float) -> void:
 	_went = move_toward(_went, 1.0 if leaning else 0.0, delta / 0.35)
 	if leaning and (game._spell != null or game.dragging != null or not game.phase in [game.Phase.STRATEGY, game.Phase.PICK] or game.reading()):
 		sit_back()
-	var mine: bool = game.field[0].any(func(c: Card) -> bool: return c != null and c.is_in_group("field"))
+	var mine := false
+	for c: Card in game.field[0]:
+		if c != null and c.is_in_group("field"):
+			mine = true
+			break
 	var on: bool = mine and game.phase in [game.Phase.STRATEGY, game.Phase.PICK] and game.keywords._open == null and not game._fighting and not game.reading() \
 			and game.casting.book == null and game._spell == null and not game.numeral.busy and not game.warns_low()  # nada escrito ali passa por baixo dele
 	eye.modulate.a = move_toward(eye.modulate.a, 1.0 if on else 0.0, delta / 0.16)
@@ -490,6 +560,8 @@ func _see_through(on: bool) -> void:
 				if c != null and c.concealed and c.is_in_group("field") and not _through.has(c):
 					_through[c] = c._mats[1].get_shader_parameter("cell")
 					_print_back(c, true)
+	if _through.is_empty():
+		return
 	for c: Variant in _through.keys():
 		if not is_instance_valid(c):
 			_through.erase(c)

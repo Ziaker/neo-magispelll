@@ -17,7 +17,13 @@ static var NAMES := ["MAGO", "BESTA"]
 static var PRIMARY := [TONES[0][0], TONES[1][0]]
 static var ACCENT := [TONES[0][1], TONES[1][1]]
 static var FONT: Font = preload("res://assets/fonts/Giz.ttf")
-static var ATLAS: Texture2D = _sheet(0)
+## So entra na memoria quando alguem a pede: quem joga com outra fonte nao monta a da Giz.
+static var ATLAS: Texture2D:
+	get:
+		if _atlas == null:
+			_atlas = _sheet(0)
+		return _atlas
+static var _atlas: Texture2D
 static var swapped := false      ## so na tela de efeitos: a Besta demonstra do lado de ca
 
 const SHADERS := {
@@ -76,7 +82,7 @@ static func use_font(i: int) -> void:
 		bold.base_font = FONT
 		bold.variation_opentype = {"wght": 650}
 		FONT = bold
-	ATLAS = _sheet(i)
+	_atlas = _sheet(i)
 
 
 ## A folha so usa dois canais, o traco e a ordem dele: sem os outros dois, ela ocupa metade da memoria de video.
@@ -85,6 +91,31 @@ static func _sheet(i: int) -> Texture2D:
 	drawn.convert(Image.FORMAT_RG8)
 	drawn.generate_mipmaps()
 	return ImageTexture.create_from_image(drawn)
+
+
+## Uma copia da fonte equipada, para letras que mudam de tamanho a cada quadro. Os desenhos de cada tamanho ficam guardados na
+## fonte ate ela sumir: na copia, somem com ela.
+static func spare_font() -> Font:
+	var bold := FONT as FontVariation
+	var from := (bold.base_font if bold != null else FONT) as FontFile
+	if from == null:
+		return FONT
+	var copy := FontFile.new()
+	for key: String in ["data", "antialiasing", "generate_mipmaps", "disable_embedded_bitmaps", "hinting", "subpixel_positioning", "keep_rounding_remainders",
+			"force_autohinter", "modulate_color_glyphs", "allow_system_fallback", "multichannel_signed_distance_field", "oversampling", "fallbacks"]:
+		copy.set(key, from.get(key))
+	if bold == null:
+		return copy
+	var out := FontVariation.new()
+	out.base_font = copy
+	out.variation_opentype = bold.variation_opentype
+	return out
+
+
+## Se este no e o roteiro de debug. Pelo caminho, para o jogo nao carregar aquele script so para perguntar.
+static func is_demo(n: Node) -> bool:
+	var s: Script = n.get_script()
+	return s != null and s.resource_path == "res://scripts/debug/demo.gd"
 
 
 static func material(shader: String, params := {}) -> ShaderMaterial:

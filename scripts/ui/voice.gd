@@ -51,6 +51,9 @@ var ticking: Tween
 var _aimed: Array = []              ## a mira como foi desenhada: centro, largura e as pontas da linha
 var _ghost: Array = []              ## a mira de um alvo ja solto, que se apaga onde estava
 var _fade := 0.0
+var _wides := {}                    ## largura ja medida: tamanho -> texto -> pixels
+var _wides_of: Font                 ## e a fonte em que foram medidas
+var _moving: Font                   ## a fonte do nome enquanto ele muda de tamanho: veja Kit.spare_font
 
 
 func _ready() -> void:
@@ -62,6 +65,7 @@ func _ready() -> void:
 	veil.mesh.size = Vector2.ONE * 60.0
 	veil.material_override = Kit.material("dim")
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	veil.visible = false
 	game.add_child(veil)
 
 
@@ -104,8 +108,10 @@ func rest() -> Array:
 func _process(delta: float) -> void:
 	t += delta
 	offset = (game.vs - Vector2(1080, 1920)) * 0.5  # aqui tudo e medido na tela de 1080 x 1920 em que a camera foi montada
-	veil.global_transform = game.rig.goal * Transform3D(Basis.IDENTITY, Vector3(0, 0, -6))
-	veil.material_override.set_shader_parameter("amount", dark)
+	veil.visible = dark > 0.0  # transparente, ele ainda custaria a tela inteira
+	if veil.visible:
+		veil.global_transform = game.rig.goal * Transform3D(Basis.IDENTITY, Vector3(0, 0, -6))
+		veil.material_override.set_shader_parameter("amount", dark)
 	_shade(dark)
 	tracks.clear()
 	if spell != null and not loose:
@@ -114,6 +120,8 @@ func _process(delta: float) -> void:
 		spell.global_transform = game.rig.goal * game._bow(on, rest(), Vector2.ZERO, Vector2.ZERO, dock, dock)
 		if part != "":
 			tracks[part] = game.rig.goal.affine_inverse() * spell.global_transform
+	if dock <= 0.0 or dock >= 1.0:
+		_moving = null
 	page.queue_redraw()
 
 
@@ -482,8 +490,16 @@ func rough(a: Vector2, b: Vector2, col: Color, w: float, salt: int, j := 4.0) ->
 	page.draw_polyline(pts, col, w, true)
 
 
-func width(s: String, fs: int) -> float:
-	return Kit.FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+func width(s: String, fs: int, font := Kit.FONT) -> float:
+	if _wides_of != Kit.FONT:
+		_wides_of = Kit.FONT
+		_wides.clear()
+	if not _wides.has(fs):
+		_wides[fs] = {}
+	var known: Dictionary = _wides[fs]
+	if not known.has(s):
+		known[s] = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return known[s]
 
 
 ## Texto escrito letra a letra; cada uma cai no lugar e treme como o resto do giz.
@@ -611,15 +627,21 @@ func _say_name(col: Color) -> void:
 	var mid := Vector2(540, lerpf(mid_y, 795.0 if aside else spell_px().y - 185, dock))
 	var words := title.split(" ")
 	var total := title.length() - words.size() + 1
+	var fs := int(lerpf(minf(112.0, 112.0 * 980.0 / width(title, 112)), 50, dock))
+	var font := Kit.FONT
+	if dock > 0.0 and dock < 1.0:
+		if _moving == null:
+			_moving = Kit.spare_font()
+		font = _moving
+	var base_y := (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
 	for pass_ in 2:  # os contornos antes das letras
 		var n := 0
 		for w in words.size():
-			var fs := int(lerpf(minf(112.0, 112.0 * 980.0 / width(title, 112)), 50, dock))
 			var y := mid.y
-			var x := mid.x - width(title, fs) * 0.5 + (0.0 if w == 0 else width(" ".join(words.slice(0, w)) + " ", fs))
+			var x := mid.x - width(title, fs, font) * 0.5 + (0.0 if w == 0 else width(" ".join(words.slice(0, w)) + " ", fs, font))
 			for i in words[w].length():
 				var ch := words[w][i]
-				var wide := width(ch, fs)
+				var wide := width(ch, fs, font)
 				var u := smoothstep(0.0, 1.0, clampf(ink * (total + 7) - n, 0.0, 7.0) / 7.0)
 				var k := (x + wide * 0.5 - 540.0) / 540.0
 				var goal := Vector2(x + wide * 0.5, y + k * k * 70.0 * (1.0 - dock))
@@ -633,14 +655,14 @@ func _say_name(col: Color) -> void:
 					p += (away * 330.0 + Vector2(sin(n * 5.1) * 90.0, -60.0)) * (1.0 - pow(1.0 - blown, 2.0)) + Vector2(0, 260.0 * blown * blown)
 					var jit := Vector2(sin(n * 7.3 + floor(t * 7.0) * 2.1), cos(n * 5.1 + floor(t * 7.0) * 3.7)) * 2.0
 					page.draw_set_transform_matrix(Transform2D(k * 0.16 * (1.0 - dock) + (1.0 - u) * sin(n * 3.0) * 1.2 + blown * sin(n * 2.3) * 2.6, Vector2.ONE * lerpf(0.35, 1.0, u), 0.0, p + jit))
-					var base := Vector2(-wide * 0.5, (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5)
+					var base := Vector2(-wide * 0.5, base_y)
 					if pass_ == 0:
-						page.draw_string_outline(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, Color(Kit.VOID, u * (1.0 - blown)))
+						page.draw_string_outline(font, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, Color(Kit.VOID, u * (1.0 - blown)))
 					else:
 						var tone := col.lerp(Color.WHITE, 0.3)
 						if clock >= 0.0:
 							tone = Color(col, 0.28).lerp(Kit.hot(clock_side, 0.3), out)
-						page.draw_string(Kit.FONT, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tone, tone.a * minf(u * 2.0, 1.0) * (1.0 - blown)))
+						page.draw_string(font, base, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(tone, tone.a * minf(u * 2.0, 1.0) * (1.0 - blown)))
 				x += wide
 				n += 1
 	page.draw_set_transform_matrix(Transform2D())

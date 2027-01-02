@@ -98,18 +98,25 @@ func strips() -> void:
 	spell.param("glow", 0.9)
 	spell.visible = t < 0.15
 	var n := Vector2(0.72, 0.69).normalized()      # atravessado ao talho; na carta o y desce
+	# uma tira por quadro antes do talho, ainda escondidas: as cinco de uma vez pesavam justo nele
+	while _strips.size() < 5:
+		var c := Card.new().setup(spell.rank, 0, side)
+		c.param("ink", Kit.hot(side, 0.0))
+		c.visible = false
+		game.add_child(c)
+		c._face = spell._face
+		c.conceal(false)
+		c.front = ABOVE - 0.6
+		var lo := (_strips.size() - 2.5) * 0.24
+		c.param("cuts", [Vector4(n.x, n.y, lo, 1.0), Vector4(-n.x, -n.y, -lo - 0.24, 1.0), Vector4.ZERO, Vector4.ZERO])
+		_strips.append(c)
+		if t < 0.15:
+			break
 	if once("tiras", 0.15):
-		for i in 5:
-			var c := Card.new().setup(spell.rank, 0, side)
-			c.param("ink", Kit.hot(side, 0.0))
-			game.add_child(c)
-			c._face = spell._face
-			c.conceal(false)
-			c.front = ABOVE - 0.6
-			var lo := (i - 2.5) * 0.24
-			c.param("cuts", [Vector4(n.x, n.y, lo, 1.0), Vector4(-n.x, -n.y, -lo - 0.24, 1.0), Vector4.ZERO, Vector4.ZERO])
+		for c in _strips:
 			c.tween_param("flash", 0.8, 0.0, 0.18)
-			_strips.append(c)
+	if not _done.has("tiras"):
+		return
 	for i in _strips.size():
 		var c := _strips[i]
 		var age := clampf((t - 0.15) / 0.46, 0.0, 1.0)
@@ -262,40 +269,24 @@ func brush(line: PackedVector3Array, w: PackedFloat32Array, col: Color, front :=
 	if n < 2 or col.a <= 0.0 or left <= 0.0:
 		return
 	_trace(line)
-	var more := _tone(col, front, left)
-	var clear := Color(col, 0.0)
-	var first := _pts.size()
-	_pts.resize(first + n * 4)
-	_uv.resize(first + n * 4)
-	_more.resize(first + n * 4)
-	_cols.resize(first + n * 4)
-	var at := first
+	var at := _strip(n, false, col, _tone(col, front, left))
 	for i in n:
 		var p := line[i]
-		var o := _side_of[i]
-		var u := _unit_of[i]
-		var run := _run_of[i]
 		var half := w[i] * 0.5
-		var most := maxf(half, 1.0)
-		for q in 4:
-			var d: float = [-half - SOFT, -half, half, half + SOFT][q]
-			_pts[at] = p + o * d * u
-			_uv[at] = Vector2(run, d / most)
-			_more[at] = more
-			_cols[at] = col if q == 1 or q == 2 else clear
-			at += 1
-	var j := _idx.size()
-	_idx.resize(j + (n - 1) * 18)
-	for v in range(first, first + (n - 1) * 4, 4):
-		for q in 3:
-			var c := v + q
-			_idx[j] = c
-			_idx[j + 1] = c + 4
-			_idx[j + 2] = c + 1
-			_idx[j + 3] = c + 1
-			_idx[j + 4] = c + 4
-			_idx[j + 5] = c + 5
-			j += 6
+		var run := _run_of[i]
+		var across := _side_of[i] * _unit_of[i]
+		var off := across * (half + SOFT)
+		_pts[at] = p - off
+		_pts[at + 3] = p + off
+		off = across * half
+		_pts[at + 1] = p - off
+		_pts[at + 2] = p + off
+		var edge := maxf(half, 1.0)
+		_uv[at] = Vector2(run, -(half + SOFT) / edge)
+		_uv[at + 1] = Vector2(run, -half / edge)
+		_uv[at + 2] = Vector2(run, half / edge)
+		_uv[at + 3] = Vector2(run, (half + SOFT) / edge)
+		at += 4
 
 
 var _traced := PackedVector3Array()    ## a ultima linha medida: o mesmo traço passa varias vezes, com larguras e cores diferentes
@@ -312,16 +303,19 @@ func _trace(line: PackedVector3Array) -> void:
 		return
 	_traced = line.duplicate()
 	_traced_from = goal
+	var inv := rig.inv
 	var n := line.size()
 	var flat := PackedVector2Array()
+	flat.resize(n)
 	_side_of.resize(n)
 	_deep_of.resize(n)
 	_unit_of.resize(n)
 	_run_of.resize(n)
 	for i in n:
-		flat.append(px(line[i]))
-		_deep_of[i] = depth(line[i])
-		_unit_of[i] = wide(1.0, _deep_of[i])
+		var local := inv * line[i]
+		flat[i] = _flat(local)
+		_deep_of[i] = -local.z
+		_unit_of[i] = wide(1.0, -local.z)
 	var run := 0.0
 	for i in n:
 		var o := (flat[mini(i + 1, n - 1)] - flat[maxi(i - 1, 0)]).normalized().orthogonal()
@@ -403,14 +397,18 @@ func gash(mid: Vector3, axis: Vector3, long: float, wide_: float, open: float, s
 
 ## Riscos de velocidade atrás de algo que passou de "a" para "b" (pontos no mundo).
 func streaks(a: Vector3, b: Vector3, spread: float, count: int, w: float, alpha: float, salt: int, front := ABOVE - 1.5) -> void:
-	if px(a).distance_to(px(b)) < 30.0 or alpha <= 0.0:
+	var pa := px(a)
+	var pb := px(b)
+	if pa.distance_to(pb) < 30.0 or alpha <= 0.0:
 		return
+	var da := depth(a)
+	var db := depth(b)
 	var rng := dice(salt)
-	var over := (px(b) - px(a)).normalized().orthogonal()
+	var over := (pb - pa).normalized().orthogonal()
 	for i in count:
 		var k := lerpf(-1.0, 1.0, (i + 0.5) / count) + rng.randf_range(-0.10, 0.10)
 		var o := over * k * spread
-		blade(spot(px(b) + o, depth(b)), spot(px(a).lerp(px(b), rng.randf_range(0.0, 0.35)) + o * 0.7, depth(a)), w * rng.randf_range(0.6, 1.1), ink(rng.randf_range(0.1, 0.6), alpha), front)
+		blade(spot(pb + o, db), spot(pa.lerp(pb, rng.randf_range(0.0, 0.35)) + o * 0.7, da), w * rng.randf_range(0.6, 1.1), ink(rng.randf_range(0.1, 0.6), alpha), front)
 
 
 ## Riscos que saltam em roda, uma vez, depois do golpe. age em segundos.
@@ -418,6 +416,8 @@ func spikes(at: Vector3, r: float, age: float, count: int, salt: int, front := A
 	if age < 0.0 or age > 0.26:
 		return
 	var k := age / 0.26
+	var mid := px(at)
+	var deep := depth(at)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt
 	for i in count:
@@ -425,4 +425,4 @@ func spikes(at: Vector3, r: float, age: float, count: int, salt: int, front := A
 		var way := Vector2.from_angle(a)
 		var far := r * rng.randf_range(0.85, 1.35)
 		var out := lerpf(0.55, 1.0, 1.0 - pow(1.0 - k, 3))
-		blade(spot(px(at) + way * far * out, depth(at)), spot(px(at) + way * far * (out + 0.55 * (1.0 - k)), depth(at)), 15.0 * (1.0 - k), ink(0.6), front)
+		blade(spot(mid + way * far * out, deep), spot(mid + way * far * (out + 0.55 * (1.0 - k)), deep), 15.0 * (1.0 - k), ink(0.6), front)

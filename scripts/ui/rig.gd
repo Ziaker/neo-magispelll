@@ -19,7 +19,11 @@ static func sit(name: String) -> void:
 		HALF = seat[3]
 
 
-var goal := Transform3D()     ## para onde a camera vai, sem tremor
+var inv := Transform3D()      ## o inverso de "goal", feito uma vez por mudanca
+var goal := Transform3D():    ## para onde a camera vai, sem tremor
+	set(v):
+		goal = v
+		inv = v.affine_inverse()
 var here := Transform3D()     ## onde ela esta agora, sem tremor
 var _move: Tween
 var _shake := 0.0
@@ -50,11 +54,14 @@ func at(px: Vector2, depth: float) -> Vector3:
 
 ## Onde um ponto do mundo aparece nessa mesma tela quando a camera chegar.
 func to_px(p: Vector3) -> Vector2:
-	return px_from(goal, p)
+	return _flat(inv * p)
 
 
 func px_from(view: Transform3D, p: Vector3) -> Vector2:
-	var local := view.affine_inverse() * p
+	return _flat(view.affine_inverse() * p)
+
+
+func _flat(local: Vector3) -> Vector2:
 	var k := 540.0 / (HALF * -local.z)
 	return Vector2(540.0 + local.x * k, 960.0 - local.y * k)
 
@@ -89,5 +96,7 @@ func _process(delta: float) -> void:
 		_was = _jolt
 		_jolt = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
 	var j := _was.lerp(_jolt, 1.0 - _next * 40.0)
+	if _left <= 0.0 and global_transform == here:
+		return  # parada: escrever a mesma pose faria a mesa inteira ser refeita a toa
 	var s := _shake * pow(_left / _shake_time, 1.5) * lerpf(0.22, 1.0, Engine.time_scale)
 	global_transform = here * Transform3D(Basis(Vector3.BACK, j.z * s * 0.16), Vector3(j.x * s, j.y * s, 0))

@@ -57,8 +57,10 @@ func lingers() -> bool:
 func rest() -> void:
 	if _gone > 0.0 or game.engine != _engine or not _engine.is_protected(side, _slot):
 		_gone += get_process_delta_time()
-	_draw_border(1.0 - _gone / LEAVE)
-	_draw_crest()
+	var left := 1.0 - _gone / LEAVE
+	if t <= _plan.fim + 0.05 or not still([_tick % 3, rig.goal, piece("B"), left]):
+		_draw_border(left)
+		_draw_crest()
 	if _gone >= LEAVE:
 		set_process(false)
 		queue_free()

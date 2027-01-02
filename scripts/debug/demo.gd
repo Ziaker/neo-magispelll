@@ -78,6 +78,7 @@ extends CanvasLayer
 ## demo=tutorial opcao=1..3         as aulas do Tutorial, tocadas pelo dedo: 1 = Mao na mao, 2 = Assistir, 3 = Desafios; veja magias/ensaio_tutorial.gd
 ## demo=mao modo=                  a sua mao com os Lacos, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_mao.gd
 ## demo=quadro modo=               as magias contadas pelas cartas, para jogar; modo=video, casos, prova ou maratona. Veja magias/ensaio_quadro.gd
+## perf=1 em qualquer cena mede o desempenho de cada trecho; veja perfil.gd
 ## demo=fim vence=0 rival=1 toque=1  a tela de fim, do golpe final ao botao; as opcoes estao em magias/ensaio_fim.gd
 
 const TOUCHES := preload("res://scripts/debug/magias/toques.gd")
@@ -90,6 +91,7 @@ var _swaps := {}                 ## cada Redesenho que tocou: de quem e o Q, de 
 var _swarms := [0, 0]            ## e cada Enxame, seu e do oponente
 var _countered := [0, 0]         ## na maratona: magias anuladas por voce e pelo oponente
 var _his := {}                   ## na maratona: quantas vezes o oponente usou cada magia
+var _perf: Node                  ## perf=1: mede o desempenho (perfil.gd)
 var _shots := -1                 ## quantas fotos ja foram; -1 = ainda nao comecou
 var _since := 0
 var _six: Node
@@ -155,6 +157,9 @@ func _ready() -> void:
 	finger.draw.connect(func():
 		finger.draw_circle(Vector2.ZERO, 44, Color(1, 1, 1, 0.45 if game.pointer_down else 0.22))
 		finger.draw_arc(Vector2.ZERO, 44, 0, TAU, 40, Color(1, 1, 1, 0.9), 4.0, true))
+	if args.has("perf"):
+		_perf = load("res://scripts/debug/perfil.gd").new()
+		add_child(_perf)
 	if args.has("sons"):
 		game.fx.child_entered_tree.connect(_log_sound)
 	finger.position = Vector2(760, 1540)
@@ -175,6 +180,8 @@ func _log_sound(n: Node) -> void:
 
 ## Instante do video em que algo comeca, para extrair os quadros depois.
 func mark(what: String) -> void:
+	if _perf != null:
+		_perf.mark(what)
 	if args.has("foto") and _shots < 0 and args.get("em", what) == what:
 		_shots = 0
 		RenderingServer.frame_post_draw.connect(_shoot)

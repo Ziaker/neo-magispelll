@@ -22,6 +22,8 @@ const OWN := [[["mago-j", [["Vidro", "vidro"], ["Pedra rúnica", "pedra"], ["Sus
 		["anjo-numeral", [["Coro de vozes", "coro"]]]],
 	[[], [], [], [], []]]
 
+static var _kept := {}           ## arquivo -> som ja lido do disco
+
 var fx: Fx
 var at := {}                     ## som -> instante
 var _sounds := {}
@@ -42,10 +44,29 @@ static func of(out: Fx, hero: int, kind: int, style: int) -> Tune:
 	it._file = "%s-%s-" % [own[0], file]
 	it.at = TIMES.data[own[0]][file]
 	for name: String in it.at:
-		it._sounds[name] = load(FILE % [own[0], file, name])
+		it._sounds[name] = sound(FILE % [own[0], file, name])
 	out.add_child(it)
 	it.set_process(false)  # depois de entrar na arvore, que religa o _process
 	return it
+
+
+static func sound(path: String) -> AudioStream:
+	if not _kept.has(path):
+		_kept[path] = load(path)
+	return _kept[path]
+
+
+## Os arquivos das cinco magias dele nos estilos equipados, para quem quiser le-los antes da hora.
+static func files(hero: int, styles: Array) -> Array[String]:
+	var out: Array[String] = []
+	for kind in OWN[hero].size():
+		var own: Array = OWN[hero][kind]
+		if own.is_empty():
+			continue
+		var file: String = own[1][clampi(styles[kind], 0, own[1].size() - 1)][1]
+		for name: String in TIMES.data[own[0]][file]:
+			out.append(FILE % [own[0], file, name])
+	return out
 
 
 ## Comeca junto com o efeito. "skip" = o que desta vez nao acontece na tela.

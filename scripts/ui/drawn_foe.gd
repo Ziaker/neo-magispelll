@@ -3,21 +3,31 @@ extends Enemy
 ## Oponente desenhado so com linhas de giz e animado no Blender: a Besta, o Anjo e o Mosqueteiro. O glb traz o esqueleto, os
 ## gestos e os pontos das linhas (exporta.py de cada um); aqui eles viram fitas que se abrem ja na tela.
 
+const Quadros := preload("res://scripts/ui/quadros.gd")
 const AT := Vector2(540, 501)          ## centro do rosto na tela, em pixels
 const PX := 85.7                       ## tamanho de uma unidade do desenho, em pixels
 const EYE := 9.0                       ## distancia da camera em que ele foi animado, em unidades
 const SOLTA := [0.433, 0.467, 0.50]    ## em cada gesto de lancar, o instante em que ele solta a carta
 const CARD := 0.62                     ## largura da carta com ele, em unidades
 
+static var _made := {}                 ## por modelo, o que e igual em todo mundo: pontos, textura, malha e pecas
+
 var _bones: PackedInt32Array = []
 var _unrest: Array[Transform3D] = []
 var _pose := PackedVector4Array()
 var _aids := PackedInt32Array()        ## os ossos de apoio: o lugar deles sao formas do desenho
+var _aid_unrest: Array[Transform3D] = []
 var _carta := 0
 var _unit := 1.0
 var _parts: Array[PackedVector2Array] = []   ## as pecas em repouso, para o Estilhaco, com y para baixo
 var _box := Rect2()
 var _whole := []                       ## e a pose em que elas foram cortadas
+
+
+func setup(camera: Rig) -> Enemy:
+	if not get_parent() is Figure:
+		Quadros.forget(Quadros.MESA)  # quem se sentou nao foi o Mago
+	return super(camera)
 
 
 ## Os pontos vao para uma textura, e cada linha vira uma fita de dois vertices por ponto.
@@ -27,29 +37,54 @@ func _draw_body(data: Dictionary, shader: String, params: Dictionary) -> PackedF
 		_unrest.append(_skeleton.get_bone_global_rest(_bones[-1]).affine_inverse())
 	while _skeleton.find_bone("Formas%d" % (_aids.size() + 1)) >= 0:
 		_aids.append(_skeleton.find_bone("Formas%d" % (_aids.size() + 1)))
+		_aid_unrest.append(_skeleton.get_bone_rest(_aids[-1]).affine_inverse())
 	_carta = maxi(_skeleton.find_bone("Carta"), _skeleton.find_bone("Carta1"))
 	_pose.resize(_bones.size() * 3)
+	var made := _shared()
+	if not made.has("mesh"):
+		_make(made, data)
+	var mat := Kit.material(shader, params.merged({"ink": Kit.ACCENT[1], "paper": Kit.VOID, "reveal": _reveal, "dots": made.tex}))
+	_mats = [mat]
+	var chalk := MeshInstance3D.new()
+	chalk.mesh = made.mesh
+	chalk.material_override = mat
+	chalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.add_child(chalk)
+	return made.dots
+
+
+func _shared() -> Dictionary:
+	return _made.get_or_add(_scene().resource_path, {})
+
+
+## Caro: uma vez so por modelo.
+func _make(made: Dictionary, data: Dictionary) -> void:
 	var raw := Marshalls.base64_to_raw(data.pontos)
 	var deep := int(data.get("filas", 4))  # quantos vec4 cada ponto traz
 	var n := raw.size() / (deep * 16)
 	var dots := raw.to_float32_array()
 	var rows := PackedFloat32Array()
+	rows.resize(n * deep * 4)
+	var to := 0
 	for row in deep:
 		for i in n:
-			rows.append_array(dots.slice((i * deep + row) * 4, (i * deep + row) * 4 + 4))
-	var mat := Kit.material(shader, params.merged({"ink": Kit.ACCENT[1], "paper": Kit.VOID, "reveal": _reveal,
-			"dots": ImageTexture.create_from_image(Image.create_from_data(n, deep, false, Image.FORMAT_RGBAF, rows.to_byte_array()))}))
-	_mats = [mat]
-	var chalk := MeshInstance3D.new()
-	chalk.mesh = _ribbons(data.linhas, data.tris, data.get("recuos", [[data.tris.size(), 0.02]]))
-	chalk.material_override = mat
-	chalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_model.add_child(chalk)
-	return dots
+			var from := (i * deep + row) * 4
+			for k in 4:
+				rows[to + k] = dots[from + k]
+			to += 4
+	made.dots = dots
+	made.tex = ImageTexture.create_from_image(Image.create_from_data(n, deep, false, Image.FORMAT_RGBAF, rows.to_byte_array()))
+	made.mesh = _ribbons(data.linhas, data.tris, data.get("recuos", [[data.tris.size(), 0.02]]))
+	data.erase("pontos")  # ja viraram textura e malha
+	data.erase("tris")
 
 
+## O desenho guardado no glb. E o mesmo para todos do mesmo modelo: so de leitura.
 func _data() -> Dictionary:
-	return JSON.parse_string(_model.find_children("Giz", "", true, false)[0].get_meta("extras")["giz"])
+	var made := _shared()
+	if not made.has("data"):
+		made.data = JSON.parse_string(_model.find_children("Giz", "", true, false)[0].get_meta("extras")["giz"])
+	return made.data
 
 
 ## O que os ossos de apoio mudam no desenho.
@@ -65,9 +100,15 @@ func _ribbons(lines: Array, tris: Array, backs: Array) -> ArrayMesh:
 	var extra := PackedFloat32Array()
 	var idx := PackedInt32Array()
 	var step := 0
+	var seen := {}
 	for v: float in tris:  # o recheio vazio das pecas, um fio atras do riscado
 		while idx.size() >= int(backs[step][0]):
 			step += 1
+		var key := Vector2(v, backs[step][1])
+		if seen.has(key):
+			idx.append(seen[key])
+			continue
+		seen[key] = pos.size()
 		idx.append(pos.size())
 		pos.append(Vector3.ZERO)
 		uv.append(Vector2(v, 0))
@@ -109,6 +150,11 @@ func _cut_pieces(pieces: Array, dots: PackedFloat32Array, wide := 16) -> void:
 	_anim.play("idle")
 	_anim.advance(0.0)  # ha pecas que so tem forma de rosto na pose de repouso
 	_whole = _posed()
+	var made := _shared()
+	if made.has("parts"):
+		_parts.assign(made.parts)
+		_box = made.box
+		return
 	for piece: Array in pieces:
 		var line := PackedVector2Array()
 		for i in range(int(piece[0]), int(piece[0]) + int(piece[1])):
@@ -123,6 +169,8 @@ func _cut_pieces(pieces: Array, dots: PackedFloat32Array, wide := 16) -> void:
 	for part in _parts:
 		for p in part:
 			_box = _box.expand(p)
+	made.parts = _parts.duplicate()
+	made.box = _box
 
 
 ## O lugar do rosto parado na tela, para o golpe cair sempre nele e nao achatar os cacos.
@@ -179,18 +227,29 @@ func _keep_in_room() -> void:
 	var squash := stage.basis.get_scale()
 	var flat := Basis(Vector3.RIGHT * _unit * squash.x, Vector3.UP * _unit * squash.y, ray * -home.z / EYE)
 	_model.global_transform = Transform3D(eye.basis * flat * turn, stage.origin)
+	if is_visible_in_tree():
+		_send_pose()
+	if _held != null:
+		_place_held(get_process_delta_time())
+
+
+## A pose de agora, para o desenho. Escondido ela nao vai; ao aparecer, vai na hora.
+func _send_pose() -> void:
 	for i in _bones.size():
 		var m := _skeleton.get_bone_global_pose(_bones[i]) * _unrest[i]
 		for r in 3:
 			_pose[i * 3 + r] = Vector4(m.basis.x[r], m.basis.y[r], m.basis.z[r], m.origin[r])
 	var aid := PackedVector3Array()
-	for b in _aids:
-		aid.append((_skeleton.get_bone_rest(b).affine_inverse() * _skeleton.get_bone_pose(b)).origin)
+	for i in _aids.size():
+		aid.append((_aid_unrest[i] * _skeleton.get_bone_pose(_aids[i])).origin)
 	_param("pose", _pose)
 	_param("unit", _unit)
 	_shape(aid)
-	if _held != null:
-		_place_held(get_process_delta_time())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not _pose.is_empty() and not _mats.is_empty() and is_visible_in_tree():
+		_send_pose()
 
 
 func _process(delta: float) -> void:

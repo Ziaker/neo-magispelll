@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal done
 
+const Quadros := preload("res://scripts/ui/quadros.gd")
 const CELL := Vector2i(288, 412)
 const HOMES := [Vector3(-1.05, 0.02, 2.05), Vector3(1.05, 0.02, -1.75)]  ## a sua casa e a dele, na diagonal
 const SIZE := 1.30
@@ -39,6 +40,8 @@ var near: Array[Label3D] = []
 var b_go: Plate
 var b_back: Plate
 var _books := Control.new()
+var _shelf: Array[Book] = []     ## um livrinho para cada lugar da mao
+var _weaving := -1               ## a tarefa que monta as faces
 var _page := Control.new()       ## a tela de 1080 x 1920 dentro da de verdade
 var _hold := Control.new()       ## segura todo toque
 var _stage := Node3D.new()       ## tudo o que e so desta tela, em cima da mesa
@@ -53,6 +56,28 @@ var _grab := -1.0                ## onde estava quando o dedo pegou; negativo = 
 var _speed := 0.0
 var _pulled := 0.0
 var _down := Vector2.INF         ## onde o dedo encostou
+
+
+## O livrinho de uma carta. Node2D e nao Control, que andaria de pixel em pixel com o balanco dela.
+class Book extends Node2D:
+	var slot := -1
+	var beat := -1
+	var ink := Kit.CREAM
+
+	func show_on(card: int, now: int, tone: Color) -> void:
+		visible = true
+		if card == slot and now == beat and tone == ink:
+			return
+		slot = card
+		beat = now
+		ink = tone
+		queue_redraw()
+
+	func _draw() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = beat + slot * 5
+		HelpArt.frame(self, Rect2(Vector2.ZERO, BOOK), ink, 4.0, rng, true, 2.0)
+		Settings.chalk_sign(self, "livro", BOOK * 0.5, 27.0, Kit.CREAM, beat + slot)
 
 
 func setup(main: Node3D) -> Choose:
@@ -75,7 +100,6 @@ func _ready() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page)
 	_books.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_books.draw.connect(_draw_books)
 	_page.add_child(_books)
 	game.add_child(_stage)
 	for c: Card in get_tree().get_nodes_in_group("cards"):
@@ -137,6 +161,7 @@ func _open() -> void:
 		c.revealed = true
 		c._face = Vector2(who(i) if who(i) >= 0 else total, 0)
 		c._mats[0].set_shader_parameter("atlas", _sheet)
+		c._mats[0].set_shader_parameter("GRID", Vector2(total + 1, 1))
 		c.conceal(false)
 		c.param("ink", _ink(who(i)))
 		c.front = Throws.OVER_ALL
@@ -186,9 +211,9 @@ func _order() -> void:
 	hand.sort_custom(func(a: int, b: int) -> bool: return (-1 if a > draw else a) < (-1 if b > draw else b))
 
 
-## Os desenhos e o "?" viram faces de carta, na mesma disposicao da folha do jogo.
+## Os desenhos e o "?" viram faces de carta, lado a lado numa folha so deles.
 func _faces() -> ImageTexture:
-	var sheet := Image.create(CELL.x * Kit.ATLAS_COLS, CELL.y * Kit.ATLAS_ROWS, false, Image.FORMAT_RG8)
+	var rooms: Array[SubViewport] = []
 	for i in total + 1:
 		var them := i if i < total else Figure.DRAW
 		var room := SubViewport.new()
@@ -197,6 +222,7 @@ func _faces() -> ImageTexture:
 		room.msaa_3d = Viewport.MSAA_4X
 		room.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		add_child(room)
+		rooms.append(room)
 		var eye := Rig.new()
 		room.add_child(eye)
 		eye.widen(1080.0)
@@ -212,21 +238,46 @@ func _faces() -> ImageTexture:
 		ink.scale = Vector2.ONE * CELL.x / 360.0      # o desenho da carta e feito em 360 x 514
 		ink.draw.connect(_print.bind(ink, _name(them), i))
 		room.add_child(ink)
-		for k in 4:
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var shot := room.get_texture().get_image()
-		shot.convert(Image.FORMAT_L8)
-		var from := shot.get_data()
-		var to := PackedByteArray()
-		to.resize(from.size() * 2)
+	for k in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	for room in rooms:
+		room.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		room.process_mode = Node.PROCESS_MODE_DISABLED
+	var shots: Array[Image] = []
+	for room in rooms:       # uma por quadro: ler da placa de video prende o jogo
+		shots.append(room.get_texture().get_image())
+		room.queue_free()
+		await get_tree().process_frame
+	var sheet := Image.create(CELL.x * (total + 1), CELL.y, false, Image.FORMAT_RG8)
+	_weaving = WorkerThreadPool.add_task(_weave.bind(shots, sheet), true)
+	while not WorkerThreadPool.is_task_completed(_weaving):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(_weaving)
+	_weaving = -1
+	return ImageTexture.create_from_image(sheet)
+
+
+## Em segundo plano: o traco vai em R e a ordem em que ele e feito em G, como na folha do jogo.
+static func _weave(shots: Array[Image], sheet: Image) -> void:
+	var order := PackedByteArray()
+	order.resize(CELL.x * CELL.y * 2)
+	for p in CELL.x * CELL.y:
+		order[p * 2 + 1] = p / CELL.x * 255 / CELL.y
+	for i in shots.size():
+		shots[i].convert(Image.FORMAT_L8)
+		var from := shots[i].get_data()
+		var to := order.duplicate()
 		for p in from.size():
 			to[p * 2] = from[p]
-			to[p * 2 + 1] = p / CELL.x * 255 / CELL.y
 		sheet.blit_rect(Image.create_from_data(CELL.x, CELL.y, false, Image.FORMAT_RG8, to), Rect2i(Vector2i.ZERO, CELL), Vector2i(i * CELL.x, 0))
-		room.queue_free()
 	sheet.generate_mipmaps()
-	return ImageTexture.create_from_image(sheet)
+
+
+func _exit_tree() -> void:
+	if _weaving >= 0:
+		WorkerThreadPool.wait_for_task_completion(_weaving)
+		_weaving = -1
 
 
 ## A moldura de giz e o nome.
@@ -353,7 +404,7 @@ func _process(delta: float) -> void:
 	for i in hand.size():
 		var c := cards[hand[i]]
 		c.global_transform = c.global_transform.interpolate_with(game.rig.goal * _in_hand(i, _sink), w)
-	_books.queue_redraw()
+	_lay_books.call_deferred()       # depois que todos andaram neste quadro
 
 
 ## O dedo leva a mao; nas pontas ela resiste.
@@ -403,6 +454,8 @@ func choose(i: int) -> void:
 		you = i
 	else:
 		foe = i
+		if who(i) == 0 or who(i) < 0 and who(you) != 0:   # o Mago, ou o sorteio em que ele pode sair
+			Quadros.request(Quadros.MESA)
 		create_tween().tween_property(self, "_sink", 1.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		_fade(b_back, 0.0, 0.1)
 	c.spot = _slot(side).origin
@@ -535,18 +588,21 @@ func book(slot: int) -> Rect2:
 	return Rect2(card_px(slot) + Vector2(WIDE * 0.5 - BOOK.x - 13.0, -WIDE * 0.5 * Card.H + 13.0), BOOK)
 
 
-func _draw_books() -> void:
-	if foe >= 0:
-		return
-	var beat := int(_time * 7.0)
+## Cada livrinho segue a carta dele; o desenho so muda com o tremor.
+func _lay_books() -> void:
+	var beat := int(_time * 7.0) % 3
+	var k := 0
 	for i in hand:
-		if who(i) < 0 or not cards[i].visible:
+		if foe >= 0 or who(i) < 0 or not cards[i].visible:
 			continue
-		var box := book(i)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = beat % 3 + i * 5
-		HelpArt.frame(_books, box, _ink(who(i)), 4.0, rng, true, 2.0)
-		Settings.chalk_sign(_books, "livro", box.get_center(), 27.0, Kit.CREAM, beat + i)
+		if k == _shelf.size():
+			_shelf.append(Book.new())
+			_books.add_child(_shelf[k])
+		_shelf[k].position = book(i).position
+		_shelf[k].show_on(i, beat, _ink(who(i)))
+		k += 1
+	for rest in range(k, _shelf.size()):
+		_shelf[rest].visible = false
 
 
 func _read(them: int) -> void:

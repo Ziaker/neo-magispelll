@@ -464,15 +464,16 @@ func saw() -> void:
 			back.append(rim(a + TAU / count * v[0], r * v[1], -h))
 			face.append(rim(a + TAU / count * v[0], r * v[1], h))
 	var close := 99.0
+	var inv := rig.inv
 	for p in face + back:
-		close = minf(close, depth(p))
+		close = minf(close, -(inv * p).z)
 	if close < 0.55:  # já passou da câmera
 		return
 	var f := clampf(close - 1.15, 0.0, F)  # a sua mão fica sempre por cima dela
 	fill(back, hollow(1.0), f)
 	inked(shut(back), 0.035, 0.0, f)
 	for i in back.size():  # a parede entre as duas faces
-		fill(PackedVector3Array([back[i], back[(i + 1) % back.size()], face[(i + 1) % face.size()], face[i]]), hollow(1.0), f)
+		quad(back[i], back[(i + 1) % back.size()], face[(i + 1) % face.size()], face[i], hollow(1.0), f)
 	for i in range(1, back.size(), 2):
 		tape(PackedVector3Array([back[i], face[i]]), 0.030, ink(0.0, 0.9), f)
 	fill(face, hollow(1.0), f)

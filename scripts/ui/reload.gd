@@ -146,6 +146,8 @@ func rest() -> void:
 		if not _size.has(c):
 			_size[c] = 0.0
 	var step_ := get_process_delta_time() / LEAVE
+	var seen: Array = []
+	var looks: Array = [rig.goal, game.foe_hand.size()]
 	for c in _size.keys():
 		if not is_instance_valid(c):
 			_size.erase(c)
@@ -154,10 +156,24 @@ func rest() -> void:
 		if _size[c] == 0.0 and not c in now:
 			_size.erase(c)
 		elif c.is_visible_in_tree():
+			seen.append(c)
+			looks.append(c.get_instance_id())
+			looks.append(c.global_transform)
+			looks.append(c.front)
+			looks.append(_facing(c))
+			looks.append(_size[c])
+	if not still(looks):
+		for c: Card in seen:
 			_mark(c, 1.0, _size[c])
 	if _off and _size.is_empty():
 		set_process(false)
 		queue_free()
+
+
+## 1 = ela mostra a face a quem ve; -1 = o verso.
+func _facing(c: Card) -> float:
+	var xf := c.global_transform
+	return 1.0 if xf.basis.z.dot(rig.global_position - xf.origin) > 0.0 else -1.0
 
 
 ## O cartucho riscado no plano da carta. Na sua mao ele passa por tras da carta vizinha; na dele, pequena, fica por cima do leque.
@@ -167,7 +183,7 @@ func _mark(c: Card, size: float, left: float) -> void:
 	var xf := c.global_transform
 	var long := (0.76 if side == 0 else 0.46) * size
 	var front: float = c.front + (0.03 * game.foe_hand.size() + 0.02 if side == 0 and c.front < 50.0 else 0.0)
-	var tip := 1.0 if xf.basis.z.dot(rig.global_position - xf.origin) > 0.0 else -1.0  # a face ou o verso
+	var tip := _facing(c)
 	var over_ := xf.basis.z.normalized() * tip * (0.0176 * xf.basis.get_scale().x + 0.005 * Rig.FAR)  # rente a face, antes da carta vizinha
 	_cartridge(func(p: Vector2) -> Vector3: return xf * Vector3((MARK.x + p.x * long) * tip, MARK.y - p.y * long, 0.0) + over_, 4.0 if side == 0 else 5.0, front, left, 0.35)
 

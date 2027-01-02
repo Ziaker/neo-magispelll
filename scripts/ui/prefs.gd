@@ -19,6 +19,7 @@ static var particles := true
 static var frames := 1           ## indice em FRAMES
 static var quality := 2          ## indice em QUALITY
 static var hushed := []          ## os clipes que o jogador desligou na Lista de sons
+static var _dirty := false       ## ha escolha que ainda nao foi para o arquivo
 static var _keeps := false       ## os roteiros de debug nao leem nem gravam as escolhas do jogador
 
 
@@ -50,9 +51,19 @@ static func first_quality(has: Callable) -> int:
 
 static func change(key: String, value: Variant, screen: Viewport) -> void:
 	_put(key, value)
-	apply(screen)
-	if not _keeps:
+	_dirty = true
+	if key == "volume":  # a regua muda dezenas de vezes por segundo: o arquivo espera o dedo soltar
+		_hear()
 		return
+	apply(screen)
+	save()
+
+
+## Grava o que mudou e ainda nao foi gravado.
+static func save() -> void:
+	if not _dirty or not _keeps:
+		return
+	_dirty = false
 	var file := ConfigFile.new()
 	for k: String in KEYS:
 		file.set_value("geral", k, _get_one(k))
@@ -69,8 +80,7 @@ static func value(key: String) -> Variant:
 	return _get_one(key)
 
 
-static func apply(screen: Viewport) -> void:
-	Lang.use(language)
+static func _hear() -> void:
 	var bus := AudioServer.get_bus_index(BUS)
 	if bus < 0:
 		bus = AudioServer.bus_count
@@ -78,6 +88,11 @@ static func apply(screen: Viewport) -> void:
 		AudioServer.set_bus_name(bus, BUS)
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(bus, not sound or volume <= 0.0)
+
+
+static func apply(screen: Viewport) -> void:
+	Lang.use(language)
+	_hear()
 	screen.scaling_3d_scale = QUALITY[quality][0]
 	screen.msaa_3d = QUALITY[quality][1]
 	if _keeps:  # um limite de quadros so atrasaria os testes

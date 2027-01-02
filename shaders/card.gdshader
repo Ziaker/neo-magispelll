@@ -96,7 +96,9 @@ void fragment() {
 		col = mix(col, prey.rgb, max(line, solid) * prey.a);
 	}
 	vec2 place = (at - 0.5) * vec2(1.0, 1.43);
-	float torn = (vnoise(at * 24.0) - 0.5) * 0.03;
+	float torn = 0.0;
+	if (cut_a.w > 0.0 || shot.z > 0.0 || cuts[0].w > 0.0 || cuts[1].w > 0.0 || cuts[2].w > 0.0 || cuts[3].w > 0.0)
+		torn = (vnoise(at * 24.0) - 0.5) * 0.03;
 	float whole = 1.0;
 	if (cut_a.w > 0.0) {
 		float d = dot(place, cut_a.xy) - cut_a.z + torn;
@@ -119,9 +121,15 @@ void fragment() {
 	}
 	ALBEDO = mix(col, col * 0.30, dim);
 	// O papel vem depois do traco, aos poucos: carta que ainda nao foi desenhada nao tapa nada.
-	float body = step(vnoise(at * 6.0 + 3.0), smoothstep(0.30, 0.95, reveal) * 1.01);
+	// Carta inteira (reveal 1, burn 0) nao le o ruido: o resultado seria sempre 1.
+	float body = 1.0;
+	if (reveal < 0.95)
+		body = step(vnoise(at * 6.0 + 3.0), smoothstep(0.30, 0.95, reveal) * 1.01);
+	float left = 1.0;
+	if (burn > 0.0)
+		left = step(burn, vnoise(at * vec2(9.0, 13.0)) * 0.7 + vnoise(at * 31.0) * 0.3 + 0.001);
 	ALPHA = step(0.002, reveal) * max(body, step(0.5, max(mark, side)))
-			* step(burn, vnoise(at * vec2(9.0, 13.0)) * 0.7 + vnoise(at * 31.0) * 0.3 + 0.001)
+			* left
 			* (1.0 - sunk * step(high, 0.0)) * whole;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

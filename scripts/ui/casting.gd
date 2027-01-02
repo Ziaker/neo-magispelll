@@ -25,6 +25,8 @@ var _tweens := {}                ## e a mudanca de brilho em andamento: a nova t
 var _step := 0                   ## Rajada com a Recarga: 0 = o que ele descarta, 1 = o que se revela
 var _ready_drop := false         ## solta aqui, a magia sai
 var _waits: Card                 ## o J ja pedido, a espera de uma carta que ainda esta no ar
+var _reach := []                 ## os slots que as regras aceitam para a magia levantada: [de quem, qual]
+var _reached := []               ## e a partida, o momento dela e a magia em que foram contados
 
 
 func setup(main: Node3D) -> Casting:
@@ -210,6 +212,20 @@ func _options(c: Card) -> Array:
 	return game.engine.rules_of(0).magic_options(game.engine, 0, game.engine.state.players[0].find_in_hand(c.id)).map(func(o: Dictionary) -> Dictionary: return o.merged(action)).filter(func(o: Dictionary) -> bool: return game.engine.check(o) == "")
 
 
+## Os slots em que a magia levantada pode mirar. As regras so mudam quando algo acontece: ate la, a conta de antes vale.
+func _targets() -> Array:
+	var when := [game.engine, game.engine.events.size(), game.engine.actions.size(), card.id]
+	if when == _reached:
+		return _reach
+	_reached = when
+	_reach = []
+	for o: Dictionary in _options(card):
+		for spot: Array in [[int(o.target_player), int(o.slot)]] if key(card) == "bq" else [[0, int(o.slot)], [1, int(o.target_slot)]]:
+			if not spot in _reach:
+				_reach.append(spot)
+	return _reach
+
+
 func _raise(c: Card) -> void:
 	var k := key(c)
 	if not c in game.hand or not _now(k) or not _free():
@@ -236,6 +252,7 @@ func cancel() -> void:
 	mine.clear()
 	theirs.clear()
 	aimed = {}
+	_reached = []
 	taken.clear()
 	_step = 0
 	if book != null:
@@ -334,17 +351,11 @@ func _go() -> void:
 func _refresh() -> void:
 	var good: Array = []
 	match key(card):
-		"bq":
-			for o: Dictionary in _options(card):
-				var c: Card = game.field[int(o.target_player)][int(o.slot)]
+		"bq", "bk":
+			for spot: Array in _targets():
+				var c: Card = game.field[spot[0]][spot[1]]
 				if c != null and c.is_in_group("field") and not c in good:
 					good.append(c)
-		"bk":
-			for o: Dictionary in _options(card):
-				for pair: Array in [[0, int(o.slot)], [1, int(o.target_slot)]]:
-					var c: Card = game.field[pair[0]][pair[1]]
-					if c != null and c.is_in_group("field") and not c in good:
-						good.append(c)
 		"mq": good = _shots()
 	_glow_all(good)
 
@@ -380,6 +391,9 @@ func _glow_all(good: Array) -> void:
 
 
 func _shine(c: Card, from: float, to: float) -> void:
+	for was: Variant in _tweens.keys():
+		if not is_instance_valid(was) or not _tweens[was].is_valid():
+			_tweens.erase(was)
 	if _tweens.has(c) and _tweens[c].is_valid():
 		_tweens[c].kill()
 	_tweens[c] = c.tween_param("glow", from, to, 0.13)

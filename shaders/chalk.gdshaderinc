@@ -41,13 +41,19 @@ float stroke(float d, float px) {
 // Riscos paralelos em coordenadas da superficie. A espessura e constante na tela, e os riscos
 // impares somem aos poucos quando a distancia os deixaria a menos de "room" pixels.
 // k = largura da tela / 1080.
-float hatch(vec2 p, float angle, float gap, float px, float room, float seed, float b, float k) {
+// Em duas partes, para pular o risco onde ele nao aparece: a primeira (o lugar e, em z, quanto ele muda de um ponto da tela ao
+// outro) tem derivada, e por isso roda sempre; a segunda pode ficar dentro de um if.
+vec3 hatch_pos(vec2 p, float angle, float gap, float seed, float b) {
 	float c = cos(angle);
 	float s = sin(angle);
 	vec2 q = vec2(c * p.x + s * p.y, c * p.y - s * p.x) / gap;
 	q.y += (vnoise(q * vec2(0.09, 0.13) + seed * 7.1) - 0.5) * 1.5;
 	q.y += (vnoise(q * vec2(0.30, 0.20) + b * 3.1) - 0.5) * 0.16;
-	float du = max(fwidth(q.y), 1e-6);
+	return vec3(q, max(fwidth(q.y), 1e-6));
+}
+
+float hatch_ink(vec3 q, float px, float room, float seed, float k) {
+	float du = q.z;
 	float lod = max(log2(du * room * k), 0.0);
 	float z = exp2(floor(lod));
 	float row = floor(q.y / z + 0.5);
@@ -57,4 +63,8 @@ float hatch(vec2 p, float angle, float gap, float px, float room, float seed, fl
 	float ends = smoothstep(0.24, 0.46, vnoise(vec2(q.x * 0.13 + id * 5.3, id * 1.9 + seed * 3.0))) * thin;
 	float w = px * k * (0.65 + 0.75 * vnoise(vec2(q.x * 0.24, id * 3.7 + seed))) * ends;
 	return (1.0 - smoothstep(w - 0.9, w + 0.9, abs(q.y - id) / du)) * smoothstep(0.0, 0.3, ends);
+}
+
+float hatch(vec2 p, float angle, float gap, float px, float room, float seed, float b, float k) {
+	return hatch_ink(hatch_pos(p, angle, gap, seed, b), px, room, seed, k);
 }

@@ -16,6 +16,8 @@ const HAND_SCALE := 0.36
 const DEAL_PACK := 0.55          ## Compra: quanto o maco leva do baralho ate abrir
 const DEAL_DROP := 1.20          ## e quando o seu leque comeca a descer para a mao
 const HAND_FRONT := 1.9          ## nem caco voando perto da camera tapa a mao
+const SETTLE := 0.00001          ## metros: mais perto que isto do lugar, a carta da mao fica parada: mexer nela refaz tudo o que ela carrega
+const SETTLE2 := SETTLE * SETTLE
 const DRAG_LIFT := Vector2(0, -70)  ## a carta anda acima do dedo
 const MAGNET := 170.0            ## a esta distancia, em pixels, o slot comeca a puxar a carta
 const FLICK := 450.0             ## pixels por segundo: daqui para cima soltar e arremessar
@@ -1292,13 +1294,17 @@ func _foe_draws(count: int) -> void:
 ## Lugar da carta "i" de "n" na mao dela, logo atras da borda de la da mesa.
 func _foe_xf(i: int, n: int) -> Transform3D:
 	var view_xf := _view_xf()
+	return _foe_xf_in(view_xf, view_xf.affine_inverse(), i, n)
+
+
+func _foe_xf_in(view_xf: Transform3D, inv: Transform3D, i: int, n: int) -> Transform3D:
 	var k := i - (n - 1) * 0.5
 	var px := Vector2(540.0 + sin(k * FOE_FAN.y) * FOE_FAN.x, FOE_Y + (1.0 - cos(k * FOE_FAN.y)) * FOE_FAN.x)
 	var roll := k * FOE_FAN.y
 	if foe_open > 0.0:
 		px = Vector2(540.0 + k * minf(FOE_CARD * 1.2 * (1.0 + Reach.FOE_GROW * reach.fan), 900.0 / maxf(n - 1, 1)), FOE_Y + k * k * 1.4)
 		roll = k * 0.028
-	var depth := -(view_xf.affine_inverse() * Vector3(0, 0, -Arena.HALF.y)).z - 0.2 - 0.03 * i
+	var depth := -(inv * Vector3(0, 0, -Arena.HALF.y)).z - 0.2 - 0.03 * i
 	var near := reach.near(foe_hand[i]) if i < foe_hand.size() else 0.0
 	px.y += Reach.FOE_DOWN * near
 	var size := FOE_CARD * (1.0 + Reach.FOE_GROW * near) * Rig.HALF * depth / 540.0
@@ -1308,6 +1314,17 @@ func _foe_xf(i: int, n: int) -> Transform3D:
 ## Lugar da carta "i" da sua mao.
 func _hand_xf(i: int) -> Transform3D:
 	return ties.spot(i)
+
+
+## Comparam com a carta de verdade: se outro codigo mexer nela, ela volta a andar.
+func _same_q(a: Quaternion, b: Quaternion) -> bool:
+	if a.dot(b) < 0.0:
+		b = -b
+	return absf(a.x - b.x) < SETTLE and absf(a.y - b.y) < SETTLE and absf(a.z - b.z) < SETTLE and absf(a.w - b.w) < SETTLE
+
+
+func _same_basis(a: Basis, b: Basis) -> bool:
+	return (a.x - b.x).length_squared() + (a.y - b.y).length_squared() + (a.z - b.z).length_squared() <= SETTLE2
 
 
 func _process(delta: float) -> void:
@@ -1340,13 +1357,19 @@ func _process(delta: float) -> void:
 			var xf := _hand_xf(i)
 			if c == _model or c == fresh or _raised.has(c) or casting.lifted(c):
 				xf.origin.y += 0.05
-			xf.origin.y += 0.06 * reach.near(c)
-			c.position = c.position.lerp(xf.origin, w)
-			c.quaternion = c.quaternion.slerp(xf.basis.get_rotation_quaternion(), w)
-			c.scale = c.scale.lerp(Vector3.ONE * HAND_SCALE * (1.0 + 0.07 * reach.near(c)), w)
-			c.body.scale = c.body.scale.lerp(Vector3.ONE, w)
-			if c.bend() != 0.0:
-				c.param("bend", move_toward(c.bend(), 0.0, delta * 2.0))
+			var near := reach.near(c)
+			xf.origin.y += 0.06 * near
+			var to_q := xf.basis.get_rotation_quaternion()
+			var to_s := Vector3.ONE * HAND_SCALE * (1.0 + 0.07 * near)
+			if c.position.distance_squared_to(xf.origin) > SETTLE2 or c.scale.distance_squared_to(to_s) > SETTLE2 or not _same_q(c.quaternion, to_q):
+				c.position = c.position.lerp(xf.origin, w)
+				c.quaternion = c.quaternion.slerp(to_q, w)
+				c.scale = c.scale.lerp(to_s, w)
+			if c.body.scale.distance_squared_to(Vector3.ONE) > SETTLE2:
+				c.body.scale = c.body.scale.lerp(Vector3.ONE, w)
+			var bend := c.bend()
+			if bend != 0.0:
+				c.param("bend", move_toward(bend, 0.0, delta * 2.0))
 			c.forget()
 	foe_open = maxf(0.0, foe_open - delta)
 	_light()
@@ -1359,13 +1382,19 @@ func _process(delta: float) -> void:
 	if casting.opens_hand() or _casts(selected) or ((_redraws(selected) or _points(selected)) and _lit.keys().any(func(c: Card): return c in foe_hand)) or (_spell is Voice and _spell.side == 0):
 		foe_open = maxf(foe_open, 0.5)  # com o J levantado, da para escolher a carta dela
 	foe_tag.visible = (_foe_ready or phase == Phase.DRAW and engine.state.players[1].ready) and foe_open == 0.0 and not casting.covers() and _spell == null  # o leque aberto usa o mesmo lugar
+	var view_xf := _view_xf()
+	var inv := view_xf.affine_inverse()
 	for i in foe_hand.size():
-		if _held.has(foe_hand[i]):
+		var c := foe_hand[i]
+		if _held.has(c):
 			continue
-		if _deals.has(foe_hand[i]):
-			_deal_step(foe_hand[i], i)
+		if _deals.has(c):
+			_deal_step(c, i)
 			continue
-		foe_hand[i].global_transform = foe_hand[i].global_transform.interpolate_with(_foe_xf(i, foe_hand.size()), w)
+		var at := c.global_transform
+		var to := _foe_xf_in(view_xf, inv, i, foe_hand.size())
+		if at.origin.distance_squared_to(to.origin) > SETTLE2 or not _same_basis(at.basis, to.basis):
+			c.global_transform = at.interpolate_with(to, w)
 	# A Besta acompanha com o olhar a carta que voce arrasta.
 	if phase == Phase.STRATEGY:
 		enemy.look(Vector2(drag_pos.x / vs.x * 2.0 - 1.0, 0.6) if dragging != null else Vector2(sin(_time * 0.7) * 0.25, 0.2))
@@ -2570,11 +2599,13 @@ func _prey_at(px: Vector2) -> Card:
 	if _spell != null:  # outra magia ainda esta na mesa: nenhuma carta se acende como alvo
 		return best
 	var gap := 170.0
+	var view_xf := _view_xf()
+	var inv := view_xf.affine_inverse()
 	for i in foe_hand.size():
 		var c := foe_hand[i]
 		if _held.has(c) or _deals.has(c):
 			continue
-		var off := px.distance_to(rig.to_px(_foe_xf(i, foe_hand.size()).origin))
+		var off := px.distance_to(rig.to_px(_foe_xf_in(view_xf, inv, i, foe_hand.size()).origin))
 		if off < gap:
 			gap = off
 			best = c

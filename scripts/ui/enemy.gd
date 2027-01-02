@@ -4,7 +4,6 @@ extends Node3D
 ## As acoes foram animadas no Blender (tools/animate_besta.py), conferidas com o Motion Lens.
 ## O Anjo (Angel) ocupa o mesmo lugar: troca o corpo, o desenho e o jeito de segurar a carta.
 
-const SCENE := preload("res://assets/models/besta.glb")
 const SIZE := 2.1
 const FACE := Vector3(0, 1.95, 1.05)   ## centro do icone, no modelo em repouso
 const ICON := 0.95
@@ -65,8 +64,9 @@ func setup(camera: Rig) -> Enemy:
 	return self
 
 
+## O modelo de cada um; quem ocupa a mesa sempre traz o seu.
 func _scene() -> PackedScene:
-	return SCENE
+	return null
 
 
 ## Cada peca do icone segue o seu osso; no repouso o conjunto fica exatamente como no original.

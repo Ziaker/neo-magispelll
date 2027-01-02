@@ -3,13 +3,13 @@ extends Plate
 ## Regua riscada das opcoes: arraste a estrela. O valor e uma escala, e 1 vira "100%".
 
 signal changed(value: float)
+signal released               ## o dedo saiu da regua
 
 const LABEL := 120.0           ## espaco do numero, a direita
 
 var low := 0.0
 var high := 1.0
 var value := 1.0
-var _drawn: ArrayMesh          ## o desenho nao segura a malha: sem isto ela some antes de aparecer
 
 
 func limits(from: float, to: float) -> Gauge:
@@ -36,11 +36,17 @@ func _gui_input(e: InputEvent) -> void:
 		queue_redraw()
 		changed.emit(value)
 		accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		released.emit()
 
 
 func _draw() -> void:
-	_drawn = _sketch()
-	draw_mesh(_drawn, null)
+	var key := str(_tick % 3, size, color, low, high, value)
+	if not _sketches.has(key):
+		if _sketches.size() > 30:
+			_sketches.clear()
+		_sketches[key] = _sketch()
+	draw_mesh(_sketches[key], null)
 	_text(text, Vector2(_end() + 14.0, size.y * 0.5), font_size, Kit.CREAM)
 
 

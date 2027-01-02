@@ -22,6 +22,7 @@ var _now := 0.0
 var _pop := 1.0
 var _fit := 1.0
 var _mat := Kit.material("tampo")
+var _sent := []                ## o que ja foi para os materiais
 
 
 func setup(height: float, most := 9.0, stretch := 1.0, front := 0.3) -> TableText:
@@ -38,6 +39,7 @@ func setup(height: float, most := 9.0, stretch := 1.0, front := 0.3) -> TableTex
 ## Apaga o que esta atras do texto. Com "size", um retangulo desse tamanho.
 func wiped(front := 0.12, size := Vector2.ZERO) -> TableText:
 	box = size
+	_sent = []
 	back = MeshInstance3D.new()
 	back.mesh = QuadMesh.new()
 	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -50,6 +52,8 @@ func wiped(front := 0.12, size := Vector2.ZERO) -> TableText:
 
 ## Deitado no tampo, com o pe para quem joga.
 func lay(at: Vector3) -> void:
+	if position == at and quaternion.is_equal_approx(LAID):
+		return
 	position = at
 	quaternion = LAID
 
@@ -60,6 +64,8 @@ static func _mesh(t: String) -> Mesh:
 		_kept.clear()
 		_signs.clear()
 	if not _kept.has(t):
+		if _kept.size() > 200:
+			_kept.clear()
 		_kept[t] = _made(t)
 	return _kept[t]
 
@@ -234,6 +240,10 @@ func _process(delta: float) -> void:
 	visible = _now > 0.01 and text != ""
 	if not visible:
 		return
+	var now := [_now, _pop, goal > 0.0, ink, _fit, tall]
+	if now == _sent:
+		return
+	_sent = now
 	scale = Vector3(_fit, _fit * tall, _fit) * _pop
 	_mat.set_shader_parameter("shown", 1.0 if goal > 0.0 else _now)
 	_mat.set_shader_parameter("ink", ink.lerp(Kit.VOID, 1.0 - _now))

@@ -32,6 +32,16 @@ var edge := Control.new()
 var title := Label.new()
 var close: Plate
 var chips: Array[Plate] = []
+var _version := 0                  ## muda quando as linhas curtas mudam
+var _stripped := []                ## o que a faixa mostrava quando foi desenhada
+var _edged := []                   ## e a moldura da folha
+var _cut := {}                     ## [texto, largura] -> [o que cabe, tamanho da letra]
+var _cut_for: Font
+var _told: Array[Dictionary] = []  ## as frases ja feitas: so os acontecimentos novos viram outras
+var _told_of := []                 ## a partida, o idioma e os nomes delas
+var _told_count := 0               ## quantos acontecimentos elas contam
+var _hid := false                  ## a folha tapa a tela toda: a camera nao precisa ver a mesa
+var _mask := 0                     ## o que ela via antes
 
 
 func setup(main: Node3D) -> Journal:
@@ -81,10 +91,25 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ as 3 ultimas linhas
 
+## Todas as jogadas ate agora, em frases.
+func _tell() -> Array[Dictionary]:
+	var events: Array = game.engine.events
+	var of := [game.engine, Lang.now(), Kit.NAMES.duplicate()]
+	if of != _told_of or events.size() < _told_count:
+		_told_of = of
+		_told = []
+		_told_count = 0
+	if events.size() > _told_count:
+		_told.append_array(Tale.tell(events.slice(_told_count), Kit.NAMES))
+		_told_count = events.size()
+	return _told
+
+
 ## So muda com a mesa parada: antes disso ela contaria o fim de um golpe que ainda nao se viu.
 func _listen() -> void:
 	if heard[0] != game.engine and not latest.is_empty():  # outra partida: as da que acabou somem ja
 		latest.clear()
+		_version += 1
 		rolled = 0.0
 	if game.phase == game.Phase.BUSY or game._fighting or game._flying > 0:
 		return
@@ -92,7 +117,8 @@ func _listen() -> void:
 	if now_at == heard:
 		return
 	heard = now_at
-	latest = Tale.tell(game.engine.events, Kit.NAMES).filter(func(l: Dictionary) -> bool: return int(l.kind) != 4)
+	_version += 1
+	latest = _tell().filter(func(l: Dictionary) -> bool: return int(l.kind) != 4)
 
 
 func _draw_strip() -> void:
@@ -107,17 +133,31 @@ func _draw_strip() -> void:
 
 
 func _short(row: float, text: String, side: int, seen: float) -> void:
+	var fitted := _fit(text, strip.size.x - 44.0)
+	text = fitted[0]
+	var fs: int = fitted[1]
+	var ink: Color = Kit.CREAM if side < 0 else Kit.ACCENT[side].lerp(Color.WHITE, 0.2)
+	var y := 9.0 + (row + 0.5) * STEP + (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5
+	strip.draw_string(Kit.FONT, Vector2(22, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, seen))
+
+
+## A linha encolhida, e cortada se ainda assim nao couber.
+func _fit(text: String, wide: float) -> Array:
+	if _cut_for != Kit.FONT or _cut.size() > 40:
+		_cut_for = Kit.FONT
+		_cut.clear()
+	var key := [text, wide]
+	if _cut.has(key):
+		return _cut[key]
 	var fs := LETTERS
-	var wide := strip.size.x - 44.0
 	while fs > FEWEST and Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > wide:
 		fs -= 1
 	if Kit.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > wide:
 		while text != "" and Kit.FONT.get_string_size(text + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > wide:
 			text = text.left(-1)
 		text = text.strip_edges() + "..."
-	var ink: Color = Kit.CREAM if side < 0 else Kit.ACCENT[side].lerp(Color.WHITE, 0.2)
-	var y := 9.0 + (row + 0.5) * STEP + (Kit.FONT.get_ascent(fs) - Kit.FONT.get_descent(fs)) * 0.5
-	strip.draw_string(Kit.FONT, Vector2(22, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, seen))
+	_cut[key] = [text, fs]
+	return _cut[key]
 
 
 ## Moldura riscada, igual para as linhas curtas e para a folha.
@@ -153,7 +193,7 @@ func _refresh() -> void:
 		chips[i].chosen = who == i - 1 if i < 3 else kinds[i - 3]
 		chips[i].queue_redraw()
 	read = game.engine.events.size()
-	lines = Tale.tell(game.engine.events, Kit.NAMES).filter(func(l: Dictionary) -> bool:
+	lines = _tell().filter(func(l: Dictionary) -> bool:
 		return kinds[int(l.kind)] and (who < 0 or int(l.side) == who or int(l.side) < 0))
 	sheet.fill(lines)
 	sheet.scroll = sheet.last()
@@ -186,6 +226,17 @@ func dismiss() -> void:
 	held = false
 	u = 0.0
 	catcher.visible = false
+	_hide_table(false)
+
+
+## Com a folha aberta por inteiro o fundo dela tapa a mesa: a camera para de desenha-la.
+func _hide_table(on: bool) -> void:
+	if on == _hid:
+		return
+	_hid = on
+	if on:
+		_mask = game.rig.cull_mask
+	game.rig.cull_mask = 0 if on else _mask
 
 
 func _small() -> Rect2:
@@ -226,7 +277,11 @@ func _process(delta: float) -> void:
 	strip.size = _small().size
 	strip.modulate.a = game.b_glossary.modulate.a      # no golpe ela sai junto com os botoes
 	strip.mouse_filter = game.b_glossary.mouse_filter
-	strip.queue_redraw()
+	var beat := int(now * 7.0) % 3
+	var shown := [beat, rolled, _version, strip.size, Kit.ACCENT[0], Kit.ACCENT[1], Kit.FONT, Lang.now()]
+	if shown != _stripped:
+		_stripped = shown
+		strip.queue_redraw()
 	if not open and u <= 0.0:
 		return
 	u = clampf(u + delta / (TIME if open else -TIME * 0.75), 0.0, 1.0)
@@ -246,8 +301,12 @@ func _process(delta: float) -> void:
 			speed *= exp(-20.0 * delta)
 			sheet.scroll = lerpf(sheet.scroll, end, 1.0 - exp(-14.0 * delta))
 	sheet.live(now)
-	edge.queue_redraw()
+	var framed := [beat, edge.size, Kit.ACCENT[0]]
+	if framed != _edged:
+		_edged = framed
+		edge.queue_redraw()
 	dark.modulate.a = smoothstep(0.0, 0.6, e)
+	_hide_table(dark.modulate.a >= 1.0)
 	sheet.modulate.a = smoothstep(0.2, 0.6, e)
 	for n: CanvasItem in [title, close] + chips:
 		n.modulate.a = smoothstep(0.5, 1.0, e)

@@ -155,6 +155,9 @@ var only := ""                   ## preenchido: so tocam os sons com este comeco
 var _focus := ColorRect.new()
 var _invert := ColorRect.new()
 var _slow: Tween
+var _idle: Array[MeshInstance3D] = []  ## lascas que ja se apagaram, prontas para outra vez
+var _chores: Array[Callable] = []      ## o que falta preparar, um por quadro
+static var _warmed := false            ## so na primeira abertura: o que se prepara aqui dura ate o jogo fechar
 
 
 func setup(camera: Rig) -> Fx:
@@ -223,6 +226,61 @@ func warm_up() -> void:
 	for r: ColorRect in [_focus, _invert]:
 		r.visible = false
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not _warmed:
+		_line_up()
+
+
+## O que so nascia no meio da partida, um pouco por quadro e sem ninguem esperar: as malhas feitas em codigo e, para cada
+## shader, uma amostra minuscula no formato de malha em que ele e usado.
+func _line_up() -> void:
+	for i in Scrawl.POSES:
+		_chores.append(func() -> void: Scrawl.prepare())
+	_chores.append(func() -> void: Swarm._sheet())
+	_chores.append(func() -> void: _sample(Crumple.paper(), "dobra"))
+	_chores.append(func() -> void: Glider.folded(ArrayMesh.new(), 0.0, 0.0, 0.0))
+	_chores.append(_sample_tail)
+	# as quantidades de lasca que as magias, as batidas e as telas pedem
+	for n: int in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 18, 22, 26, 29, 30, 33, 43, 54, 60, 64, 70, 75, 85, 100, 110, 150]:
+		_chores.append(func() -> void: Shapes.sparks(n))
+	_chores.append(func() -> void: _warmed = true)  # so no fim: a partida que recomeca antes disso prepara o que faltou
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _chores.is_empty():
+		set_process(false)
+		return
+	var next: Callable = _chores.pop_front()
+	next.call()
+
+
+## Deixa na memoria os sons das magias deste personagem, um arquivo por quadro, para nao serem lidos do disco no meio dela.
+func keep_tunes(hero: int, styles: Array) -> void:
+	for path in Tune.files(hero, styles):
+		_chores.append(func() -> void: Tune.sound(path))
+	set_process(true)
+
+
+## Menor que um pixel e da cor do vazio, so para a placa conhecer o shader com esta malha.
+func _sample(shape: Mesh, shader: String) -> void:
+	_show_once(shape, Kit.material(shader, {"ink": Kit.VOID, "paper": Kit.VOID}))
+
+
+func _show_once(shape: Mesh, mat: ShaderMaterial) -> void:
+	var m := _mesh(shape, mat, Transform3D(rig.goal.basis.scaled_local(Vector3.ONE * 0.0001), rig.goal * Vector3(0, 0, -4)))
+	get_tree().create_timer(0.1).timeout.connect(m.queue_free)
+
+
+## A cauda dos misseis (Bolt).
+func _sample_tail() -> void:
+	var shape := ImmediateMesh.new()
+	shape.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for p: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP]:
+		shape.surface_set_color(Color.BLACK)
+		shape.surface_set_uv(Vector2.ZERO)
+		shape.surface_add_vertex(p)
+	shape.surface_end()
+	_sample(shape, "cauda")
 
 
 ## A placa de video prepara cada shader outra vez para cada formato de malha: aqui, os que o jogo monta a mao.
@@ -320,12 +378,28 @@ func sparks(count: int, ink: Color, params: Dictionary) -> void:
 	params["ink"] = ink
 	if not params.has("to"):
 		params["to"] = params["from"]
-	var mat := Kit.material("spark", params)
-	var m := _mesh(Shapes.sparks(count), mat)
+	var m: MeshInstance3D
+	var mat: ShaderMaterial
+	if _idle.is_empty():
+		mat = Kit.material("spark", params)
+		m = _mesh(Shapes.sparks(count), mat)
+	else:
+		m = _idle.pop_back()
+		mat = m.material_override
+		for key: String in m.get_meta("used"):  # o que a vez anterior pediu e esta nao volta ao valor do shader
+			if not params.has(key):
+				mat.set_shader_parameter(key, null)
+		for key: String in params:
+			mat.set_shader_parameter(key, params[key])
+		m.mesh = Shapes.sparks(count)
+		m.visible = true
+	m.set_meta("used", params.keys() + ["time"])
 	var total: float = params.get("life", 0.6) + params.get("sweep", 0.0)
 	var tw := create_tween()
 	tw.tween_method(func(t: float): mat.set_shader_parameter("time", t), 0.0, total, total)
-	tw.tween_callback(m.queue_free)
+	tw.tween_callback(func() -> void:
+		m.visible = false
+		_idle.append(m))
 
 
 ## Anel que se abre (ou se fecha, se "from" for maior que "to"). flat_on = deitado na mesa.

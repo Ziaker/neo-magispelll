@@ -84,6 +84,7 @@ func shade(to: float, time := 0.25) -> void:
 
 
 func act(clip: String) -> void:
+	_wake()
 	if foe != null:
 		foe.act(clip)
 	elif mage != null:
@@ -98,6 +99,8 @@ func look(at: Vector2) -> void:
 func appear(on: bool, time := 0.35) -> void:
 	if _fade != null:
 		_fade.kill()
+	if on:
+		_wake()
 	_fade = create_tween()
 	_fade.tween_method(reveal, _reveal, 1.25 if on else 0.0, time)
 
@@ -107,6 +110,8 @@ func shown() -> bool:
 
 
 func reveal(v: float) -> void:
+	if v > 0.0:
+		_wake()
 	_reveal = v
 	visible = v > 0.0
 	if foe != null:
@@ -116,8 +121,24 @@ func reveal(v: float) -> void:
 		mage.param("reveal", v)
 
 
+## Escondido, quem e de ossos termina o gesto e para de gastar conta ate ser chamado de novo.
+func _doze() -> void:
+	if visible or foe.process_mode == PROCESS_MODE_DISABLED or (_fade != null and _fade.is_running()):
+		return
+	if foe._anim.current_animation == "idle" and foe._anim.current_animation_position > 0.3:
+		foe.process_mode = PROCESS_MODE_DISABLED
+
+
+func _wake() -> void:
+	if foe != null and foe.process_mode == PROCESS_MODE_DISABLED:
+		foe.process_mode = PROCESS_MODE_INHERIT
+		foe._keep_in_room()
+
+
 ## O traco engrossa e afina com ele.
 func _thick() -> void:
+	if not visible:
+		return
 	foe._param("unit", foe._unit * grow())
 
 
@@ -132,6 +153,7 @@ func _process(delta: float) -> void:
 	if foe != null:
 		global_transform = Transform3D(Basis.from_scale(Vector3.ONE * s), rig.goal * rig.at(at, depth))
 		foe._param("ink", ink)
+		_doze()
 		return
 	if mark != null:
 		at.y += sin(_time * 1.7) * 6.0
